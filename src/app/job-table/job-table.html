@@ -1,0 +1,61 @@
+<p-table
+  [value]="rows()"
+  dataKey="id"
+  sortField="productionDate"
+  [sortOrder]="-1"
+  [scrollable]="true"
+  scrollHeight="flex"
+  [rowHover]="true"
+>
+  <ng-template #header>
+    <tr>
+      <th scope="col" class="done-col">Done</th>
+      <th scope="col" pSortableColumn="jobNumber">Job # <p-sort-icon field="jobNumber" /></th>
+      <th scope="col" pSortableColumn="name">Name <p-sort-icon field="name" /></th>
+      <th scope="col">Phone</th>
+      <th scope="col" pSortableColumn="address">Address <p-sort-icon field="address" /></th>
+      <th scope="col" pSortableColumn="productionDate">Production <p-sort-icon field="productionDate" /></th>
+      <th scope="col" pSortableColumn="installBy">Install by <p-sort-icon field="installBy" /></th>
+      <th scope="col" pSortableColumn="priceCents" class="num">Price <p-sort-icon field="priceCents" /></th>
+      <th scope="col" pSortableColumn="days">Days in shop <p-sort-icon field="days" /></th>
+    </tr>
+  </ng-template>
+  <ng-template #body let-row>
+    <tr
+      class="job-row"
+      tabindex="0"
+      [class.selected]="row.id === selectedId()"
+      [class.done]="row.status === 'done'"
+      (click)="rowOpen.emit(row)"
+      (keydown.enter)="rowOpen.emit(row)"
+    >
+      <td class="done-col">
+        <input
+          type="checkbox"
+          class="done-box"
+          [checked]="row.status === 'done'"
+          [attr.aria-label]="'Mark job ' + row.jobNumber + ' done'"
+          (click)="toggleDone($event, row)"
+        />
+      </td>
+      <td class="strong">{{ row.jobNumber }}</td>
+      <td class="strong">{{ row.name }}</td>
+      <td>{{ formatPhone(row.phone) }}</td>
+      <td>{{ row.address }}</td>
+      <td>{{ formatDate(row.productionDate) }}</td>
+      <td>{{ formatDate(row.installBy) }}</td>
+      <td class="num">{{ formatPrice(row.priceCents) }}</td>
+      <td>
+        <span class="days-pill" [attr.data-level]="row.level ?? 'done'">
+          <strong class="days-num">{{ row.days }}</strong>
+          <span class="days-label">{{ levelText(row) }}</span>
+        </span>
+      </td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage>
+    <tr>
+      <td colspan="9" class="empty">No jobs here. Try another filter or clear the search.</td>
+    </tr>
+  </ng-template>
+</p-table>

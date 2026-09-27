@@ -1,0 +1,41 @@
+:host {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  height: 100vh;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  background: var(--rb-surface);
+  border-bottom: 1px solid var(--rb-border);
+}
+.brand { margin: 0; font-size: 1.5rem; }
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip {
+  font: inherit;
+  font-weight: 600;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--rb-border);
+  background: var(--rb-surface);
+  color: var(--rb-text);
+  cursor: pointer;
+}
+.chip.active { background: var(--rb-accent); border-color: var(--rb-accent); color: #fff; }
+.chip:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; }
+.count { margin-left: 0.35rem; font-variant-numeric: tabular-nums; }
+.search { flex: 0 1 28rem; }
+.search input { width: 100%; }
+.workspace { display: grid; grid-template-columns: 1fr; min-height: 0; }
+.workspace.panel-open { grid-template-columns: 1fr 26rem; }

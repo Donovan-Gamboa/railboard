@@ -1,9 +1,76 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, OnInit, PendingTasks, inject, signal, viewChild } from '@angular/core';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
+import { InputTextModule } from 'primeng/inputtext';
+import { ToastModule } from 'primeng/toast';
+import { Desktop } from './desktop';
+import { JobTable } from './job-table/job-table';
+import { FILTER_LABEL, FILTERS } from './jobs/filters';
+import { Job } from './jobs/job';
+import { JobsStore } from './jobs/jobs.store';
 
 @Component({
-  imports: [],
   selector: 'app-root',
-  styleUrl: './app.css',
+  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable],
+  providers: [ConfirmationService, MessageService],
   templateUrl: './app.html',
+  styleUrl: './app.css',
+  host: {
+    '(document:keydown.control.f)': 'focusSearch($event)',
+    '(window:focus)': 'store.refreshToday()',
+  },
 })
-export class App {}
+export class App implements OnInit {
+  protected readonly store = inject(JobsStore);
+  private readonly messages = inject(MessageService);
+  private readonly desktop = inject(Desktop);
+  private readonly pendingTasks = inject(PendingTasks);
+
+  protected readonly filters = FILTERS;
+  protected readonly filterLabel = FILTER_LABEL;
+  /** null = panel closed; { job: null } = adding a new job. */
+  protected readonly editing = signal<{ job: Job | null } | null>(null);
+  private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
+
+  ngOnInit(): void {
+    // Zoneless: tell Angular the app isn't stable until the first load has rendered.
+    this.pendingTasks.run(async () => {
+      await this.run('Could not start the close guard', () => this.desktop.onCloseRequested(() => this.canLeavePanel()));
+      await this.run('Could not load jobs', () => this.store.load());
+    });
+  }
+
+  protected focusSearch(event: Event): void {
+    event.preventDefault();
+    this.searchBox().nativeElement.focus();
+  }
+
+  protected async open(job: Job | null): Promise<void> {
+    if (job && this.editing()?.job?.id === job.id) return;
+    if (await this.canLeavePanel()) this.editing.set({ job });
+  }
+
+  protected close(): void {
+    this.editing.set(null);
+  }
+
+  protected setDone(job: Job, done: boolean): Promise<void> {
+    return this.run('Could not update the job', () => this.store.setDone(job, done));
+  }
+
+  /** Task 5 replaces this with the panel's unsaved-changes check. */
+  protected canLeavePanel(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
+  protected async run(summary: string, action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (e) {
+      this.messages.add({ severity: 'error', summary, detail: String(e), sticky: true });
+    }
+  }
+}

@@ -1,1 +1,45 @@
-<h1>RailBoard</h1>
+<p-toast position="bottom-right" />
+<p-confirmdialog />
+
+<header class="topbar">
+  <h1 class="brand">RailBoard</h1>
+  <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
+</header>
+
+<nav class="toolbar" aria-label="Job filters and search">
+  <div class="chips" role="group" aria-label="Show">
+    @for (f of filters; track f) {
+      <button
+        type="button"
+        class="chip"
+        [attr.data-filter]="f"
+        [class.active]="store.filter() === f"
+        [attr.aria-pressed]="store.filter() === f"
+        (click)="store.filter.set(f)"
+      >
+        {{ filterLabel[f] }} <span class="count">{{ store.counts()[f] }}</span>
+      </button>
+    }
+  </div>
+  <p-iconfield class="search">
+    <p-inputicon styleClass="pi pi-search" />
+    <input
+      #searchBox
+      pInputText
+      type="search"
+      placeholder="Search name, job #, phone, address…"
+      aria-label="Search jobs"
+      [value]="store.search()"
+      (input)="store.search.set($any($event.target).value)"
+    />
+  </p-iconfield>
+</nav>
+
+<main class="workspace" [class.panel-open]="editing()">
+  <app-job-table
+    [rows]="store.visible()"
+    [selectedId]="editing()?.job?.id ?? null"
+    (rowOpen)="open($event)"
+    (doneChange)="setDone($event.job, $event.done)"
+  />
+</main>
