@@ -1,0 +1,57 @@
+// Screenshots the running Tauri app through WebView2's DevTools port.
+// Run `npm run tauri dev` with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 first.
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+const OUT = 'docs/screenshots';
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+const page = browser.contexts()[0].pages()[0];
+await page.waitForSelector('app-job-table');
+
+const iso = (daysAgo) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+const demo = [
+  ['DEMO-1', 'Alice Smith (on track)', '9085551234', iso(5), null, 0],
+  ['DEMO-2', 'Bob Jones (late)', '7325550000', iso(25), null, 0],
+  ['DEMO-3', 'Carol White (very late)', '9085559999', iso(95), null, 0],
+  ['DEMO-4', 'Dan Brown (due soon)', '9085551111', iso(3), iso(-4), 0],
+  ['DEMO-5', 'Acme Builders (no limit)', '9085552222', iso(40), null, 1],
+];
+
+async function sql(query, values = []) {
+  return page.evaluate(
+    ([query, values]) => window.__TAURI_INTERNALS__.invoke('plugin:sql|execute', { db: 'sqlite:railboard.db', query, values }),
+    [query, values],
+  );
+}
+
+await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
+for (const [num, name, phone, prod, installBy, noLimit] of demo) {
+  await sql(
+    'INSERT INTO jobs (job_number, name, phone, address, production_date, install_by, no_limit, price_cents) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+    [num, name, phone, '123 Front St, Plainfield, NJ', prod, installBy, noLimit, 250000],
+  );
+}
+await page.reload();
+await page.waitForSelector('tr.job-row');
+
+await page.setViewportSize({ width: 1400, height: 900 });
+await page.screenshot({ path: `${OUT}/m1-open.png` });
+await page.click('[data-filter="late"]');
+await page.screenshot({ path: `${OUT}/m1-late-filter.png` });
+await page.click('[data-filter="open"]');
+await page.click('tr.job-row');
+await page.waitForSelector('app-job-panel');
+await page.screenshot({ path: `${OUT}/m1-panel.png` });
+await page.setViewportSize({ width: 1000, height: 800 });
+await page.screenshot({ path: `${OUT}/m1-panel-narrow.png` });
+
+await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
+await browser.close();
+console.log(`Screenshots in ${OUT}/`);
