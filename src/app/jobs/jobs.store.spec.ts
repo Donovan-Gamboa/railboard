@@ -1,0 +1,78 @@
+import { TestBed } from '@angular/core/testing';
+import { Job, JobDraft } from './job';
+import { JobsRepository } from './jobs.repository';
+import { JobsStore } from './jobs.store';
+import { makeJob } from './testing';
+
+class FakeRepo {
+  jobs: Job[] = [];
+  list = vi.fn(async () => this.jobs.map((j) => ({ ...j })));
+  create = vi.fn(async (d: JobDraft) => {
+    this.jobs.push({ ...d, id: this.jobs.length + 1, status: 'open', completedAt: null });
+  });
+  update = vi.fn(async () => {});
+  setDone = vi.fn(async (id: number, done: boolean, today: string) => {
+    const j = this.jobs.find((x) => x.id === id)!;
+    j.status = done ? 'done' : 'open';
+    j.completedAt = done ? today : null;
+  });
+  remove = vi.fn(async (id: number) => {
+    this.jobs = this.jobs.filter((j) => j.id !== id);
+  });
+}
+
+describe('JobsStore', () => {
+  let repo: FakeRepo;
+  let store: JobsStore;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
+    repo = new FakeRepo();
+    repo.jobs = [
+      makeJob({ id: 1, name: 'Alice', productionDate: '2026-09-25' }),
+      makeJob({ id: 2, name: 'Bob', productionDate: '2026-09-01' }),
+    ];
+    TestBed.configureTestingModule({ providers: [{ provide: JobsRepository, useValue: repo }] });
+    store = TestBed.inject(JobsStore);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('loads jobs and shows open ones by default', async () => {
+    await store.load();
+    expect(store.visible().map((r) => r.id)).toEqual([1, 2]);
+    expect(store.counts().late).toBe(1);
+  });
+
+  it('narrows by filter and search together', async () => {
+    await store.load();
+    store.filter.set('late');
+    expect(store.visible().map((r) => r.name)).toEqual(['Bob']);
+    store.search.set('alice');
+    expect(store.visible()).toEqual([]);
+  });
+
+  it('marks done with today and reloads', async () => {
+    await store.load();
+    await store.setDone(store.jobs()[0], true);
+    expect(repo.setDone).toHaveBeenCalledWith(1, true, '2026-09-30');
+    expect(store.counts().done).toBe(1);
+  });
+
+  it('routes save to create or update', async () => {
+    const draft = { ...makeJob(), id: undefined } as unknown as JobDraft;
+    await store.save(draft, null);
+    await store.save(draft, 2);
+    expect(repo.create).toHaveBeenCalledTimes(1);
+    expect(repo.update).toHaveBeenCalledWith(2, draft);
+  });
+
+  it('re-computes levels when the day changes', async () => {
+    await store.load();
+    expect(store.rows()[0].level).toBe('on-track'); // 5 days
+    vi.setSystemTime(new Date(2026, 9, 16, 8, 0)); // 21 days after 09-25
+    store.refreshToday();
+    expect(store.rows()[0].level).toBe('late');
+  });
+});

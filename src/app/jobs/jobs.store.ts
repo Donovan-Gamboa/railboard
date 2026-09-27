@@ -1,0 +1,44 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { todayIso } from './dates';
+import { countByFilter, toRows, visibleRows } from './filters';
+import { Filter, Job, JobDraft } from './job';
+import { JobsRepository } from './jobs.repository';
+
+@Injectable({ providedIn: 'root' })
+export class JobsStore {
+  private readonly repo = inject(JobsRepository);
+
+  readonly jobs = signal<Job[]>([]);
+  readonly filter = signal<Filter>('open');
+  readonly search = signal('');
+  readonly today = signal(todayIso());
+
+  readonly rows = computed(() => toRows(this.jobs(), this.today()));
+  readonly visible = computed(() => visibleRows(this.rows(), this.filter(), this.search()));
+  readonly counts = computed(() => countByFilter(this.rows()));
+
+  async load(): Promise<void> {
+    this.jobs.set(await this.repo.list());
+  }
+
+  /** Call when the window regains focus so an app left open overnight stays correct. */
+  refreshToday(): void {
+    this.today.set(todayIso());
+  }
+
+  async save(draft: JobDraft, id: number | null): Promise<void> {
+    if (id === null) await this.repo.create(draft);
+    else await this.repo.update(id, draft);
+    await this.load();
+  }
+
+  async setDone(job: Job, done: boolean): Promise<void> {
+    await this.repo.setDone(job.id, done, this.today());
+    await this.load();
+  }
+
+  async remove(job: Job): Promise<void> {
+    await this.repo.remove(job.id);
+    await this.load();
+  }
+}
