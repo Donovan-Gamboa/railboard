@@ -1,20 +1,24 @@
 # railboard
 
 ## What this is
-(one or two sentences)
+RailBoard: a Windows desktop job tracker for Donovan's dad at F&C Professional (railings). It replaces FC_Helper_V2.0 (Tkinter).
+Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-09-27-railboard-m1-core-table.md (Donovan approved it and chose Native execution).
 
 ## Commands
-- Build:
-- Test:
-- Run:
-- Lint/format:
+- Build: npx ng build · npm run tauri build
+- Test: npx ng test --no-watch · (cd src-tauri && cargo test)
+- Run: npm run tauri dev
 
 ## Architecture notes
-(key modules, data flow, anything non-obvious)
+- Angular 22 single screen, signals, zoneless. Pure job rules in src/app/jobs/*. JobsRepository is the only SQL. Desktop is the only Tauri window/OS wrapper.
+- SQLite via tauri-plugin-sql, migrations in src-tauri/migrations.
 
 ## Project rules
-(anything that overrides the hub CLAUDE.md)
+- Node 24 (.node-version, via fnm). Shells must start in this folder to pick it up.
+- Scaffold with `ng new` + `tauri init` as the plan's Task 1 says (both official generators; create-tauri-app's Angular template lags Angular releases). The repo is empty on purpose; scaffolding is Task 1.
+- Dad's laptop is on Eastern time: "today" = local date, never toISOString().
+- Public repo: never commit the boss's email, customer data, or updater signing keys.
+- UI/UX is the top priority: visible labeled buttons, colour always paired with text.
+
 ## Stack
 Type: tauri
-Scaffold with the official generator, not hand-written boilerplate: npm create tauri-app@latest (pick a TS frontend: React, Svelte, Vue or Angular).
-The repo is empty on purpose. Scaffolding is the first task of the first plan.
