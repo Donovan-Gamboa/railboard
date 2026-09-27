@@ -9,6 +9,7 @@
 .job-row.selected td { background: #eff6ff; }
 .job-row.done td { color: var(--rb-muted); }
 .strong { font-weight: 600; }
+th, .nowrap { white-space: nowrap; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .done-col { width: 4rem; text-align: center; }
 .done-box { width: 1.25rem; height: 1.25rem; cursor: pointer; }

@@ -44,6 +44,11 @@ describe('App', () => {
     expect(names[0]).toContain('Bob');
   });
 
+  it('shows a search icon in the search box', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.search .pi-search')).not.toBeNull();
+  });
+
   it('focuses search on Ctrl+F', async () => {
     const { el } = await render();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
