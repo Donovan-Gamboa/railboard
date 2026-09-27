@@ -7,6 +7,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { ToastModule } from 'primeng/toast';
 import { Desktop } from './desktop';
+import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { Job } from './jobs/job';
@@ -14,7 +15,7 @@ import { JobsStore } from './jobs/jobs.store';
 
 @Component({
   selector: 'app-root',
-  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable],
+  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel],
   providers: [ConfirmationService, MessageService],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -34,6 +35,7 @@ export class App implements OnInit {
   /** null = panel closed; { job: null } = adding a new job. */
   protected readonly editing = signal<{ job: Job | null } | null>(null);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
+  private readonly panel = viewChild(JobPanel);
 
   ngOnInit(): void {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
@@ -61,9 +63,18 @@ export class App implements OnInit {
     return this.run('Could not update the job', () => this.store.setDone(job, done));
   }
 
-  /** Task 5 replaces this with the panel's unsaved-changes check. */
   protected canLeavePanel(): Promise<boolean> {
-    return Promise.resolve(true);
+    return this.panel()?.canLeave() ?? Promise.resolve(true);
+  }
+
+  protected onSaved(jobNumber: string): void {
+    this.close();
+    this.messages.add({ severity: 'success', summary: `Saved job ${jobNumber}` });
+  }
+
+  protected onDeleted(jobNumber: string): void {
+    this.close();
+    this.messages.add({ severity: 'success', summary: `Deleted job ${jobNumber}` });
   }
 
   protected async run(summary: string, action: () => Promise<void>): Promise<void> {

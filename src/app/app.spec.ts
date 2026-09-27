@@ -56,4 +56,11 @@ describe('App', () => {
     await fixture.whenStable();
     expect(repo.setDone).toHaveBeenCalled();
   });
+
+  it('opens the panel for a clicked job', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row') as HTMLElement).click();
+    await fixture.whenStable();
+    expect(el.querySelector('app-job-panel h2')!.textContent).toContain('Job J');
+  });
 });

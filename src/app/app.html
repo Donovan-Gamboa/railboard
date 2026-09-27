@@ -42,4 +42,7 @@
     (rowOpen)="open($event)"
     (doneChange)="setDone($event.job, $event.done)"
   />
+  @if (editing(); as e) {
+    <app-job-panel [job]="e.job" (saved)="onSaved($event)" (deleted)="onDeleted($event)" (closed)="close()" />
+  }
 </main>

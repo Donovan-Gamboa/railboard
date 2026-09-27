@@ -1,0 +1,84 @@
+import { TestBed } from '@angular/core/testing';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { Desktop } from '../desktop';
+import { DuplicateJobNumberError } from '../jobs/job-db';
+import { JobsStore } from '../jobs/jobs.store';
+import { makeJob } from '../jobs/testing';
+import { JobPanel } from './job-panel';
+
+describe('JobPanel', () => {
+  let store: { save: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+  let confirmation: ConfirmationService;
+
+  async function render(job = makeJob()) {
+    store = { save: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
+    await TestBed.configureTestingModule({
+      imports: [JobPanel],
+      providers: [
+        ConfirmationService,
+        MessageService,
+        { provide: JobsStore, useValue: store },
+        { provide: Desktop, useValue: { openUrl: vi.fn() } },
+      ],
+    }).compileComponents();
+    confirmation = TestBed.inject(ConfirmationService);
+    const fixture = TestBed.createComponent(JobPanel);
+    fixture.componentRef.setInput('job', job);
+    await fixture.whenStable();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  function type(el: HTMLElement, id: string, value: string) {
+    const input = el.querySelector(`#${id}`) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  it('lets you leave without asking when nothing changed', async () => {
+    const { fixture } = await render();
+    const spy = vi.spyOn(confirmation, 'confirm');
+    await expect(fixture.componentInstance.canLeave()).resolves.toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('asks before throwing away edits, and Keep editing keeps them', async () => {
+    const { fixture, el } = await render();
+    type(el, 'name', 'Changed');
+    vi.spyOn(confirmation, 'confirm').mockImplementation((c) => {
+      c.reject?.();
+      return confirmation;
+    });
+    await expect(fixture.componentInstance.canLeave()).resolves.toBe(false);
+  });
+
+  it('shows the duplicate job number message next to the field', async () => {
+    const { fixture, el } = await render();
+    store.save.mockRejectedValue(new DuplicateJobNumberError('J0001'));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(el.querySelector('#jobNumber-error')!.textContent).toContain('Job number J0001 is already used by another job.');
+  });
+
+  it('does not save when required fields are blank', async () => {
+    const { fixture, el } = await render(makeJob({ name: '' }));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(store.save).not.toHaveBeenCalled();
+    expect(el.querySelector('#name-error')).not.toBeNull();
+  });
+
+  it('saves the trimmed draft for an existing job', async () => {
+    const { fixture, el } = await render();
+    type(el, 'jobNumber', '  J0009 ');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ jobNumber: 'J0009' }), 1);
+  });
+
+  it('names the job and customer in the delete confirmation', async () => {
+    const { el } = await render(makeJob({ jobNumber: 'J0042', name: 'Alice Smith' }));
+    const spy = vi.spyOn(confirmation, 'confirm');
+    (el.querySelector('.delete button') as HTMLButtonElement).click();
+    expect(spy.mock.calls[0][0].message).toContain('J0042 – Alice Smith');
+  });
+});

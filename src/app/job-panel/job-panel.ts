@@ -1,0 +1,124 @@
+import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
+import { DatePickerModule } from 'primeng/datepicker';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
+import { TextareaModule } from 'primeng/textarea';
+import { Desktop } from '../desktop';
+import { Job } from '../jobs/job';
+import { DuplicateJobNumberError } from '../jobs/job-db';
+import { JobsStore } from '../jobs/jobs.store';
+import { emptyFormValue, notBlank, toDraft, toFormValue } from './job-form';
+
+@Component({
+  selector: 'app-job-panel',
+  imports: [ReactiveFormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule],
+  templateUrl: './job-panel.html',
+  styleUrl: './job-panel.css',
+})
+export class JobPanel {
+  private readonly store = inject(JobsStore);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly messages = inject(MessageService);
+  private readonly desktop = inject(Desktop);
+
+  readonly job = input<Job | null>(null);
+  readonly saved = output<string>();
+  readonly deleted = output<string>();
+  readonly closed = output<void>();
+
+  protected readonly saving = signal(false);
+  protected readonly form = new FormGroup({
+    jobNumber: new FormControl('', { nonNullable: true, validators: notBlank }),
+    name: new FormControl('', { nonNullable: true, validators: notBlank }),
+    phone: new FormControl('', { nonNullable: true }),
+    address: new FormControl('', { nonNullable: true }),
+    signOffDate: new FormControl<Date | null>(null),
+    productionDate: new FormControl<Date | null>(null, Validators.required),
+    installBy: new FormControl<Date | null>(null),
+    price: new FormControl<number | null>(null, Validators.min(0)),
+    notes: new FormControl('', { nonNullable: true }),
+    noLimit: new FormControl(false, { nonNullable: true }),
+  });
+
+  constructor() {
+    effect(() => {
+      const job = this.job();
+      this.form.reset(job ? toFormValue(job) : emptyFormValue());
+    });
+  }
+
+  /** Resolves true when it's safe to close or switch jobs. */
+  canLeave(): Promise<boolean> {
+    if (!this.form.dirty) return Promise.resolve(true);
+    return new Promise((resolve) =>
+      this.confirmation.confirm({
+        header: 'Unsaved changes',
+        message: 'You changed this job but did not save. Discard your changes?',
+        icon: 'pi pi-exclamation-triangle',
+        acceptButtonProps: { label: 'Discard changes', severity: 'danger' },
+        rejectButtonProps: { label: 'Keep editing', severity: 'secondary', outlined: true },
+        accept: () => resolve(true),
+        reject: () => resolve(false),
+      }),
+    );
+  }
+
+  protected invalid(name: 'jobNumber' | 'name' | 'productionDate'): boolean {
+    const c = this.form.controls[name];
+    return c.invalid && (c.touched || c.dirty);
+  }
+
+  protected async save(): Promise<void> {
+    this.form.markAllAsTouched();
+    if (this.form.invalid) return; // the submit event itself re-renders the error messages
+    this.saving.set(true); // signal writes re-render after the await (zoneless)
+    try {
+      const draft = toDraft(this.form.getRawValue());
+      await this.store.save(draft, this.job()?.id ?? null);
+      this.form.markAsPristine();
+      this.saved.emit(draft.jobNumber);
+    } catch (e) {
+      if (e instanceof DuplicateJobNumberError) this.form.controls.jobNumber.setErrors({ duplicate: e.message });
+      else this.messages.add({ severity: 'error', summary: 'Could not save the job', detail: String(e), sticky: true });
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected async cancel(): Promise<void> {
+    if (await this.canLeave()) {
+      this.form.markAsPristine();
+      this.closed.emit();
+    }
+  }
+
+  protected askDelete(): void {
+    const job = this.job();
+    if (!job) return;
+    this.confirmation.confirm({
+      header: 'Delete job?',
+      message: `Delete job ${job.jobNumber} – ${job.name}? This can't be undone.`,
+      icon: 'pi pi-trash',
+      acceptButtonProps: { label: 'Delete', severity: 'danger' },
+      rejectButtonProps: { label: 'Keep', severity: 'secondary', outlined: true },
+      accept: async () => {
+        try {
+          await this.store.remove(job);
+          this.form.markAsPristine();
+          this.deleted.emit(job.jobNumber);
+        } catch (e) {
+          this.messages.add({ severity: 'error', summary: 'Could not delete the job', detail: String(e), sticky: true });
+        }
+      },
+    });
+  }
+
+  protected openMaps(): void {
+    const address = this.form.controls.address.value.trim();
+    if (address) void this.desktop.openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`);
+  }
+}

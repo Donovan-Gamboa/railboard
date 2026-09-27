@@ -1,0 +1,79 @@
+<aside class="panel" aria-labelledby="panel-title">
+  <header class="panel-head">
+    <h2 id="panel-title">{{ job() ? 'Job ' + job()!.jobNumber : 'New job' }}</h2>
+    <p-button icon="pi pi-times" [text]="true" [rounded]="true" ariaLabel="Close" (onClick)="cancel()" />
+  </header>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="fields">
+    <div class="field">
+      <label for="jobNumber">Job # <span class="req" aria-hidden="true">*</span></label>
+      <input pInputText id="jobNumber" formControlName="jobNumber" autocomplete="off" [attr.aria-invalid]="invalid('jobNumber')" aria-describedby="jobNumber-error" />
+      @if (invalid('jobNumber')) {
+        <small class="error" id="jobNumber-error">{{ form.controls.jobNumber.errors?.['duplicate'] ?? 'Job number is required.' }}</small>
+      }
+    </div>
+
+    <div class="field">
+      <label for="name">Customer name <span class="req" aria-hidden="true">*</span></label>
+      <input pInputText id="name" formControlName="name" autocomplete="off" [attr.aria-invalid]="invalid('name')" aria-describedby="name-error" />
+      @if (invalid('name')) {
+        <small class="error" id="name-error">Customer name is required.</small>
+      }
+    </div>
+
+    <div class="field">
+      <label for="phone">Phone</label>
+      <input pInputText id="phone" formControlName="phone" inputmode="tel" autocomplete="off" />
+    </div>
+
+    <div class="field">
+      <label for="address">Address</label>
+      <input pInputText id="address" formControlName="address" autocomplete="off" />
+      <p-button label="Open in Maps" icon="pi pi-map-marker" [link]="true" size="small" (onClick)="openMaps()" [disabled]="!form.controls.address.value.trim()" />
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="signOffDate">Sign off date</label>
+        <p-datepicker inputId="signOffDate" formControlName="signOffDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
+      </div>
+      <div class="field">
+        <label for="productionDate">Production date <span class="req" aria-hidden="true">*</span></label>
+        <p-datepicker inputId="productionDate" formControlName="productionDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
+        @if (invalid('productionDate')) {
+          <small class="error" id="productionDate-error">Production date is required.</small>
+        }
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="installBy">Install by</label>
+        <p-datepicker inputId="installBy" formControlName="installBy" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
+        <small class="hint">Only if the customer needs a set date (inspections).</small>
+      </div>
+      <div class="field">
+        <label for="price">Price</label>
+        <p-inputnumber inputId="price" formControlName="price" mode="currency" currency="USD" locale="en-US" [min]="0" />
+      </div>
+    </div>
+
+    <div class="check">
+      <p-checkbox inputId="noLimit" formControlName="noLimit" [binary]="true" />
+      <label for="noLimit">No 3-week limit <span class="hint">(builders, some custom jobs)</span></label>
+    </div>
+
+    <div class="field">
+      <label for="notes">Notes</label>
+      <textarea pTextarea id="notes" formControlName="notes" rows="4"></textarea>
+    </div>
+
+    <div class="buttons">
+      <p-button type="submit" label="Save" icon="pi pi-check" [loading]="saving()" />
+      <p-button type="button" label="Cancel" severity="secondary" [outlined]="true" (onClick)="cancel()" />
+      @if (job()) {
+        <p-button type="button" class="delete" label="Delete" icon="pi pi-trash" severity="danger" [text]="true" (onClick)="askDelete()" />
+      }
+    </div>
+  </form>
+</aside>
