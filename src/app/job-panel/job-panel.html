@@ -38,8 +38,8 @@
         <p-datepicker inputId="signOffDate" formControlName="signOffDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
       </div>
       <div class="field">
-        <label for="productionDate">Production date <span class="req" aria-hidden="true">*</span></label>
-        <p-datepicker inputId="productionDate" formControlName="productionDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
+        <label for="productionDate" id="productionDate-label">Production date <span class="req" aria-hidden="true">*</span></label>
+        <p-datepicker inputId="productionDate" formControlName="productionDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" [invalid]="invalid('productionDate')" ariaLabelledBy="productionDate-label productionDate-error" />
         @if (invalid('productionDate')) {
           <small class="error" id="productionDate-error">Production date is required.</small>
         }

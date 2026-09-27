@@ -1,5 +1,5 @@
 {
   "command": "npx ng test --no-watch && npx ng build && cd src-tauri && cargo test",
-  "whenExists": "src-tauri\Cargo.toml",
+  "whenExists": "src-tauri\\Cargo.toml",
   "maxRetries": 3
 }

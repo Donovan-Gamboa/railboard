@@ -67,6 +67,18 @@ describe('JobPanel', () => {
     expect(el.querySelector('#name-error')).not.toBeNull();
   });
 
+  it('tells screen readers when the production date is missing', async () => {
+    const { fixture, el } = await render(makeJob({ productionDate: '' }));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    // PrimeNG 22's datepicker can't set aria-invalid/aria-describedby on its input,
+    // so the error is part of the input's accessible name instead.
+    const input = el.querySelector('#productionDate')!;
+    expect(input.getAttribute('aria-labelledby')!.split(' ')).toContain('productionDate-error');
+    expect(input.classList).toContain('p-invalid');
+    expect(el.querySelector('#productionDate-error')!.textContent).toContain('Production date is required.');
+  });
+
   it('saves the trimmed draft for an existing job', async () => {
     const { fixture, el } = await render();
     type(el, 'jobNumber', '  J0009 ');
