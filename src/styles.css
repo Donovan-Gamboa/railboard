@@ -1,0 +1,26 @@
+@import 'primeicons/primeicons.css';
+
+:root {
+  --rb-bg: #f6f7f9;
+  --rb-surface: #ffffff;
+  --rb-text: #1f2937;
+  --rb-muted: #6b7280;
+  --rb-border: #d1d5db;
+  --rb-accent: #1d4ed8;
+  --rb-focus: #2563eb;
+  --rb-very-late: #7f1d1d;
+  --rb-late: #b91c1c;
+  --rb-due-soon: #f59e0b;
+  --rb-on-track: #15803d;
+  --rb-done: #e5e7eb;
+  font-size: 16px;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--rb-bg);
+  color: var(--rb-text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
