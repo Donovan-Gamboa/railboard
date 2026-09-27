@@ -1,0 +1,74 @@
+{
+    "skills":  {
+                   "pocock-extras":  [
+                                         "codebase-design",
+                                         "domain-modeling",
+                                         "improve-codebase-architecture",
+                                         "prototype",
+                                         "research",
+                                         "resolving-merge-conflicts",
+                                         "wizard",
+                                         "grill-me",
+                                         "grilling",
+                                         "handoff",
+                                         "teach",
+                                         "to-questionnaire",
+                                         "wait-what"
+                                     ],
+                   "tauri":  [
+                                 "tauri-android-distribution",
+                                 "tauri-app-resources",
+                                 "tauri-architecture",
+                                 "tauri-binary-size",
+                                 "tauri-calling-frontend",
+                                 "tauri-calling-rust",
+                                 "tauri-capabilities",
+                                 "tauri-code-signing",
+                                 "tauri-configuration",
+                                 "tauri-crabnebula",
+                                 "tauri-csp",
+                                 "tauri-debugging",
+                                 "tauri-ecosystem-security",
+                                 "tauri-frontend-events",
+                                 "tauri-frontend-js",
+                                 "tauri-frontend-rust",
+                                 "tauri-http-headers",
+                                 "tauri-ios-distribution",
+                                 "tauri-ipc",
+                                 "tauri-lifecycle-security",
+                                 "tauri-linux-packaging",
+                                 "tauri-macos-distribution",
+                                 "tauri-migration",
+                                 "tauri-nodejs-sidecar",
+                                 "tauri-permissions",
+                                 "tauri-pipeline-github",
+                                 "tauri-plugin-permissions",
+                                 "tauri-plugins",
+                                 "tauri-process-model",
+                                 "tauri-project-setup",
+                                 "tauri-runtime-authority",
+                                 "tauri-scope",
+                                 "tauri-sidecar",
+                                 "tauri-splashscreen",
+                                 "tauri-system-tray",
+                                 "tauri-testing",
+                                 "tauri-updating-dependencies",
+                                 "tauri-window-customization",
+                                 "tauri-windows-distribution"
+                             ]
+               },
+    "files":  {
+                  "design":  [
+                                 ".claude/agents/design-review.md",
+                                 ".claude/commands/design-plan.md",
+                                 ".claude/commands/design-review.md"
+                             ]
+              },
+    "kits":  [
+                 "pocock-extras",
+                 "tauri",
+                 "design",
+                 "gate",
+                 "angular"
+             ]
+}

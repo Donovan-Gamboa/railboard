@@ -1,0 +1,64 @@
+{
+    "enabledPlugins":  {
+                           "systems-programming@claude-code-workflows":  true,
+                           "javascript-typescript@claude-code-workflows":  true,
+                           "rust-analyzer-lsp@claude-plugins-official":  true,
+                           "frontend-design@claude-plugins-official":  true,
+                           "ui-ux-pro-max@ui-ux-pro-max-skill":  true
+                       },
+    "hooks":  {
+                  "SessionStart":  [
+                                       {
+                                           "matcher":  "",
+                                           "hooks":  [
+                                                         {
+                                                             "type":  "command",
+                                                             "command":  "serena-hooks activate --client=claude-code"
+                                                         }
+                                                     ]
+                                       },
+                                       {
+                                           "matcher":  "",
+                                           "hooks":  [
+                                                         {
+                                                             "type":  "command",
+                                                             "command":  "node \"C:/Users/donov/.claude/vibe/quality-gate.js\""
+                                                         }
+                                                     ]
+                                       }
+                                   ],
+                  "PreToolUse":  [
+                                     {
+                                         "matcher":  "",
+                                         "hooks":  [
+                                                       {
+                                                           "type":  "command",
+                                                           "command":  "serena-hooks remind --client=claude-code"
+                                                       }
+                                                   ]
+                                     }
+                                 ],
+                  "SessionEnd":  [
+                                     {
+                                         "matcher":  "",
+                                         "hooks":  [
+                                                       {
+                                                           "type":  "command",
+                                                           "command":  "serena-hooks cleanup --client=claude-code"
+                                                       }
+                                                   ]
+                                     }
+                                 ],
+                  "Stop":  [
+                               {
+                                   "matcher":  "",
+                                   "hooks":  [
+                                                 {
+                                                     "type":  "command",
+                                                     "command":  "node \"C:/Users/donov/.claude/vibe/quality-gate.js\""
+                                                 }
+                                             ]
+                               }
+                           ]
+              }
+}
