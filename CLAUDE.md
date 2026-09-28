@@ -19,6 +19,9 @@ Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-0
 - Dad's laptop is on Eastern time: "today" = local date, never toISOString().
 - Public repo: never commit the boss's email, customer data, or updater signing keys.
 - UI/UX is the top priority: visible labeled buttons, colour always paired with text.
+- Spec §11 UI wishes are fixed (e.g. the big Days number); polish must not undo them.
+- Visual checks: `npm run tauri dev` in the background, then `node scripts/visual-check.mjs` over CDP on :9222. Not Playwright MCP (it can't reach the Tauri window).
+- docs/screenshots is gitignored (local review input only); never `git add` it.
 
 ## Stack
 Type: tauri
