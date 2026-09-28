@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "demo": "node scripts/demo.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
