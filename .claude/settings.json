@@ -1,4 +1,11 @@
 {
+    "permissions":  {
+                        "allow":  [
+                                      "Bash(npm run tauri dev*)",
+                                      "Bash(npx tauri dev*)",
+                                      "Bash(node scripts/visual-check.mjs*)"
+                                  ]
+                    },
     "enabledPlugins":  {
                            "systems-programming@claude-code-workflows":  true,
                            "javascript-typescript@claude-code-workflows":  true,
