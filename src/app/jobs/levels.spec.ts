@@ -16,6 +16,11 @@ describe('daysInShop', () => {
   it('is never negative for a production date in the future', () => {
     expect(daysInShop(makeJob({ productionDate: '2026-10-05' }), TODAY)).toBe(0);
   });
+
+  it('is never negative for a job marked done before its production date', () => {
+    const job = makeJob({ productionDate: '2026-10-05', status: 'done', completedAt: '2026-09-30' });
+    expect(daysInShop(job, '2026-12-01')).toBe(0);
+  });
 });
 
 describe('levelOf', () => {
@@ -54,6 +59,10 @@ describe('levelOf', () => {
 
   it('has no level once done', () => {
     expect(at({ productionDate: '2026-01-01', status: 'done', completedAt: '2026-02-01' })).toBeNull();
+  });
+
+  it('is on track for a production date in the future', () => {
+    expect(at({ productionDate: '2026-10-05' })).toBe('on-track');
   });
 
   it('copes with install-by before the production date', () => {

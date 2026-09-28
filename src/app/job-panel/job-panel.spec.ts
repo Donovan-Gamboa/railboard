@@ -51,6 +51,31 @@ describe('JobPanel', () => {
     await expect(fixture.componentInstance.canLeave()).resolves.toBe(false);
   });
 
+  it('asks before X or Cancel close the panel, and only Discard closes it', async () => {
+    const { fixture, el } = await render();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    type(el, 'name', 'Changed');
+    let answer: 'accept' | 'reject' = 'reject';
+    const confirm = vi.spyOn(confirmation, 'confirm').mockImplementation((c) => {
+      c[answer]?.();
+      return confirmation;
+    });
+    const x = el.querySelector('button[aria-label="Close"]') as HTMLButtonElement;
+    const cancel = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Cancel'))!;
+
+    x.click();
+    cancel.click();
+    await fixture.whenStable();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(closed).not.toHaveBeenCalled();
+
+    answer = 'accept';
+    cancel.click();
+    await fixture.whenStable();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the duplicate job number message next to the field', async () => {
     const { fixture, el } = await render();
     store.save.mockRejectedValue(new DuplicateJobNumberError('J0001'));
