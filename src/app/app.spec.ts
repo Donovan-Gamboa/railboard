@@ -77,6 +77,23 @@ describe('App', () => {
     expect(el.querySelector('app-job-panel h2')!.textContent).toContain('Job J');
   });
 
+  it('keeps a half-typed new job when Add Job is clicked again', async () => {
+    const { fixture, el } = await render();
+    const addJob = el.querySelector('.topbar button') as HTMLButtonElement;
+    addJob.click();
+    await fixture.whenStable();
+    const name = el.querySelector('#name') as HTMLInputElement;
+    name.value = 'Half typed';
+    name.dispatchEvent(new Event('input'));
+    const confirm = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm');
+
+    addJob.click();
+    await fixture.whenStable();
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect((el.querySelector('#name') as HTMLInputElement).value).toBe('Half typed');
+  });
+
   it('refreshes Days when the window gets focus on a new day', async () => {
     const { fixture, el } = await render();
     const aliceDays = () => [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Alice'))!.querySelector('.days-num')!.textContent!.trim();

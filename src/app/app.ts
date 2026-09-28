@@ -51,7 +51,9 @@ export class App implements OnInit {
   }
 
   protected async open(job: Job | null): Promise<void> {
-    if (job && this.editing()?.job?.id === job.id) return;
+    // Already showing it (the same row, or Add Job while adding): keep what's typed.
+    const current = this.editing();
+    if (current && current.job?.id === job?.id) return;
     if (await this.canLeavePanel()) this.editing.set({ job });
   }
 
