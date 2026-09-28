@@ -1,17 +1,10 @@
 import { digitsOnly, formatPhone } from './format';
 import { Filter, Job, JobRow } from './job';
-import { daysInShop, levelOf } from './levels';
+import { LEVEL_LABEL, daysInShop, levelOf } from './levels';
 
 export const FILTERS: Filter[] = ['open', 'late', 'very-late', 'due-soon', 'done', 'all'];
 
-export const FILTER_LABEL: Record<Filter, string> = {
-  open: 'Open',
-  late: 'Late',
-  'very-late': 'Very late',
-  'due-soon': 'Due soon',
-  done: 'Done',
-  all: 'All',
-};
+export const FILTER_LABEL: Record<Filter, string> = { open: 'Open', ...LEVEL_LABEL, done: 'Done', all: 'All' };
 
 export function toRows(jobs: Job[], today: string): JobRow[] {
   return jobs.map((job) => ({ ...job, days: daysInShop(job, today), level: levelOf(job, today) }));
