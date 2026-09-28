@@ -119,6 +119,9 @@ export class JobPanel {
 
   protected openMaps(): void {
     const address = this.form.controls.address.value.trim();
-    if (address) void this.desktop.openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`);
+    if (!address) return;
+    this.desktop
+      .openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`)
+      .catch((e) => this.messages.add({ severity: 'error', summary: 'Could not open Maps', detail: String(e), sticky: true }));
   }
 }

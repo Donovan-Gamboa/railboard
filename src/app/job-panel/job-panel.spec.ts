@@ -112,6 +112,51 @@ describe('JobPanel', () => {
     expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ jobNumber: 'J0009' }), 1);
   });
 
+  function confirmWith(answer: 'accept' | 'reject') {
+    vi.spyOn(confirmation, 'confirm').mockImplementation((c) => {
+      c[answer]?.();
+      return confirmation;
+    });
+  }
+
+  function button(el: HTMLElement, text: string): HTMLButtonElement {
+    return [...el.querySelectorAll('button')].find((b) => b.textContent!.includes(text))!;
+  }
+
+  it('deletes the job once confirmed', async () => {
+    const job = makeJob({ jobNumber: 'J0042' });
+    const { fixture, el } = await render(job);
+    const deleted = vi.fn();
+    fixture.componentInstance.deleted.subscribe(deleted);
+    confirmWith('accept');
+    button(el, 'Delete').click();
+    await fixture.whenStable();
+    expect(store.remove).toHaveBeenCalledWith(job);
+    expect(deleted).toHaveBeenCalledWith('J0042');
+  });
+
+  it('says so when a delete fails', async () => {
+    const { fixture, el } = await render();
+    const add = vi.spyOn(TestBed.inject(MessageService), 'add');
+    const deleted = vi.fn();
+    fixture.componentInstance.deleted.subscribe(deleted);
+    store.remove.mockRejectedValue(new Error('database is locked'));
+    confirmWith('accept');
+    button(el, 'Delete').click();
+    await fixture.whenStable();
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not delete the job' }));
+    expect(deleted).not.toHaveBeenCalled();
+  });
+
+  it('says so when Maps cannot be opened', async () => {
+    const { fixture, el } = await render();
+    const add = vi.spyOn(TestBed.inject(MessageService), 'add');
+    vi.mocked(TestBed.inject(Desktop).openUrl).mockRejectedValue('no browser');
+    button(el, 'Open in Maps').click();
+    await fixture.whenStable();
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not open Maps' }));
+  });
+
   it('names the job and customer in the delete confirmation', async () => {
     const { el } = await render(makeJob({ jobNumber: 'J0042', name: 'Alice Smith' }));
     const spy = vi.spyOn(confirmation, 'confirm');
