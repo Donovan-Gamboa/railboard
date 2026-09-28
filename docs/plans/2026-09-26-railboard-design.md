@@ -18,7 +18,7 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 
 | Area | Decision |
 | --- | --- |
-| Stack | Tauri 2 + Angular (latest stable, standalone, signals, strict TS) + PrimeNG |
+| Stack | Tauri 2 + Angular (latest stable, standalone, signals, strict TS) + Optimus UI (MIT fork of PrimeNG 21; PrimeNG 22+ needs an expiring license key) |
 | Storage | Local SQLite via the Tauri SQL plugin, schema migrations built in |
 | Phone sync | Out of scope. All SQL lives in one `JobsRepository` service so a later move to Supabase is contained |
 | Platform | Windows only, NSIS installer, not code-signed (Donovan does the first install and clicks through SmartScreen) |
@@ -33,7 +33,7 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | --- | --- |
 | Desktop shell, installer | Tauri 2 (Rust core, WebView2 UI), NSIS bundle |
 | UI framework | Angular, standalone components + signals |
-| UI components | PrimeNG (table with sort, reorder and show/hide columns; date picker; dialogs; side drawer) |
+| UI components | Optimus UI `@openng/optimus-ui` (table with sort, reorder and show/hide columns; date picker; dialogs; side drawer) |
 | Database | `@tauri-apps/plugin-sql` (SQLite) |
 | Updates | `@tauri-apps/plugin-updater` + `plugin-process` (relaunch) |
 | Logs | `@tauri-apps/plugin-log` |

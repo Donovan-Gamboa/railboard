@@ -57,8 +57,6 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
-# PrimeUI license key: allowed in the app bundle, but must not be published (public repo)
-src/app/primeui-license.ts
 
 # Visual-check output
 docs/screenshots/

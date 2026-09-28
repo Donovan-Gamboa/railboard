@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Desktop } from '../desktop';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
@@ -71,7 +71,7 @@ describe('JobPanel', () => {
     const { fixture, el } = await render(makeJob({ productionDate: '' }));
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
-    // PrimeNG 22's datepicker can't set aria-invalid/aria-describedby on its input,
+    // Optimus UI's datepicker can't set aria-invalid/aria-describedby on its input,
     // so the error is part of the input's accessible name instead.
     const input = el.querySelector('#productionDate')!;
     expect(input.getAttribute('aria-labelledby')!.split(' ')).toContain('productionDate-error');

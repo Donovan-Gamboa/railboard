@@ -1,5 +1,5 @@
 import { Component, input, output } from '@angular/core';
-import { TableModule } from 'primeng/table';
+import { TableModule } from '@openng/optimus-ui/table';
 import { formatDate, formatPhone, formatPrice } from '../jobs/format';
 import { Job, JobRow } from '../jobs/job';
 import { LEVEL_LABEL } from '../jobs/levels';

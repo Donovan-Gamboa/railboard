@@ -1,15 +1,13 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import Aura from '@primeuix/themes/aura';
-import { providePrimeNG } from 'primeng/config';
-import { PRIMEUI_LICENSE } from './primeui-license';
+import { provideOptimus } from '@openng/optimus-ui/config';
+import Aura from '@openng/optimus-ui-themes/aura';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    providePrimeNG({
+    provideOptimus({
       // Light only: the dark selector is a class we never add.
       theme: { preset: Aura, options: { darkModeSelector: '.rb-dark' } },
-      license: PRIMEUI_LICENSE,
     }),
   ],
 };
