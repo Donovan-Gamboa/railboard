@@ -28,6 +28,19 @@ describe('JobTable', () => {
     expect(text).toContain('$1,250.00');
   });
 
+  it('carries full name and address as tooltips and install-by as a labelled second line', async () => {
+    const fixture = TestBed.createComponent(JobTable);
+    fixture.componentRef.setInput(
+      'rows',
+      toRows([makeJob({ id: 3, productionDate: '2026-09-01', installBy: '2026-10-15' })], '2026-09-30'),
+    );
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[title="Alice Smith"]')).not.toBeNull();
+    expect(el.querySelector('[title="1 Main St, Plainfield, NJ"]')).not.toBeNull();
+    expect(el.querySelector('.sub-install')!.textContent).toContain('Install by 10/15/2026');
+  });
+
   it('asks to mark done without opening the row', async () => {
     const fixture = await render();
     const done = vi.fn();

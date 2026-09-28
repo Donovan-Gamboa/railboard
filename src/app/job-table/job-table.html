@@ -11,12 +11,12 @@
     <tr>
       <th scope="col" class="done-col">Done</th>
       <th scope="col" pSortableColumn="jobNumber">Job # <p-sortIcon field="jobNumber" /></th>
-      <th scope="col" pSortableColumn="name">Name <p-sortIcon field="name" /></th>
-      <th scope="col">Phone</th>
-      <th scope="col" pSortableColumn="address">Address <p-sortIcon field="address" /></th>
+      <th scope="col" pSortableColumn="name" class="name-col">Name <p-sortIcon field="name" /></th>
+      <th scope="col" class="col-phone">Phone</th>
+      <th scope="col" pSortableColumn="address" class="address-col">Address <p-sortIcon field="address" /></th>
       <th scope="col" pSortableColumn="productionDate">Production <p-sortIcon field="productionDate" /></th>
-      <th scope="col" pSortableColumn="installBy">Install by <p-sortIcon field="installBy" /></th>
-      <th scope="col" pSortableColumn="priceCents" class="num">Price <p-sortIcon field="priceCents" /></th>
+      <th scope="col" pSortableColumn="installBy" class="col-install">Install by <p-sortIcon field="installBy" /></th>
+      <th scope="col" pSortableColumn="priceCents" class="num col-price">Price <p-sortIcon field="priceCents" /></th>
       <th scope="col" pSortableColumn="days">Days in shop <p-sortIcon field="days" /></th>
     </tr>
   </ng-template>
@@ -39,12 +39,22 @@
         />
       </td>
       <td class="strong nowrap">{{ row.jobNumber }}</td>
-      <td class="strong">{{ row.name }}</td>
-      <td class="nowrap">{{ formatPhone(row.phone) }}</td>
-      <td>{{ row.address }}</td>
-      <td class="nowrap">{{ formatDate(row.productionDate) }}</td>
-      <td class="nowrap">{{ formatDate(row.installBy) }}</td>
-      <td class="num">{{ formatPrice(row.priceCents) }}</td>
+      <td>
+        <span class="clamp strong" [title]="row.name">{{ row.name }}</span>
+        @if (row.phone) {
+          <span class="sub sub-phone">{{ formatPhone(row.phone) }}</span>
+        }
+      </td>
+      <td class="col-phone nowrap">{{ formatPhone(row.phone) }}</td>
+      <td><span class="clamp" [title]="row.address">{{ row.address }}</span></td>
+      <td class="nowrap">
+        {{ formatDate(row.productionDate) }}
+        @if (row.installBy) {
+          <span class="sub sub-install">Install by {{ formatDate(row.installBy) }}</span>
+        }
+      </td>
+      <td class="col-install nowrap">{{ formatDate(row.installBy) }}</td>
+      <td class="col-price num">{{ formatPrice(row.priceCents) }}</td>
       <td>
         <span class="days-pill" [attr.data-level]="row.level ?? 'done'">
           <strong class="days-num">{{ row.days }}</strong>

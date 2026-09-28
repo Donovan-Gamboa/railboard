@@ -1,15 +1,22 @@
 :host { display: block; min-height: 0; }
+/* Title bar and buttons stay put; only the fields scroll between them. */
 .panel {
   height: 100%;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 1rem 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
   background: var(--rb-surface);
   border-left: 1px solid var(--rb-border);
 }
-.panel-head { display: flex; align-items: center; justify-content: space-between; }
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--rb-border);
+}
 .panel-head h2 { margin: 0; font-size: 1.25rem; }
-.fields { display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem; }
+.form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fields { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.25rem 1.25rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 .field input, .field textarea, .field p-datepicker, .field p-inputnumber { width: 100%; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -18,5 +25,11 @@ label { font-weight: 600; }
 .req { color: var(--rb-late); }
 .error { color: var(--rb-late); font-weight: 600; }
 .hint { color: var(--rb-muted); font-weight: 400; }
-.buttons { display: flex; gap: 0.5rem; align-items: center; }
+.buttons {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--rb-border);
+}
 .delete { margin-left: auto; }

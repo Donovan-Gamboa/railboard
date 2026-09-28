@@ -41,7 +41,8 @@
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 .workspace.panel-open { grid-template-columns: minmax(0, 1fr) 26rem; }
 
-@media (max-width: 1100px) {
+/* Below this the table would be too narrow beside the panel, so the panel floats over it. */
+@media (max-width: 1240px) {
   .workspace.panel-open { grid-template-columns: minmax(0, 1fr); }
   app-job-panel {
     position: fixed;
