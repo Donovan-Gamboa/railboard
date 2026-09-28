@@ -1,5 +1,6 @@
 // Screenshots the running Tauri app through WebView2's DevTools port.
 // Run `npm run tauri dev` with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 first.
+// `node scripts/visual-check.mjs --seed` only adds the demo jobs and leaves them.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
@@ -40,6 +41,13 @@ for (const [num, name, phone, prod, installBy, noLimit] of demo) {
 }
 await page.reload();
 await page.waitForSelector('tr.job-row');
+
+// --seed: leave the demo jobs in place for manual testing and skip the screenshots.
+if (process.argv.includes('--seed')) {
+  await browser.close();
+  console.log('Demo jobs added (DEMO-1..DEMO-5).');
+  process.exit(0);
+}
 
 await page.setViewportSize({ width: 1400, height: 900 });
 await page.screenshot({ path: `${OUT}/m1-open.png` });
