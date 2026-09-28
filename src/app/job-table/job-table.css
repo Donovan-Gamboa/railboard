@@ -54,7 +54,7 @@ th, .nowrap { white-space: nowrap; }
   color: #fff;
   white-space: nowrap;
 }
-.days-num { min-width: 2ch; font-size: 1.35rem; line-height: 1.2; text-align: right; font-variant-numeric: tabular-nums; }
+.days-num { min-width: 2ch; font-size: 1.5rem; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; }
 .days-label { font-size: 0.85rem; font-weight: 600; }
 .days-pill[data-level='very-late'] { background: var(--rb-very-late); }
 .days-pill[data-level='late'] { background: var(--rb-late); }

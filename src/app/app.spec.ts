@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ConfirmationService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Desktop } from './desktop';
 import { JobsRepository } from './jobs/jobs.repository';
@@ -15,16 +16,23 @@ describe('App', () => {
       ]),
       setDone: vi.fn(async () => {}),
     };
+    let canClose: () => Promise<boolean> = async () => true;
+    const desktop = {
+      onCloseRequested: vi.fn(async (guard: () => Promise<boolean>) => {
+        canClose = guard;
+      }),
+      openUrl: vi.fn(),
+    };
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         { provide: JobsRepository, useValue: repo },
-        { provide: Desktop, useValue: { onCloseRequested: vi.fn(async () => {}), openUrl: vi.fn() } },
+        { provide: Desktop, useValue: desktop },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, canClose: () => canClose() };
   }
 
   afterEach(() => vi.useRealTimers());
@@ -67,5 +75,37 @@ describe('App', () => {
     (el.querySelector('tr.job-row') as HTMLElement).click();
     await fixture.whenStable();
     expect(el.querySelector('app-job-panel h2')!.textContent).toContain('Job J');
+  });
+
+  it('refreshes Days when the window gets focus on a new day', async () => {
+    const { fixture, el } = await render();
+    const aliceDays = () => [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Alice'))!.querySelector('.days-num')!.textContent!.trim();
+    expect(aliceDays()).toBe('5');
+    vi.setSystemTime(new Date(2026, 9, 1, 9, 0));
+    window.dispatchEvent(new Event('focus'));
+    await fixture.whenStable();
+    expect(aliceDays()).toBe('6');
+  });
+
+  it('keeps unsaved edits when the window is closed or another row is clicked, if Keep editing', async () => {
+    const { fixture, el, canClose } = await render();
+    (el.querySelector('tr.job-row') as HTMLElement).click();
+    await fixture.whenStable();
+    const title = el.querySelector('app-job-panel h2')!.textContent;
+    const name = el.querySelector('#name') as HTMLInputElement;
+    name.value = 'Changed';
+    name.dispatchEvent(new Event('input'));
+    const confirm = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm').mockImplementation((c) => {
+      c.reject?.();
+      return fixture.debugElement.injector.get(ConfirmationService);
+    });
+
+    await expect(canClose()).resolves.toBe(false);
+    (el.querySelectorAll('tr.job-row')[1] as HTMLElement).click();
+    await fixture.whenStable();
+
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('app-job-panel h2')!.textContent).toBe(title);
+    expect((el.querySelector('#name') as HTMLInputElement).value).toBe('Changed');
   });
 });
