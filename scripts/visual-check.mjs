@@ -53,5 +53,11 @@ await page.setViewportSize({ width: 1000, height: 800 });
 await page.screenshot({ path: `${OUT}/m1-panel-narrow.png` });
 
 await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
+// setViewportSize outlives the CDP connection. A plain clear from a new session is a no-op,
+// so take the override over (0 = native size) and then clear it to refill the real window.
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 0, mobile: false });
+await cdp.send('Emulation.clearDeviceMetricsOverride');
+await page.reload();
 await browser.close();
 console.log(`Screenshots in ${OUT}/`);
