@@ -75,4 +75,20 @@ describe('JobsStore', () => {
     store.refreshToday();
     expect(store.rows()[0].level).toBe('late');
   });
+
+  it('uses the local date at 23:58 Eastern for Days and the Done stamp, not the UTC date', async () => {
+    vi.setSystemTime(new Date(2026, 8, 30, 23, 58)); // already 10-01 in UTC
+    store.refreshToday();
+    await store.load();
+    expect(store.rows()[0].days).toBe(5);
+    await store.setDone(store.jobs()[0], true);
+    expect(repo.setDone).toHaveBeenCalledWith(1, true, '2026-09-30');
+  });
+
+  it('stamps Done with the real date even if the window never lost focus overnight', async () => {
+    await store.load();
+    vi.setSystemTime(new Date(2026, 9, 1, 7, 0)); // next morning, no focus event
+    await store.setDone(store.jobs()[0], true);
+    expect(repo.setDone).toHaveBeenCalledWith(1, true, '2026-10-01');
+  });
 });

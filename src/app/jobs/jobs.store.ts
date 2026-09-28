@@ -33,6 +33,7 @@ export class JobsStore {
   }
 
   async setDone(job: Job, done: boolean): Promise<void> {
+    this.refreshToday(); // the window may have kept focus overnight; the stamp is saved for good
     await this.repo.setDone(job.id, done, this.today());
     await this.load();
   }
