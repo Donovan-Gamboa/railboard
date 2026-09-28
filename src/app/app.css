@@ -37,11 +37,12 @@
 .count { margin-left: 0.35rem; font-variant-numeric: tabular-nums; }
 .search { flex: 0 1 28rem; }
 .search input { width: 100%; }
-.workspace { display: grid; grid-template-columns: 1fr; min-height: 0; }
-.workspace.panel-open { grid-template-columns: 1fr 26rem; }
+/* minmax(0, ...) lets the table column shrink and scroll instead of widening the page. */
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.workspace.panel-open { grid-template-columns: minmax(0, 1fr) 26rem; }
 
 @media (max-width: 1100px) {
-  .workspace.panel-open { grid-template-columns: 1fr; }
+  .workspace.panel-open { grid-template-columns: minmax(0, 1fr); }
   app-job-panel {
     position: fixed;
     inset: 0 0 0 auto;
