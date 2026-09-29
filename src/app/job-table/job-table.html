@@ -73,6 +73,10 @@
           <strong class="days-num">{{ row.days }}</strong>
           <span class="days-label">{{ levelText(row) }}</span>
         </span>
+        <!-- Explains a long-running job that is still On track; once done the limit no longer matters. -->
+        @if (row.noLimit && row.status !== 'done') {
+          <span class="sub sub-no-limit">No 3-week limit</span>
+        }
       </td>
     </tr>
   </ng-template>
