@@ -36,11 +36,10 @@
   <ng-template #body let-row>
     <tr
       class="job-row"
-      tabindex="0"
+      [attr.data-job]="row.jobNumber"
       [class.selected]="row.id === selectedId()"
       [class.done]="row.status === 'done'"
       (click)="rowOpen.emit(row)"
-      (keydown.enter)="rowOpen.emit(row)"
     >
       <!-- The cell owns the click, so a near-miss still counts; the checkbox's own click bubbles here. -->
       <td class="done-col" (click)="toggleDone($event, row)">
@@ -53,7 +52,8 @@
       </td>
       <td class="strong nowrap">{{ row.jobNumber }}</td>
       <td>
-        <span class="clamp strong" [title]="row.name">{{ row.name }}</span>
+        <!-- The button's click bubbles to the row, which emits once. -->
+        <button type="button" class="name-btn"><span class="clamp strong" [title]="row.name">{{ row.name }}</span></button>
         @if (row.phone) {
           <span class="sub sub-phone">{{ formatPhone(row.phone) }}</span>
         }

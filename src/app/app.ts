@@ -46,6 +46,7 @@ export class App implements OnInit {
   };
   /** null = panel closed; { job: null } = adding a new job. */
   protected readonly editing = signal<{ job: Job | null } | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
   private readonly panel = viewChild(JobPanel);
 
@@ -60,6 +61,13 @@ export class App implements OnInit {
   protected focusSearch(event: Event): void {
     event.preventDefault();
     this.searchBox().nativeElement.focus();
+  }
+
+  protected focusFirstJob(event: Event): void {
+    const first = this.host.nativeElement.querySelector<HTMLElement>('tr.job-row .name-btn');
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
   }
 
   protected async open(job: Job | null): Promise<void> {

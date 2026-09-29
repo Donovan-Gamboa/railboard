@@ -69,13 +69,17 @@ describe('JobTable', () => {
     expect(box.getAttribute('aria-label')).toBe('Job J2 done');
   });
 
-  it('opens a row on click and on Enter', async () => {
+  it('opens a row on click, and from the customer name button once', async () => {
     const fixture = await render();
     const open = vi.fn();
     fixture.componentInstance.rowOpen.subscribe(open);
     const row: HTMLElement = fixture.nativeElement.querySelector('tr.job-row');
     row.click();
-    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const name = row.querySelector('button.name-btn') as HTMLButtonElement;
+    expect(name.textContent).toContain('Alice Smith');
+    expect(row.getAttribute('data-job')).toBe('J2');
+    expect(row.hasAttribute('tabindex')).toBe(false);
+    name.click(); // Enter and Space on a button fire click natively
     expect(open).toHaveBeenCalledTimes(2);
   });
 it('shows the empty message it is given', async () => {

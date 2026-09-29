@@ -8,7 +8,11 @@
   container-type: inline-size;
 }
 .job-row { cursor: pointer; }
-.job-row:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: -3px; }
+/* Looks like the plain name it replaced; it's a button so keyboards and screen readers know the row opens. */
+.name-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.name-btn:hover .clamp { text-decoration: underline; }
+.name-btn:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; border-radius: 2px; }
+.job-row:has(.name-btn:focus-visible) td { background: #eff6ff; }
 .job-row.selected td { background: #dbeafe; }
 .job-row.selected td:first-child { box-shadow: inset 4px 0 0 var(--rb-accent); }
 .job-row.done td { color: var(--rb-muted); }

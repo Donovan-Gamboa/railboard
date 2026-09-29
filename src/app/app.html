@@ -28,6 +28,7 @@
       aria-label="Search jobs"
       [value]="store.search()"
       (input)="store.search.set($any($event.target).value)"
+      (keydown.arrowdown)="focusFirstJob($event)"
     />
   </p-iconfield>
   <!-- Always rendered, so screen readers announce the count when it changes. -->

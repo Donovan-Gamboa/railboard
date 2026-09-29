@@ -39,6 +39,13 @@ describe('App', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('moves from the search box to the first job with Down arrow', async () => {
+    const { el } = await render();
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(document.activeElement).toBe(el.querySelector('tr.job-row button.name-btn'));
+  });
+
   it('tells a first-time user how to add a job', async () => {
     const { el } = await render([]);
     expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
