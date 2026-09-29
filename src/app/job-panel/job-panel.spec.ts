@@ -144,7 +144,12 @@ describe('JobPanel', () => {
     confirmWith('accept');
     button(el, 'Delete').click();
     await fixture.whenStable();
-    expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not delete the job' }));
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({
+      severity: 'error',
+      summary: 'Could not delete the job',
+      detail: 'Try again. If it keeps happening, call Donovan.',
+      data: { details: 'Error: database is locked' },
+    }));
     expect(deleted).not.toHaveBeenCalled();
   });
 

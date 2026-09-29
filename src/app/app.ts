@@ -12,6 +12,7 @@ import { JobTable } from './job-table/job-table';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
+import { errorToast } from './toasts';
 
 @Component({
   selector: 'app-root',
@@ -32,6 +33,10 @@ export class App implements OnInit {
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
+  /** The custom toast template replaces the default icon, so it picks its own. */
+  protected readonly toastIcon: Record<string, string> = {
+    success: 'pi pi-check-circle', info: 'pi pi-info-circle', warn: 'pi pi-exclamation-triangle', error: 'pi pi-times-circle',
+  };
   /** null = panel closed; { job: null } = adding a new job. */
   protected readonly editing = signal<{ job: Job | null } | null>(null);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
@@ -86,7 +91,7 @@ export class App implements OnInit {
     try {
       await action();
     } catch (e) {
-      this.messages.add({ severity: 'error', summary, detail: String(e), sticky: true });
+      this.messages.add(errorToast(summary, e));
     }
   }
 }

@@ -55,3 +55,9 @@
     box-shadow: -8px 0 24px rgb(0 0 0 / 0.15);
   }
 }
+:host ::ng-deep .p-toast { width: min(30rem, calc(100vw - 2rem)); }
+:host ::ng-deep .p-toast-message-content { align-items: flex-start; gap: 0.75rem; }
+:host ::ng-deep .p-toast-message-content > i { font-size: 1.5rem; }
+:host ::ng-deep .p-toast-summary { font-size: 1.05rem; }
+.toast-text { flex: 1; display: flex; flex-direction: column; gap: 0.25rem; }
+.toast-details summary { cursor: pointer; font-weight: 600; }

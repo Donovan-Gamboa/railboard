@@ -56,5 +56,24 @@
 </main>
 
 <!-- Overlays last, so they don't take the header/toolbar/main grid rows. -->
-<p-toast position="bottom-right" />
+<p-toast position="bottom-center" [life]="8000">
+  <ng-template #message let-m>
+    <i [class]="toastIcon[m.severity ?? 'info']" aria-hidden="true"></i>
+    <div class="toast-text">
+      <div class="p-toast-summary">{{ m.summary }}</div>
+      @if (m.detail) {
+        <div class="p-toast-detail">{{ m.detail }}</div>
+      }
+      @if (m.data?.details) {
+        <details class="toast-details">
+          <summary>Details</summary>
+          {{ m.data.details }}
+        </details>
+      }
+    </div>
+    @if (m.data?.undo) {
+      <p-button label="Undo" icon="pi pi-undo" size="small" [outlined]="true" (onClick)="m.data.undo()" />
+    }
+  </ng-template>
+</p-toast>
 <p-confirmdialog />

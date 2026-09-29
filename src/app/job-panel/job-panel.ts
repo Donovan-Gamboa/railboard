@@ -11,6 +11,7 @@ import { Desktop } from '../desktop';
 import { Job } from '../jobs/job';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
+import { errorToast } from '../toasts';
 import { emptyFormValue, notBlank, toDraft, toFormValue } from './job-form';
 
 @Component({
@@ -96,7 +97,7 @@ export class JobPanel {
       this.saved.emit(draft.jobNumber);
     } catch (e) {
       if (e instanceof DuplicateJobNumberError) this.form.controls.jobNumber.setErrors({ duplicate: e.message });
-      else this.messages.add({ severity: 'error', summary: 'Could not save the job', detail: String(e), sticky: true });
+      else this.messages.add(errorToast('Could not save the job', e));
     } finally {
       this.saving.set(false);
     }
@@ -124,7 +125,7 @@ export class JobPanel {
           this.form.markAsPristine();
           this.deleted.emit(job.jobNumber);
         } catch (e) {
-          this.messages.add({ severity: 'error', summary: 'Could not delete the job', detail: String(e), sticky: true });
+          this.messages.add(errorToast('Could not delete the job', e));
         }
       },
     });
@@ -135,6 +136,6 @@ export class JobPanel {
     if (!address) return;
     this.desktop
       .openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`)
-      .catch((e) => this.messages.add({ severity: 'error', summary: 'Could not open Maps', detail: String(e), sticky: true }));
+      .catch((e) => this.messages.add(errorToast('Could not open Maps', e)));
   }
 }
