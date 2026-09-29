@@ -33,8 +33,10 @@ td.done-col { cursor: pointer; }
 }
 .sub { display: none; margin-top: 0.15rem; font-size: 0.95rem; color: var(--rb-muted); white-space: nowrap; }
 .sub-no-limit { display: block; }
+.sub-address { white-space: normal; }
 
-/* Folding order as the table narrows: phone under name, install-by under production, then hide price (it's in the panel). */
+/* Folding order as the table narrows: phone under name, install-by under production, hide price (it's in the panel),
+   then address under name. Days in shop never folds, so it must never be pushed off-screen. */
 @container (max-width: 1150px) {
   .col-phone { display: none; }
   .sub-phone { display: block; }
@@ -46,8 +48,12 @@ td.done-col { cursor: pointer; }
 @container (max-width: 960px) {
   tr > th, tr > td { padding-inline: 0.5rem; }
 }
-@container (max-width: 840px) {
+@container (max-width: 920px) {
   .col-price { display: none; }
+}
+@container (max-width: 830px) {
+  .col-address { display: none; }
+  .sub-address { display: -webkit-box; }
 }
 .days-pill {
   display: inline-flex;

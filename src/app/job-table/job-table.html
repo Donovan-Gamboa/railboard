@@ -26,7 +26,7 @@
       <th scope="col" pSortableColumn="jobNumber">Job # <p-sortIcon field="jobNumber" /></th>
       <th scope="col" pSortableColumn="name" class="name-col">Name <p-sortIcon field="name" /></th>
       <th scope="col" class="col-phone">Phone</th>
-      <th scope="col" pSortableColumn="address" class="address-col">Address <p-sortIcon field="address" /></th>
+      <th scope="col" pSortableColumn="address" class="address-col col-address">Address <p-sortIcon field="address" /></th>
       <th scope="col" pSortableColumn="productionDate">Production <p-sortIcon field="productionDate" /></th>
       <th scope="col" pSortableColumn="installBy" class="col-install">Install by <p-sortIcon field="installBy" /></th>
       <th scope="col" pSortableColumn="priceCents" class="num col-price">Price <p-sortIcon field="priceCents" /></th>
@@ -57,9 +57,12 @@
         @if (row.phone) {
           <span class="sub sub-phone">{{ formatPhone(row.phone) }}</span>
         }
+        @if (row.address) {
+          <span class="sub sub-address clamp" [title]="row.address">{{ row.address }}</span>
+        }
       </td>
       <td class="col-phone nowrap">{{ formatPhone(row.phone) }}</td>
-      <td><span class="clamp" [title]="row.address">{{ row.address }}</span></td>
+      <td class="col-address"><span class="clamp" [title]="row.address">{{ row.address }}</span></td>
       <td class="nowrap">
         {{ formatDate(row.productionDate) }}
         @if (row.installBy) {
