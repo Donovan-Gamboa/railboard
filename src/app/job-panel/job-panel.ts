@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, effect, inject, input, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -24,6 +24,7 @@ export class JobPanel {
   private readonly confirmation = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
   private readonly desktop = inject(Desktop);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly job = input<Job | null>(null);
   readonly saved = output<string>();
@@ -49,6 +50,18 @@ export class JobPanel {
       const job = this.job();
       this.form.reset(job ? toFormValue(job) : emptyFormValue());
     });
+  }
+
+  /** Add Job (or the open row) clicked again: point at the form so the click visibly did something. */
+  bringToFront(): void {
+    const root = this.host.nativeElement;
+    const empty = (['jobNumber', 'name'] as const).find((n) => !this.form.controls[n].value.trim()) ?? 'jobNumber';
+    root.querySelector<HTMLElement>(`#${empty}`)?.focus();
+    const accent = getComputedStyle(root).getPropertyValue('--rb-accent');
+    root.querySelector('.panel')?.animate?.( // jsdom has no animate()
+      [{ boxShadow: `inset 0 0 0 4px ${accent}` }, { boxShadow: 'inset 0 0 0 4px transparent' }],
+      { duration: 1200, easing: 'ease-out' },
+    );
   }
 
   /** Resolves true when it's safe to close or switch jobs. */

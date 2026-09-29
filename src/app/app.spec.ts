@@ -82,16 +82,19 @@ describe('App', () => {
     const addJob = el.querySelector('.topbar button') as HTMLButtonElement;
     addJob.click();
     await fixture.whenStable();
-    const name = el.querySelector('#name') as HTMLInputElement;
-    name.value = 'Half typed';
-    name.dispatchEvent(new Event('input'));
+    const jobNumber = el.querySelector('#jobNumber') as HTMLInputElement;
+    jobNumber.value = 'J0099';
+    jobNumber.dispatchEvent(new Event('input'));
+    jobNumber.blur();
     const confirm = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm');
 
     addJob.click();
     await fixture.whenStable();
 
     expect(confirm).not.toHaveBeenCalled();
-    expect((el.querySelector('#name') as HTMLInputElement).value).toBe('Half typed');
+    expect((el.querySelector('#jobNumber') as HTMLInputElement).value).toBe('J0099');
+    // The click still answers: the cursor lands on the first empty required field.
+    expect(document.activeElement).toBe(el.querySelector('#name'));
   });
 
   it('refreshes Days when the window gets focus on a new day', async () => {

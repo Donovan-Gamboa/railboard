@@ -51,9 +51,12 @@ export class App implements OnInit {
   }
 
   protected async open(job: Job | null): Promise<void> {
-    // Already showing it (the same row, or Add Job while adding): keep what's typed.
+    // Already showing it (the same row, or Add Job while adding): keep what's typed, point at the form.
     const current = this.editing();
-    if (current && current.job?.id === job?.id) return;
+    if (current && current.job?.id === job?.id) {
+      this.panel()?.bringToFront();
+      return;
+    }
     if (await this.canLeavePanel()) this.editing.set({ job });
   }
 
