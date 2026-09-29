@@ -41,6 +41,13 @@ describe('JobTable', () => {
     expect(el.querySelector('.sub-install')!.textContent).toContain('Install by 10/15/2026');
   });
 
+  it('repeats the address under the name for a narrow table, with the full text as a tooltip', async () => {
+    const el: HTMLElement = (await render()).nativeElement;
+    const sub = el.querySelector('tr.job-row .sub-address')!;
+    expect(sub.textContent).toContain('1 Main St, Plainfield, NJ');
+    expect(sub.getAttribute('title')).toBe('1 Main St, Plainfield, NJ');
+  });
+
   it('says under the days when an open job has no 3-week limit', async () => {
     const fixture = TestBed.createComponent(JobTable);
     fixture.componentRef.setInput(
