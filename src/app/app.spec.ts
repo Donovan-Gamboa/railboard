@@ -6,14 +6,16 @@ import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 
 describe('App', () => {
-  async function render() {
+  async function render(
+    jobs = [
+      makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
+      makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
+    ],
+  ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
     const repo = {
-      list: vi.fn(async () => [
-        makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
-        makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
-      ]),
+      list: vi.fn(async () => jobs),
       setDone: vi.fn(async () => {}),
     };
     let canClose: () => Promise<boolean> = async () => true;
@@ -36,6 +38,11 @@ describe('App', () => {
   }
 
   afterEach(() => vi.useRealTimers());
+
+  it('tells a first-time user how to add a job', async () => {
+    const { el } = await render([]);
+    expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+  });
 
   it('shows filter chips with counts', async () => {
     const { el } = await render();

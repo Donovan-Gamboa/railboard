@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, PendingTasks, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, OnInit, PendingTasks, inject, signal, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
@@ -33,6 +33,13 @@ export class App implements OnInit {
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
+  protected readonly emptyText = computed(() =>
+    this.store.jobs().length === 0
+      ? 'No jobs yet. Click Add Job to add your first one.'
+      : this.store.searching()
+        ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
+        : 'No jobs in this list right now. Pick another list above.',
+  );
   /** The custom toast template replaces the default icon, so it picks its own. */
   protected readonly toastIcon: Record<string, string> = {
     success: 'pi pi-check-circle', info: 'pi pi-info-circle', warn: 'pi pi-exclamation-triangle', error: 'pi pi-times-circle',

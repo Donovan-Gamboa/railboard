@@ -47,6 +47,7 @@
   <app-job-table
     [rows]="store.visible()"
     [selectedId]="editing()?.job?.id ?? null"
+    [emptyText]="emptyText()"
     (rowOpen)="open($event)"
     (doneChange)="setDone($event.job, $event.done)"
   />

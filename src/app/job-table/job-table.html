@@ -1,3 +1,16 @@
+<div class="table-hint">
+  <span>Click a job to see or change it.</span>
+  <details class="legend">
+    <summary>What do the colours mean?</summary>
+    <ul>
+      <li><span class="days-pill" data-level="on-track"><span class="days-label">On track</span></span> under {{ lateWeeks }} weeks in the shop</li>
+      <li><span class="days-pill" data-level="due-soon"><span class="days-label">Due soon</span></span> install-by date within {{ dueSoonDays }} days</li>
+      <li><span class="days-pill" data-level="late"><span class="days-label">Late</span></span> {{ lateWeeks }} weeks or more (unless "No 3-week limit" is ticked), or past its install-by date</li>
+      <li><span class="days-pill" data-level="very-late"><span class="days-label">Very late</span></span> {{ veryLateDays }} days or more, every job</li>
+      <li><span class="days-pill" data-level="done"><span class="days-label">Done</span></span> finished; the number stops counting</li>
+    </ul>
+  </details>
+</div>
 <p-table
   [value]="rows()"
   dataKey="id"
@@ -65,7 +78,7 @@
   </ng-template>
   <ng-template #emptymessage>
     <tr>
-      <td colspan="9" class="empty">No jobs here. Try another filter or clear the search.</td>
+      <td colspan="9" class="empty">{{ emptyText() }}</td>
     </tr>
   </ng-template>
 </p-table>
