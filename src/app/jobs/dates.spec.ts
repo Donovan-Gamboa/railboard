@@ -1,4 +1,4 @@
-import { daysBetween, fromIso, todayIso, toIso } from './dates';
+import { daysBetween, fromIso, parseUsDate, todayIso, toIso } from './dates';
 
 describe('dates', () => {
   it('uses the local calendar date late in the evening, not UTC', () => {
@@ -17,5 +17,23 @@ describe('dates', () => {
     expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2);
     expect(daysBetween('2028-02-28', '2028-03-01')).toBe(2);
     expect(daysBetween('2026-09-30', '2026-09-10')).toBe(-20);
+  });
+});
+
+describe('parseUsDate', () => {
+  it('reads the ways people type a date', () => {
+    for (const t of ['9/20/26', '09/20/26', '9/20/2026', '09/20/2026', '9-20-2026', '9.20.26', '092026', '09202026', ' 9/20/26 ']) {
+      expect(parseUsDate(t), t).toEqual(new Date(2026, 8, 20));
+    }
+  });
+
+  it('treats blank as no date', () => {
+    expect(parseUsDate('   ')).toBeNull();
+  });
+
+  it('refuses dates that do not exist or are not dates', () => {
+    for (const t of ['2/30/2026', '13/1/2026', '20/9/2026', '9/20', 'abc', '9/20/202', '2026-09-20', '09/20/0026']) {
+      expect(parseUsDate(t), t).toBe('invalid');
+    }
   });
 });

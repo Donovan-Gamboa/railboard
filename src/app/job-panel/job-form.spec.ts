@@ -1,6 +1,6 @@
 import { FormControl } from '@angular/forms';
 import { makeJob } from '../jobs/testing';
-import { emptyFormValue, notBlank, toDraft, toFormValue } from './job-form';
+import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
 
 describe('job-form', () => {
   it('round-trips a job through the form', () => {
@@ -36,5 +36,11 @@ describe('job-form', () => {
   it('treats whitespace-only as blank', () => {
     expect(notBlank(new FormControl('   '))).toEqual({ required: true });
     expect(notBlank(new FormControl('J1'))).toBeNull();
+  });
+
+  it('accepts only real dates or nothing', () => {
+    expect(realDate(new FormControl(null))).toBeNull();
+    expect(realDate(new FormControl(new Date(2026, 8, 20)))).toBeNull();
+    expect(realDate(new FormControl('09/2'))).toEqual({ date: true });
   });
 });

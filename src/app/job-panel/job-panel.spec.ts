@@ -104,6 +104,44 @@ describe('JobPanel', () => {
     expect(el.querySelector('#productionDate-error')!.textContent).toContain('Production date is required.');
   });
 
+  function leave(el: HTMLElement, id: string) {
+    el.querySelector(`#${id}`)!.dispatchEvent(new Event('blur'));
+  }
+
+  function submit(el: HTMLElement) {
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+  }
+
+  it('reads a short typed date when you leave the field', async () => {
+    const { fixture, el } = await render();
+    type(el, 'productionDate', '9/20/26');
+    leave(el, 'productionDate');
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ productionDate: '2026-09-20' }), 1);
+  });
+
+  it('keeps a date it cannot read and says how to type it', async () => {
+    const { fixture, el } = await render();
+    type(el, 'installBy', '31/12/2026');
+    leave(el, 'installBy');
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).not.toHaveBeenCalled();
+    expect((el.querySelector('#installBy') as HTMLInputElement).value).toBe('31/12/2026');
+    expect(el.querySelector('#installBy-error')!.textContent).toContain('Type the date like 09/20/2026.');
+    expect(el.querySelector('#installBy')!.getAttribute('aria-labelledby')!.split(' ')).toContain('installBy-error');
+  });
+
+  it('clears an optional date when its text is erased', async () => {
+    const { fixture, el } = await render(makeJob({ signOffDate: '2026-09-01' }));
+    type(el, 'signOffDate', '');
+    leave(el, 'signOffDate');
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ signOffDate: null }), 1);
+  });
+
   it('saves the trimmed draft for an existing job', async () => {
     const { fixture, el } = await render();
     type(el, 'jobNumber', '  J0009 ');

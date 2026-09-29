@@ -8,11 +8,14 @@ import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { Desktop } from '../desktop';
+import { parseUsDate } from '../jobs/dates';
 import { Job } from '../jobs/job';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
-import { emptyFormValue, notBlank, toDraft, toFormValue } from './job-form';
+import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
+
+type DateField = 'signOffDate' | 'productionDate' | 'installBy';
 
 @Component({
   selector: 'app-job-panel',
@@ -38,9 +41,9 @@ export class JobPanel {
     name: new FormControl('', { nonNullable: true, validators: notBlank }),
     phone: new FormControl('', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
-    signOffDate: new FormControl<Date | null>(null),
-    productionDate: new FormControl<Date | null>(null, Validators.required),
-    installBy: new FormControl<Date | null>(null),
+    signOffDate: new FormControl<Date | null>(null, realDate),
+    productionDate: new FormControl<Date | null>(null, [Validators.required, realDate]),
+    installBy: new FormControl<Date | null>(null, realDate),
     price: new FormControl<number | null>(null, Validators.min(0)),
     notes: new FormControl('', { nonNullable: true }),
     noLimit: new FormControl(false, { nonNullable: true }),
@@ -81,9 +84,25 @@ export class JobPanel {
     );
   }
 
-  protected invalid(name: 'jobNumber' | 'name' | 'productionDate'): boolean {
+  protected invalid(name: 'jobNumber' | 'name'): boolean {
     const c = this.form.controls[name];
     return c.invalid && (c.touched || c.dirty);
+  }
+
+  /** Runs before the datepicker would blank text it can't parse (it needs a 4-digit year). */
+  protected readDate(name: DateField, event: Event): void {
+    const control = this.form.controls[name];
+    const parsed = parseUsDate((event.target as HTMLInputElement).value);
+    if (parsed === 'invalid') control.setErrors({ date: true });
+    else control.setValue(parsed);
+  }
+
+  protected dateError(name: DateField): string | null {
+    const c = this.form.controls[name];
+    if (!c.touched) return null; // not while typing: half a date is not an error yet
+    if (c.hasError('date')) return 'Type the date like 09/20/2026.';
+    if (c.hasError('required')) return 'Production date is required.';
+    return null;
   }
 
   protected async save(): Promise<void> {

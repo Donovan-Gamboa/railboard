@@ -25,3 +25,20 @@ export function daysBetween(a: string, b: string): number {
   };
   return Math.round((utc(b) - utc(a)) / DAY_MS);
 }
+
+const US_DATE = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{2}|\d{4})$/;
+const US_DIGITS = /^(\d{2})(\d{2})(\d{2}|\d{4})$/;
+
+/** Reads a date the way people type it: 9/20/26, 09-20-2026, 9.20.26, 092026. Blank = null. Two-digit years are 20xx. */
+export function parseUsDate(text: string): Date | null | 'invalid' {
+  const t = text.trim();
+  if (!t) return null;
+  const m = US_DATE.exec(t) ?? US_DIGITS.exec(t);
+  if (!m) return 'invalid';
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const d = new Date(year, month - 1, day);
+  // new Date() rolls 2/30 over to 3/2 and maps years below 100 to 19xx; both come back different.
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : 'invalid';
+}

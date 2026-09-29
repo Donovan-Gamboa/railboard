@@ -35,23 +35,35 @@
 
       <div class="row">
         <div class="field">
-          <label for="signOffDate">Sign off date</label>
-          <p-datepicker inputId="signOffDate" formControlName="signOffDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
+          <label for="signOffDate" id="signOffDate-label">Sign off date</label>
+          <p-datepicker inputId="signOffDate" formControlName="signOffDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body"
+            [keepInvalid]="true" [showOnFocus]="false" (onBlur)="readDate('signOffDate', $event)"
+            [invalid]="!!dateError('signOffDate')" ariaLabelledBy="signOffDate-label signOffDate-error" />
+          @if (dateError('signOffDate'); as msg) {
+            <small class="error" id="signOffDate-error">{{ msg }}</small>
+          }
         </div>
         <div class="field">
           <label for="productionDate" id="productionDate-label">Production date <span class="req" aria-hidden="true">*</span></label>
-          <p-datepicker inputId="productionDate" formControlName="productionDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" [invalid]="invalid('productionDate')" ariaLabelledBy="productionDate-label productionDate-error" />
-          @if (invalid('productionDate')) {
-            <small class="error" id="productionDate-error">Production date is required.</small>
+          <p-datepicker inputId="productionDate" formControlName="productionDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body"
+            [keepInvalid]="true" [showOnFocus]="false" (onBlur)="readDate('productionDate', $event)"
+            [invalid]="!!dateError('productionDate')" ariaLabelledBy="productionDate-label productionDate-error" />
+          @if (dateError('productionDate'); as msg) {
+            <small class="error" id="productionDate-error">{{ msg }}</small>
           }
         </div>
       </div>
 
       <div class="row">
         <div class="field">
-          <label for="installBy">Install by</label>
-          <p-datepicker inputId="installBy" formControlName="installBy" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body" />
-          <small class="hint">Only if the customer needs a set date (inspections).</small>
+          <label for="installBy" id="installBy-label">Install by</label>
+          <p-datepicker inputId="installBy" formControlName="installBy" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body"
+            [keepInvalid]="true" [showOnFocus]="false" (onBlur)="readDate('installBy', $event)"
+            [invalid]="!!dateError('installBy')" ariaLabelledBy="installBy-label installBy-error installBy-hint" />
+          @if (dateError('installBy'); as msg) {
+            <small class="error" id="installBy-error">{{ msg }}</small>
+          }
+          <small class="hint" id="installBy-hint">Only if the customer needs a set date (inspections).</small>
         </div>
         <div class="field">
           <label for="price">Price</label>
