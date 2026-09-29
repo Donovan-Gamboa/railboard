@@ -32,6 +32,7 @@ td.done-col { cursor: pointer; }
   overflow: hidden;
 }
 .sub { display: none; margin-top: 0.15rem; font-size: 0.95rem; color: var(--rb-muted); white-space: nowrap; }
+.sub-no-limit { display: block; }
 
 /* Folding order as the table narrows: phone under name, install-by under production, then hide price (it's in the panel). */
 @container (max-width: 1150px) {

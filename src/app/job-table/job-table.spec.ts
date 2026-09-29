@@ -41,6 +41,27 @@ describe('JobTable', () => {
     expect(el.querySelector('.sub-install')!.textContent).toContain('Install by 10/15/2026');
   });
 
+  it('says under the days when an open job has no 3-week limit', async () => {
+    const fixture = TestBed.createComponent(JobTable);
+    fixture.componentRef.setInput(
+      'rows',
+      toRows(
+        [
+          makeJob({ id: 4, jobNumber: 'B1', productionDate: '2026-08-01', noLimit: true }),
+          makeJob({ id: 5, jobNumber: 'B2', productionDate: '2026-08-01', noLimit: true, status: 'done', completedAt: '2026-09-20' }),
+          makeJob({ id: 6, jobNumber: 'R1', productionDate: '2026-08-01' }),
+        ],
+        '2026-09-30',
+      ),
+    );
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    const noLimitText = (job: string) => el.querySelector(`tr[data-job="${job}"] .sub-no-limit`)?.textContent?.trim();
+    expect(noLimitText('B1')).toBe('No 3-week limit');
+    expect(noLimitText('B2')).toBeUndefined();
+    expect(noLimitText('R1')).toBeUndefined();
+  });
+
   it('asks to mark done without opening the row', async () => {
     const fixture = await render();
     const done = vi.fn();
