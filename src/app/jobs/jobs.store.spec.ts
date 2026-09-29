@@ -53,6 +53,18 @@ describe('JobsStore', () => {
     expect(store.visible()).toEqual([]);
   });
 
+  it('counts search matches the chip is hiding', async () => {
+    await store.load();
+    store.filter.set('late');
+    expect(store.searching()).toBe(false);
+    expect(store.hiddenMatches()).toBe(0);
+    store.search.set(' alice ');
+    expect(store.searching()).toBe(true);
+    expect(store.hiddenMatches()).toBe(1);
+    store.filter.set('all');
+    expect(store.hiddenMatches()).toBe(0);
+  });
+
   it('marks done with today and reloads', async () => {
     await store.load();
     await store.setDone(store.jobs()[0], true);

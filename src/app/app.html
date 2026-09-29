@@ -30,6 +30,17 @@
       (input)="store.search.set($any($event.target).value)"
     />
   </p-iconfield>
+  <!-- Always rendered, so screen readers announce the count when it changes. -->
+  <div class="search-more">
+    <span role="status">
+      @if (store.hiddenMatches(); as n) {
+        {{ n }} more {{ n === 1 ? 'match' : 'matches' }} in other lists.
+      }
+    </span>
+    @if (store.hiddenMatches()) {
+      <p-button label="Show all jobs" icon="pi pi-list" size="small" [outlined]="true" (onClick)="store.filter.set('all')" />
+    }
+  </div>
 </nav>
 
 <main class="workspace" [class.panel-open]="editing()">

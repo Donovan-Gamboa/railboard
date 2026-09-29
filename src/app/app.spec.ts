@@ -52,6 +52,25 @@ describe('App', () => {
     expect(names[0]).toContain('Bob');
   });
 
+  it('says when a search matches jobs in other lists, and shows them on request', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('[data-filter="late"]') as HTMLButtonElement).click();
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'alice';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el.querySelectorAll('tr.job-row').length).toBe(0);
+    expect(el.querySelector('.search-more')!.textContent).toContain('1 more match in other lists');
+
+    [...el.querySelectorAll('.search-more button')].find((b) => b.textContent!.includes('Show all jobs'))!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await fixture.whenStable();
+    expect([...el.querySelectorAll('tr.job-row')].map((r) => r.textContent)).toEqual([expect.stringContaining('Alice')]);
+    expect(search.value).toBe('alice');
+    expect(el.querySelector('[data-filter="all"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.search-more')!.textContent!.trim()).toBe('');
+  });
+
   it('shows a search icon in the search box', async () => {
     const { el } = await render();
     expect(el.querySelector('.search .pi-search')).not.toBeNull();

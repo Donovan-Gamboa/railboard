@@ -15,6 +15,11 @@ export class JobsStore {
 
   readonly rows = computed(() => toRows(this.jobs(), this.today()));
   readonly visible = computed(() => visibleRows(this.rows(), this.filter(), this.search()));
+  readonly searching = computed(() => this.search().trim() !== '');
+  /** Search matches the chip hides, so an empty list never reads as "the job is gone". */
+  readonly hiddenMatches = computed(() =>
+    this.searching() ? visibleRows(this.rows(), 'all', this.search()).length - this.visible().length : 0,
+  );
   readonly counts = computed(() => countByFilter(this.rows()));
 
   async load(): Promise<void> {
