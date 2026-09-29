@@ -8,6 +8,7 @@ import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { Desktop } from '../desktop';
+import { focusAfterDialog } from '../dialog-focus';
 import { parseUsDate } from '../jobs/dates';
 import { formatDate } from '../jobs/format';
 import { Job } from '../jobs/job';
@@ -74,6 +75,7 @@ export class JobPanel {
   /** Resolves true when it's safe to close or switch jobs. */
   canLeave(): Promise<boolean> {
     if (!this.form.dirty) return Promise.resolve(true);
+    const back = document.activeElement as HTMLElement | null;
     return new Promise((resolve) =>
       this.confirmation.confirm({
         header: 'Unsaved changes',
@@ -82,7 +84,10 @@ export class JobPanel {
         acceptButtonProps: { label: 'Discard changes', severity: 'danger' },
         rejectButtonProps: { label: 'Keep editing', severity: 'secondary', outlined: true },
         accept: () => resolve(true),
-        reject: () => resolve(false),
+        reject: () => {
+          resolve(false);
+          focusAfterDialog(() => back?.focus()); // Keep editing: back to the field you were in
+        },
       }),
     );
   }

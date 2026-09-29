@@ -7,6 +7,7 @@ import { InputIconModule } from '@openng/optimus-ui/inputicon';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { Desktop } from './desktop';
+import { focusAfterDialog } from './dialog-focus';
 import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
@@ -101,20 +102,7 @@ export class App implements OnInit {
       const row = rows.find((r) => r.dataset['job'] === focusJob);
       (row?.querySelector<HTMLElement>('.name-btn') ?? this.host.nativeElement.querySelector<HTMLElement>('.topbar button'))?.focus();
     };
-    afterNextRender(
-      () => {
-        // A closing confirm dialog (Delete, Discard changes) pulls focus back until its fade-out ends.
-        const mask = document.querySelector('.p-dialog-mask');
-        if (!mask) return focus();
-        const watch = new MutationObserver(() => {
-          if (mask.isConnected) return;
-          watch.disconnect();
-          focus();
-        });
-        watch.observe(document.body, { childList: true, subtree: true });
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => focusAfterDialog(focus), { injector: this.injector }); // Delete, Discard changes
   }
 
   protected setDone(job: Job, done: boolean): Promise<void> {

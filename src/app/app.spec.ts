@@ -75,6 +75,33 @@ describe('App', () => {
     expect(document.activeElement).toBe(el.querySelector('.topbar button'));
   });
 
+  it('puts the cursor back where it was after Keep editing, by button or Escape', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const phone = el.querySelector('#phone') as HTMLInputElement;
+    phone.value = '555';
+    phone.dispatchEvent(new Event('input'));
+    const dialogGone = () => vi.waitFor(() => expect(document.querySelector('.p-dialog-mask')).toBeNull(), { timeout: 2000 });
+
+    phone.focus();
+    phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-reject-button')).not.toBeNull());
+    const keep = document.querySelector('.p-confirmdialog-reject-button') as HTMLButtonElement;
+    keep.focus(); // as in a real window
+    keep.click();
+    await dialogGone();
+    await vi.waitFor(() => expect(document.activeElement).toBe(phone));
+
+    phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(document.querySelector('.p-dialog')).not.toBeNull());
+    (document.activeElement as HTMLElement).blur(); // the dialog has focus in a real window
+    document.querySelector('.p-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await dialogGone();
+    await vi.waitFor(() => expect(document.activeElement).toBe(phone));
+    expect(phone.value).toBe('555');
+  });
+
   it('tells a first-time user how to add a job', async () => {
     const { el } = await render([]);
     expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
