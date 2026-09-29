@@ -29,13 +29,13 @@
       (click)="rowOpen.emit(row)"
       (keydown.enter)="rowOpen.emit(row)"
     >
-      <td class="done-col">
+      <!-- The cell owns the click, so a near-miss still counts; the checkbox's own click bubbles here. -->
+      <td class="done-col" (click)="toggleDone($event, row)">
         <input
           type="checkbox"
           class="done-box"
           [checked]="row.status === 'done'"
-          [attr.aria-label]="'Mark job ' + row.jobNumber + ' done'"
-          (click)="toggleDone($event, row)"
+          [attr.aria-label]="'Job ' + row.jobNumber + ' done'"
         />
       </td>
       <td class="strong nowrap">{{ row.jobNumber }}</td>

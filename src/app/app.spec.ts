@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ConfirmationService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Desktop } from './desktop';
 import { JobsRepository } from './jobs/jobs.repository';
@@ -87,6 +87,22 @@ describe('App', () => {
     (el.querySelector('input.done-box') as HTMLInputElement).click();
     await fixture.whenStable();
     expect(repo.setDone).toHaveBeenCalled();
+  });
+
+  it('says a job was marked done, and Undo puts it back', async () => {
+    const { fixture, el, repo } = await render();
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const row = [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Bob'))!;
+    (row.querySelector('input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+
+    expect(repo.setDone).toHaveBeenCalledWith(2, true, '2026-09-30');
+    const toast = add.mock.calls.at(-1)![0];
+    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now.', sticky: true });
+
+    await toast.data.undo();
+    expect(repo.setDone).toHaveBeenLastCalledWith(2, false, '2026-09-30');
+    expect(add.mock.calls.at(-1)![0]).toMatchObject({ summary: 'Job J2 is open again' });
   });
 
   it('opens the panel for a clicked job', async () => {

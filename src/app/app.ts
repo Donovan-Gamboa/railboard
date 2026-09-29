@@ -70,7 +70,16 @@ export class App implements OnInit {
   }
 
   protected setDone(job: Job, done: boolean): Promise<void> {
-    return this.run('Could not update the job', () => this.store.setDone(job, done));
+    return this.run('Could not update the job', async () => {
+      await this.store.setDone(job, done);
+      this.messages.add({
+        severity: 'success',
+        summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,
+        detail: done ? 'It is in the Done list now.' : undefined,
+        sticky: true, // WCAG 2.2.1: a timer must not take the Undo button away
+        data: { undo: () => this.setDone(job, !done) },
+      });
+    });
   }
 
   protected canLeavePanel(): Promise<boolean> {

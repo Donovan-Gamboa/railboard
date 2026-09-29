@@ -52,6 +52,23 @@ describe('JobTable', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('toggles Done from anywhere in the Done cell, once, without opening the row', async () => {
+    const fixture = await render();
+    const done = vi.fn();
+    const open = vi.fn();
+    fixture.componentInstance.doneChange.subscribe(done);
+    fixture.componentInstance.rowOpen.subscribe(open);
+    (fixture.nativeElement.querySelector('td.done-col') as HTMLElement).click();
+    (fixture.nativeElement.querySelector('input.done-box') as HTMLElement).click();
+    expect(done).toHaveBeenCalledTimes(2);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('names the Done box the same whether it is ticked or not', async () => {
+    const box = (await render()).nativeElement.querySelector('input.done-box');
+    expect(box.getAttribute('aria-label')).toBe('Job J2 done');
+  });
+
   it('opens a row on click and on Enter', async () => {
     const fixture = await render();
     const open = vi.fn();
