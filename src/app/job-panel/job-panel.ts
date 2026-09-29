@@ -9,6 +9,7 @@ import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { Desktop } from '../desktop';
 import { parseUsDate } from '../jobs/dates';
+import { formatDate } from '../jobs/format';
 import { Job } from '../jobs/job';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
@@ -37,6 +38,7 @@ export class JobPanel {
   readonly closed = output<void>();
 
   protected readonly saving = signal(false);
+  protected readonly formatDate = formatDate;
   protected readonly form = new FormGroup({
     jobNumber: new FormControl('', { nonNullable: true, validators: notBlank }),
     name: new FormControl('', { nonNullable: true, validators: notBlank }),

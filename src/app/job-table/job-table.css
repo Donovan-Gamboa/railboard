@@ -31,7 +31,7 @@ td.done-col { cursor: pointer; }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.sub { display: none; margin-top: 0.15rem; font-size: 0.875rem; color: var(--rb-muted); white-space: nowrap; }
+.sub { display: none; margin-top: 0.15rem; font-size: 0.95rem; color: var(--rb-muted); white-space: nowrap; }
 
 /* Folding order as the table narrows: phone under name, install-by under production, then hide price (it's in the panel). */
 @container (max-width: 1150px) {
@@ -60,7 +60,7 @@ td.done-col { cursor: pointer; }
   white-space: nowrap;
 }
 .days-num { min-width: 2ch; font-size: 1.5rem; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; }
-.days-label { font-size: 0.85rem; font-weight: 600; }
+.days-label { font-size: 0.95rem; font-weight: 600; }
 .days-pill[data-level='very-late'] { background: var(--rb-very-late); }
 .days-pill[data-level='late'] { background: var(--rb-late); }
 .days-pill[data-level='due-soon'] { background: var(--rb-due-soon); color: var(--rb-text); }

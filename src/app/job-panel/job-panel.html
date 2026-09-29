@@ -3,11 +3,15 @@
     <h2 id="panel-title">{{ job() ? 'Job ' + job()!.jobNumber : 'New job' }}</h2>
     <p-button icon="pi pi-times" [text]="true" [rounded]="true" ariaLabel="Close" (onClick)="cancel()" />
   </header>
+  @if (job()?.status === 'done') {
+    <p class="done-note"><i class="pi pi-check-circle" aria-hidden="true"></i> Done on {{ formatDate(job()!.completedAt) }}</p>
+  }
 
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="form">
     <div class="fields">
+      <p class="legend-required"><span class="req" aria-hidden="true">*</span> = required</p>
       <div class="field">
-        <label for="jobNumber">Job # <span class="req" aria-hidden="true">*</span></label>
+        <label for="jobNumber">Job # <span class="req" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
         <input pInputText id="jobNumber" formControlName="jobNumber" autocomplete="off" [attr.aria-invalid]="invalid('jobNumber')" aria-describedby="jobNumber-error" />
         @if (invalid('jobNumber')) {
           <small class="error" id="jobNumber-error">{{ form.controls.jobNumber.errors?.['duplicate'] ?? 'Job number is required.' }}</small>
@@ -15,7 +19,7 @@
       </div>
 
       <div class="field">
-        <label for="name">Customer name <span class="req" aria-hidden="true">*</span></label>
+        <label for="name">Customer name <span class="req" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
         <input pInputText id="name" formControlName="name" autocomplete="off" [attr.aria-invalid]="invalid('name')" aria-describedby="name-error" />
         @if (invalid('name')) {
           <small class="error" id="name-error">Customer name is required.</small>
@@ -44,7 +48,7 @@
           }
         </div>
         <div class="field">
-          <label for="productionDate" id="productionDate-label">Production date <span class="req" aria-hidden="true">*</span></label>
+          <label for="productionDate" id="productionDate-label">Production date <span class="req" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
           <p-datepicker inputId="productionDate" formControlName="productionDate" dateFormat="mm/dd/yy" [showIcon]="true" [showButtonBar]="true" appendTo="body"
             [keepInvalid]="true" [showOnFocus]="false" (onBlur)="readDate('productionDate', $event)"
             [invalid]="!!dateError('productionDate')" ariaLabelledBy="productionDate-label productionDate-error" />

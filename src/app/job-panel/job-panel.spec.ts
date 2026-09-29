@@ -241,4 +241,22 @@ describe('JobPanel', () => {
     await fixture.whenStable();
     expect(closed).not.toHaveBeenCalled();
   });
+
+  it('says which fields are required, in words screen readers hear', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.legend-required')!.textContent).toContain('= required');
+    for (const id of ['jobNumber', 'name', 'productionDate']) {
+      expect(el.querySelector(`label[for="${id}"]`)!.textContent).toContain('(required)');
+    }
+  });
+
+  it('shows when a done job was finished', async () => {
+    const { el } = await render(makeJob({ status: 'done', completedAt: '2026-09-20' }));
+    expect(el.querySelector('.done-note')!.textContent).toContain('Done on 09/20/2026');
+  });
+
+  it('shows no done line for an open job', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.done-note')).toBeNull();
+  });
 });
