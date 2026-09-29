@@ -206,4 +206,39 @@ describe('JobPanel', () => {
     (el.querySelector('.delete button') as HTMLButtonElement).click();
     expect(spy.mock.calls[0][0].message).toContain('J0042 – Alice Smith');
   });
+
+  it('puts the cursor on the first field that needs fixing', async () => {
+    const { fixture, el } = await render(makeJob({ jobNumber: '', name: '' }));
+    submit(el);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('#jobNumber'));
+  });
+
+  it('puts the cursor on Job # when the number is taken', async () => {
+    const { fixture, el } = await render();
+    store.save.mockRejectedValue(new DuplicateJobNumberError('J0001'));
+    submit(el);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('#jobNumber'));
+  });
+
+  it('closes on Escape, through the unsaved-changes check', async () => {
+    const { fixture, el } = await render();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(closed).toHaveBeenCalled();
+  });
+
+  it('leaves an Escape that something inside already handled alone', async () => {
+    const { fixture, el } = await render();
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    esc.preventDefault();
+    el.dispatchEvent(esc);
+    await fixture.whenStable();
+    expect(closed).not.toHaveBeenCalled();
+  });
 });

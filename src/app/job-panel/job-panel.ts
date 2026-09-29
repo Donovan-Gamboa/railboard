@@ -22,6 +22,7 @@ type DateField = 'signOffDate' | 'productionDate' | 'installBy';
   imports: [ReactiveFormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule],
   templateUrl: './job-panel.html',
   styleUrl: './job-panel.css',
+  host: { '(keydown.escape)': 'onEscape($event)' },
 })
 export class JobPanel {
   private readonly store = inject(JobsStore);
@@ -60,7 +61,7 @@ export class JobPanel {
   bringToFront(): void {
     const root = this.host.nativeElement;
     const empty = (['jobNumber', 'name'] as const).find((n) => !this.form.controls[n].value.trim()) ?? 'jobNumber';
-    root.querySelector<HTMLElement>(`#${empty}`)?.focus();
+    this.focusField(empty);
     const accent = getComputedStyle(root).getPropertyValue('--rb-accent');
     root.querySelector('.panel')?.animate?.( // jsdom has no animate()
       [{ boxShadow: `inset 0 0 0 4px ${accent}` }, { boxShadow: 'inset 0 0 0 4px transparent' }],
@@ -107,7 +108,11 @@ export class JobPanel {
 
   protected async save(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid) return; // the submit event itself re-renders the error messages
+    if (this.form.invalid) {
+      const first = (['jobNumber', 'name', 'signOffDate', 'productionDate', 'installBy', 'price'] as const).find((n) => this.form.controls[n].invalid);
+      if (first) this.focusField(first);
+      return; // the submit event itself re-renders the error messages
+    }
     this.saving.set(true); // signal writes re-render after the await (zoneless)
     try {
       const draft = toDraft(this.form.getRawValue());
@@ -115,14 +120,26 @@ export class JobPanel {
       this.form.markAsPristine();
       this.saved.emit(draft.jobNumber);
     } catch (e) {
-      if (e instanceof DuplicateJobNumberError) this.form.controls.jobNumber.setErrors({ duplicate: e.message });
-      else this.messages.add(errorToast('Could not save the job', e));
+      if (e instanceof DuplicateJobNumberError) {
+        this.form.controls.jobNumber.setErrors({ duplicate: e.message });
+        this.focusField('jobNumber');
+      } else this.messages.add(errorToast('Could not save the job', e));
     } finally {
       this.saving.set(false);
     }
   }
 
-  protected async cancel(): Promise<void> {
+  protected onEscape(event: Event): void {
+    if (event.defaultPrevented) return; // a calendar or dialog inside already used this Escape
+    event.preventDefault();
+    this.cancel();
+  }
+
+  private focusField(id: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus();
+  }
+
+  async cancel(): Promise<void> {
     if (await this.canLeave()) {
       this.form.markAsPristine();
       this.closed.emit();

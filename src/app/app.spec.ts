@@ -17,6 +17,7 @@ describe('App', () => {
     const repo = {
       list: vi.fn(async () => jobs),
       setDone: vi.fn(async () => {}),
+      remove: vi.fn(async () => {}),
     };
     let canClose: () => Promise<boolean> = async () => true;
     const desktop = {
@@ -44,6 +45,34 @@ describe('App', () => {
     const search = el.querySelector('input[type="search"]') as HTMLInputElement;
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     expect(document.activeElement).toBe(el.querySelector('tr.job-row button.name-btn'));
+  });
+
+  it('returns focus to the job after closing its panel, or to Add Job', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel button[aria-label="Close"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('tr.job-row[data-job="J2"] .name-btn'));
+
+    (el.querySelector('.topbar button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel button[aria-label="Close"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('.topbar button'));
+  });
+
+  it('puts focus on Add Job after a job is deleted, once the confirm dialog is gone', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel .delete button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (document.querySelector('.p-confirmdialog-accept-button') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(el.querySelector('app-job-panel')).toBeNull());
+    await vi.waitFor(() => expect(el.querySelector('.p-dialog-mask')).toBeNull(), { timeout: 2000 });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('.topbar button'));
   });
 
   it('tells a first-time user how to add a job', async () => {

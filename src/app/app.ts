@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, OnInit, PendingTasks, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
@@ -47,6 +47,7 @@ export class App implements OnInit {
   /** null = panel closed; { job: null } = adding a new job. */
   protected readonly editing = signal<{ job: Job | null } | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
   private readonly panel = viewChild(JobPanel);
 
@@ -80,8 +81,28 @@ export class App implements OnInit {
     if (await this.canLeavePanel()) this.editing.set({ job });
   }
 
-  protected close(): void {
+  /** Focus returns to the job's row, or to Add Job if that row isn't showing (new, deleted, filtered out). */
+  protected close(focusJob: string | null = this.editing()?.job?.jobNumber ?? null): void {
     this.editing.set(null);
+    const focus = () => {
+      const rows = [...this.host.nativeElement.querySelectorAll<HTMLElement>('tr.job-row')];
+      const row = rows.find((r) => r.dataset['job'] === focusJob);
+      (row?.querySelector<HTMLElement>('.name-btn') ?? this.host.nativeElement.querySelector<HTMLElement>('.topbar button'))?.focus();
+    };
+    afterNextRender(
+      () => {
+        // A closing confirm dialog (Delete, Discard changes) pulls focus back until its fade-out ends.
+        const mask = document.querySelector('.p-dialog-mask');
+        if (!mask) return focus();
+        const watch = new MutationObserver(() => {
+          if (mask.isConnected) return;
+          watch.disconnect();
+          focus();
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected setDone(job: Job, done: boolean): Promise<void> {
@@ -102,12 +123,12 @@ export class App implements OnInit {
   }
 
   protected onSaved(jobNumber: string): void {
-    this.close();
+    this.close(jobNumber);
     this.messages.add({ severity: 'success', summary: `Saved job ${jobNumber}` });
   }
 
   protected onDeleted(jobNumber: string): void {
-    this.close();
+    this.close(null);
     this.messages.add({ severity: 'success', summary: `Deleted job ${jobNumber}` });
   }
 
