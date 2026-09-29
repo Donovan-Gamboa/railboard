@@ -94,8 +94,12 @@ export class JobPanel {
 
   /** Runs before the datepicker would blank text it can't parse (it needs a 4-digit year). */
   protected readDate(name: DateField, event: Event): void {
+    this.applyDate(name, (event.target as HTMLInputElement).value);
+  }
+
+  private applyDate(name: DateField, text: string): void {
     const control = this.form.controls[name];
-    const parsed = parseUsDate((event.target as HTMLInputElement).value);
+    const parsed = parseUsDate(text);
     if (parsed === 'invalid') control.setErrors({ date: true });
     else control.setValue(parsed);
   }
@@ -109,6 +113,11 @@ export class JobPanel {
   }
 
   protected async save(): Promise<void> {
+    // Enter submits without a blur, so read what's typed in each date field here too.
+    for (const name of ['signOffDate', 'productionDate', 'installBy'] as const) {
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#${name}`);
+      if (input) this.applyDate(name, input.value);
+    }
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       const first = (['jobNumber', 'name', 'signOffDate', 'productionDate', 'installBy', 'price'] as const).find((n) => this.form.controls[n].invalid);

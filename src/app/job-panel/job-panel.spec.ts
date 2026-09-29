@@ -121,6 +121,14 @@ describe('JobPanel', () => {
     expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ productionDate: '2026-09-20' }), 1);
   });
 
+  it('reads a short typed date when Enter saves without leaving the field', async () => {
+    const { fixture, el } = await render();
+    type(el, 'installBy', '10/5/26');
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ installBy: '2026-10-05' }), 1);
+  });
+
   it('keeps a date it cannot read and says how to type it', async () => {
     const { fixture, el } = await render();
     type(el, 'installBy', '31/12/2026');
