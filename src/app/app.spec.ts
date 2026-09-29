@@ -192,6 +192,20 @@ describe('App', () => {
     }
   });
 
+  it('moves the cursor into the drawer, since the table behind it is blocked', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const { fixture, el } = await render();
+      const open = el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement;
+      open.focus();
+      open.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(el.querySelector('app-job-panel h2'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('replaces the "marked done" message when Undo is clicked', async () => {
     const { fixture, el } = await render();
     const row = [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Bob'))!;

@@ -91,7 +91,12 @@ export class App implements OnInit {
       this.panel()?.bringToFront();
       return;
     }
-    if (await this.canLeavePanel()) this.editing.set({ job });
+    if (!(await this.canLeavePanel())) return;
+    this.editing.set({ job });
+    // As a drawer the table goes inert, which would drop focus to the page: start at the panel's title.
+    if (this.floating()) {
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#panel-title')?.focus(), { injector: this.injector });
+    }
   }
 
   /** Focus returns to the job's row, or to Add Job if that row isn't showing (new, deleted, filtered out). */

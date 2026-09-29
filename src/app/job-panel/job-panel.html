@@ -1,6 +1,6 @@
 <aside class="panel" aria-labelledby="panel-title">
   <header class="panel-head">
-    <h2 id="panel-title">{{ job() ? 'Job ' + job()!.jobNumber : 'New job' }}</h2>
+    <h2 id="panel-title" tabindex="-1">{{ job() ? 'Job ' + job()!.jobNumber : 'New job' }}</h2>
     <p-button icon="pi pi-times" [text]="true" [rounded]="true" ariaLabel="Close" (onClick)="cancel()" />
   </header>
   @if (job()?.status === 'done') {
