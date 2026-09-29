@@ -169,7 +169,8 @@ describe('App', () => {
 
     expect(repo.setDone).toHaveBeenCalledWith(2, true, '2026-09-30');
     const toast = add.mock.calls.at(-1)![0];
-    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now.', sticky: true });
+    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now.' });
+    expect(toast.sticky).toBeFalsy(); // unticking in the Done list still undoes it, so a timer takes nothing away
 
     await toast.data.undo();
     expect(repo.setDone).toHaveBeenLastCalledWith(2, false, '2026-09-30');

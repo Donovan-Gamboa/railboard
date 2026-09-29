@@ -112,7 +112,7 @@ export class App implements OnInit {
     afterNextRender(() => focusAfterDialog(focus), { injector: this.injector }); // Delete, Discard changes
   }
 
-  /** An undo's own message just confirms it: no Undo of the undo, and it times out like the rest. */
+  /** An undo's own message just confirms it: no Undo of the undo. */
   protected setDone(job: Job, done: boolean, undoing = false): Promise<void> {
     return this.run('Could not update the job', async () => {
       await this.store.setDone(job, done);
@@ -120,7 +120,6 @@ export class App implements OnInit {
         severity: 'success',
         summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,
         detail: done ? 'It is in the Done list now.' : undefined,
-        sticky: !undoing, // WCAG 2.2.1: a timer must not take the Undo button away
         data: undoing ? undefined : { undo: () => this.setDone(job, !done, true) },
       });
     });
