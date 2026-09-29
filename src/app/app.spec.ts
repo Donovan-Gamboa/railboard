@@ -148,6 +148,36 @@ describe('App', () => {
     expect(add.mock.calls.at(-1)![0]).toMatchObject({ summary: 'Job J2 is open again' });
   });
 
+  it('treats the floating panel as a drawer on a narrow window', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const { fixture, el } = await render();
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(true);
+      expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(true);
+      (el.querySelector('.scrim') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-panel')).toBeNull();
+      expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('replaces the "marked done" message when Undo is clicked', async () => {
+    const { fixture, el } = await render();
+    const row = [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Bob'))!;
+    (row.querySelector('input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+    const toasts = () => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    await vi.waitFor(() => expect(toasts()).toEqual(['Job J2 marked done']));
+
+    [...el.querySelectorAll('.p-toast button')].find((b) => b.textContent!.includes('Undo'))!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await vi.waitFor(() => expect(toasts()).toEqual(['Job J2 is open again']), { timeout: 2000 });
+  });
+
   it('opens the panel for a clicked job', async () => {
     const { fixture, el } = await render();
     (el.querySelector('tr.job-row') as HTMLElement).click();

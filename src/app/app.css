@@ -54,8 +54,12 @@
     z-index: 10;
     box-shadow: -8px 0 24px rgb(0 0 0 / 0.15);
   }
+  .scrim { position: fixed; inset: 0; z-index: 9; background: rgb(17 24 39 / 0.35); }
 }
 :host ::ng-deep .p-toast { width: min(30rem, calc(100vw - 2rem)); }
+/* Never cover the open form: centre toasts in the space left of the panel. */
+/* !important: the toast sets left: 50% as an inline style. */
+p-toast.beside-panel { left: calc((100vw - 26rem) / 2) !important; width: min(30rem, calc(100vw - 28rem)); }
 :host ::ng-deep .p-toast-message-content { align-items: flex-start; gap: 0.75rem; }
 :host ::ng-deep .p-toast-message-content > i { font-size: 1.5rem; }
 :host ::ng-deep .p-toast-summary { font-size: 1.05rem; }

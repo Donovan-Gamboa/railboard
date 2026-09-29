@@ -1,11 +1,11 @@
-import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ConfirmationService, MessageService, ToastMessageOptions } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { IconFieldModule } from '@openng/optimus-ui/iconfield';
 import { InputIconModule } from '@openng/optimus-ui/inputicon';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
-import { ToastModule } from '@openng/optimus-ui/toast';
+import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { Desktop } from './desktop';
 import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
@@ -49,7 +49,19 @@ export class App implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
-  private readonly panel = viewChild(JobPanel);
+  protected readonly panel = viewChild(JobPanel);
+  private readonly toast = viewChild.required(Toast);
+  // Same breakpoint as app.css. jsdom has no matchMedia, hence the ?.
+  private readonly narrowQuery = window.matchMedia?.('(max-width: 1240px)');
+  private readonly narrow = signal(this.narrowQuery?.matches ?? false);
+  /** The panel covers the table (narrow window), so it acts as a drawer. */
+  protected readonly floating = computed(() => this.narrow() && this.editing() !== null);
+
+  constructor() {
+    const onChange = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+    this.narrowQuery?.addEventListener('change', onChange);
+    inject(DestroyRef).onDestroy(() => this.narrowQuery?.removeEventListener('change', onChange));
+  }
 
   ngOnInit(): void {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
@@ -116,6 +128,14 @@ export class App implements OnInit {
         data: { undo: () => this.setDone(job, !done) },
       });
     });
+  }
+
+  /** The new message replaces this one, so the old "marked done" never sits beside "open again". */
+  protected undo(m: ToastMessageOptions): void {
+    const toast = this.toast();
+    const index = toast.messages?.indexOf(m) ?? -1;
+    if (index >= 0) toast.onMessageClose({ index, message: m });
+    m.data.undo();
   }
 
   protected canLeavePanel(): Promise<boolean> {

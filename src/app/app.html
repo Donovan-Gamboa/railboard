@@ -1,9 +1,9 @@
-<header class="topbar">
+<header class="topbar" [attr.inert]="floating() ? '' : null">
   <h1 class="brand">RailBoard</h1>
   <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
 </header>
 
-<nav class="toolbar" aria-label="Job filters and search">
+<nav class="toolbar" [attr.inert]="floating() ? '' : null" aria-label="Job filters and search">
   <div class="chips" role="group" aria-label="Show">
     @for (f of filters; track f) {
       <button
@@ -46,19 +46,23 @@
 
 <main class="workspace" [class.panel-open]="editing()">
   <app-job-table
+    [attr.inert]="floating() ? '' : null"
     [rows]="store.visible()"
     [selectedId]="editing()?.job?.id ?? null"
     [emptyText]="emptyText()"
     (rowOpen)="open($event)"
     (doneChange)="setDone($event.job, $event.done)"
   />
+  @if (floating()) {
+    <div class="scrim" (click)="panel()?.cancel()" aria-hidden="true"></div>
+  }
   @if (editing(); as e) {
     <app-job-panel [job]="e.job" (saved)="onSaved($event)" (deleted)="onDeleted($event)" (closed)="close()" />
   }
 </main>
 
 <!-- Overlays last, so they don't take the header/toolbar/main grid rows. -->
-<p-toast position="bottom-center" [life]="8000">
+<p-toast position="bottom-center" [life]="8000" [class.beside-panel]="editing()">
   <ng-template #message let-m>
     <i [class]="toastIcon[m.severity ?? 'info']" aria-hidden="true"></i>
     <div class="toast-text">
@@ -74,7 +78,7 @@
       }
     </div>
     @if (m.data?.undo) {
-      <p-button label="Undo" icon="pi pi-undo" size="small" [outlined]="true" (onClick)="m.data.undo()" />
+      <p-button label="Undo" icon="pi pi-undo" size="small" [outlined]="true" (onClick)="undo(m)" />
     }
   </ng-template>
 </p-toast>
