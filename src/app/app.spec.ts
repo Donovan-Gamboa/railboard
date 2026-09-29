@@ -1,20 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import { ConfirmationService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Desktop } from './desktop';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 
 describe('App', () => {
-  async function render() {
+  async function render(
+    jobs = [
+      makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
+      makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
+    ],
+  ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
     const repo = {
-      list: vi.fn(async () => [
-        makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
-        makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
-      ]),
+      list: vi.fn(async () => jobs),
       setDone: vi.fn(async () => {}),
+      remove: vi.fn(async () => {}),
     };
     let canClose: () => Promise<boolean> = async () => true;
     const desktop = {
@@ -37,6 +40,73 @@ describe('App', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('moves from the search box to the first job with Down arrow', async () => {
+    const { el } = await render();
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(document.activeElement).toBe(el.querySelector('tr.job-row button.name-btn'));
+  });
+
+  it('returns focus to the job after closing its panel, or to Add Job', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel button[aria-label="Close"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('tr.job-row[data-job="J2"] .name-btn'));
+
+    (el.querySelector('.topbar button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel button[aria-label="Close"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('.topbar button'));
+  });
+
+  it('puts focus on Add Job after a job is deleted, once the confirm dialog is gone', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel .delete button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (document.querySelector('.p-confirmdialog-accept-button') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(el.querySelector('app-job-panel')).toBeNull());
+    await vi.waitFor(() => expect(el.querySelector('.p-dialog-mask')).toBeNull(), { timeout: 2000 });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('.topbar button'));
+  });
+
+  it('puts the cursor back where it was after Keep editing, by button or Escape', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const phone = el.querySelector('#phone') as HTMLInputElement;
+    phone.value = '555';
+    phone.dispatchEvent(new Event('input'));
+    const dialogGone = () => vi.waitFor(() => expect(document.querySelector('.p-dialog-mask')).toBeNull(), { timeout: 2000 });
+
+    phone.focus();
+    phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-reject-button')).not.toBeNull());
+    const keep = document.querySelector('.p-confirmdialog-reject-button') as HTMLButtonElement;
+    keep.focus(); // as in a real window
+    keep.click();
+    await dialogGone();
+    await vi.waitFor(() => expect(document.activeElement).toBe(phone));
+
+    phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(document.querySelector('.p-dialog')).not.toBeNull());
+    (document.activeElement as HTMLElement).blur(); // the dialog has focus in a real window
+    document.querySelector('.p-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await dialogGone();
+    await vi.waitFor(() => expect(document.activeElement).toBe(phone));
+    expect(phone.value).toBe('555');
+  });
+
+  it('tells a first-time user how to add a job', async () => {
+    const { el } = await render([]);
+    expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+  });
+
   it('shows filter chips with counts', async () => {
     const { el } = await render();
     expect(el.querySelector('[data-filter="open"]')!.textContent).toContain('2');
@@ -50,6 +120,26 @@ describe('App', () => {
     const names = [...el.querySelectorAll('tr.job-row')].map((r) => r.textContent);
     expect(names.length).toBe(1);
     expect(names[0]).toContain('Bob');
+  });
+
+  it('says when a search matches jobs in other lists, and shows them on request', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('[data-filter="late"]') as HTMLButtonElement).click();
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'alice';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el.querySelectorAll('tr.job-row').length).toBe(0);
+    expect(el.querySelector('.search-more')!.textContent).toContain('1 more match in other lists');
+    expect(el.querySelector('.empty')!.textContent).toContain('No jobs in this list match your search, but other lists do. Click Show all jobs above.');
+
+    [...el.querySelectorAll('.search-more button')].find((b) => b.textContent!.includes('Show all jobs'))!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await fixture.whenStable();
+    expect([...el.querySelectorAll('tr.job-row')].map((r) => r.textContent)).toEqual([expect.stringContaining('Alice')]);
+    expect(search.value).toBe('alice');
+    expect(el.querySelector('[data-filter="all"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.search-more')!.textContent!.trim()).toBe('');
   });
 
   it('shows a search icon in the search box', async () => {
@@ -68,6 +158,69 @@ describe('App', () => {
     (el.querySelector('input.done-box') as HTMLInputElement).click();
     await fixture.whenStable();
     expect(repo.setDone).toHaveBeenCalled();
+  });
+
+  it('says a job was marked done, and Undo puts it back', async () => {
+    const { fixture, el, repo } = await render();
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const row = [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Bob'))!;
+    (row.querySelector('input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+
+    expect(repo.setDone).toHaveBeenCalledWith(2, true, '2026-09-30');
+    const toast = add.mock.calls.at(-1)![0];
+    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now.', sticky: true });
+
+    await toast.data.undo();
+    expect(repo.setDone).toHaveBeenLastCalledWith(2, false, '2026-09-30');
+    const back = add.mock.calls.at(-1)![0];
+    expect(back).toMatchObject({ summary: 'Job J2 is open again' });
+    expect(back.sticky).toBeFalsy(); // times out like any other message
+  });
+
+  it('treats the floating panel as a drawer on a narrow window', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const { fixture, el } = await render();
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(true);
+      expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(true);
+      (el.querySelector('.scrim') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-panel')).toBeNull();
+      expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('moves the cursor into the drawer, since the table behind it is blocked', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const { fixture, el } = await render();
+      const open = el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement;
+      open.focus();
+      open.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(el.querySelector('app-job-panel h2'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('replaces the "marked done" message when Undo is clicked', async () => {
+    const { fixture, el } = await render();
+    const row = [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Bob'))!;
+    (row.querySelector('input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+    const toasts = () => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    await vi.waitFor(() => expect(toasts()).toEqual(['Job J2 marked done']));
+
+    [...el.querySelectorAll('.p-toast button')].find((b) => b.textContent!.includes('Undo'))!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await vi.waitFor(() => expect(toasts()).toEqual(['Job J2 is open again']), { timeout: 2000 });
+    expect([...el.querySelectorAll('.p-toast button')].some((b) => b.textContent!.includes('Undo'))).toBe(false);
   });
 
   it('opens the panel for a clicked job', async () => {

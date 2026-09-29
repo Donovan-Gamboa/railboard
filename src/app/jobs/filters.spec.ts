@@ -20,9 +20,9 @@ describe('filters', () => {
     expect(rows[4].level).toBeNull();
   });
 
-  it('filters by chip', () => {
+  it('filters by chip, with Late including Very late', () => {
     expect(ids('open')).toEqual([1, 2, 3, 4]);
-    expect(ids('late')).toEqual([2]);
+    expect(ids('late')).toEqual([2, 3]);
     expect(ids('very-late')).toEqual([3]);
     expect(ids('due-soon')).toEqual([4]);
     expect(ids('done')).toEqual([5]);
@@ -30,7 +30,7 @@ describe('filters', () => {
   });
 
   it('counts every chip over all jobs', () => {
-    expect(countByFilter(rows)).toEqual({ open: 4, late: 1, 'very-late': 1, 'due-soon': 1, done: 1, all: 5 });
+    expect(countByFilter(rows)).toEqual({ open: 4, late: 2, 'very-late': 1, 'due-soon': 1, done: 1, all: 5 });
   });
 
   it('searches name and job number case-insensitively, within the chip', () => {

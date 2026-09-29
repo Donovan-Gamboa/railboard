@@ -1,17 +1,19 @@
-import { Component, ElementRef, OnInit, PendingTasks, inject, signal, viewChild } from '@angular/core';
-import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ConfirmationService, MessageService, ToastMessageOptions } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { IconFieldModule } from '@openng/optimus-ui/iconfield';
 import { InputIconModule } from '@openng/optimus-ui/inputicon';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
-import { ToastModule } from '@openng/optimus-ui/toast';
+import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { Desktop } from './desktop';
+import { focusAfterDialog } from './dialog-focus';
 import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
+import { errorToast } from './toasts';
 
 @Component({
   selector: 'app-root',
@@ -32,10 +34,37 @@ export class App implements OnInit {
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
+  protected readonly emptyText = computed(() =>
+    this.store.jobs().length === 0
+      ? 'No jobs yet. Click Add Job to add your first one.'
+      : this.store.hiddenMatches()
+        ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
+        : this.store.searching()
+          ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
+          : 'No jobs in this list right now. Pick another list above.',
+  );
+  /** The custom toast template replaces the default icon, so it picks its own. */
+  protected readonly toastIcon: Record<string, string> = {
+    success: 'pi pi-check-circle', info: 'pi pi-info-circle', warn: 'pi pi-exclamation-triangle', error: 'pi pi-times-circle',
+  };
   /** null = panel closed; { job: null } = adding a new job. */
   protected readonly editing = signal<{ job: Job | null } | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
-  private readonly panel = viewChild(JobPanel);
+  protected readonly panel = viewChild(JobPanel);
+  private readonly toast = viewChild.required(Toast);
+  // Same breakpoint as app.css. jsdom has no matchMedia, hence the ?.
+  private readonly narrowQuery = window.matchMedia?.('(max-width: 1240px)');
+  private readonly narrow = signal(this.narrowQuery?.matches ?? false);
+  /** The panel covers the table (narrow window), so it acts as a drawer. */
+  protected readonly floating = computed(() => this.narrow() && this.editing() !== null);
+
+  constructor() {
+    const onChange = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+    this.narrowQuery?.addEventListener('change', onChange);
+    inject(DestroyRef).onDestroy(() => this.narrowQuery?.removeEventListener('change', onChange));
+  }
 
   ngOnInit(): void {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
@@ -50,6 +79,13 @@ export class App implements OnInit {
     this.searchBox().nativeElement.focus();
   }
 
+  protected focusFirstJob(event: Event): void {
+    const first = this.host.nativeElement.querySelector<HTMLElement>('tr.job-row .name-btn');
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  }
+
   protected async open(job: Job | null): Promise<void> {
     // Already showing it (the same row, or Add Job while adding): keep what's typed, point at the form.
     const current = this.editing();
@@ -57,15 +93,45 @@ export class App implements OnInit {
       this.panel()?.bringToFront();
       return;
     }
-    if (await this.canLeavePanel()) this.editing.set({ job });
+    if (!(await this.canLeavePanel())) return;
+    this.editing.set({ job });
+    // As a drawer the table goes inert, which would drop focus to the page: start at the panel's title.
+    if (this.floating()) {
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#panel-title')?.focus(), { injector: this.injector });
+    }
   }
 
-  protected close(): void {
+  /** Focus returns to the job's row, or to Add Job if that row isn't showing (new, deleted, filtered out). */
+  protected close(focusJob: string | null = this.editing()?.job?.jobNumber ?? null): void {
     this.editing.set(null);
+    const focus = () => {
+      const rows = [...this.host.nativeElement.querySelectorAll<HTMLElement>('tr.job-row')];
+      const row = rows.find((r) => r.dataset['job'] === focusJob);
+      (row?.querySelector<HTMLElement>('.name-btn') ?? this.host.nativeElement.querySelector<HTMLElement>('.topbar button'))?.focus();
+    };
+    afterNextRender(() => focusAfterDialog(focus), { injector: this.injector }); // Delete, Discard changes
   }
 
-  protected setDone(job: Job, done: boolean): Promise<void> {
-    return this.run('Could not update the job', () => this.store.setDone(job, done));
+  /** An undo's own message just confirms it: no Undo of the undo, and it times out like the rest. */
+  protected setDone(job: Job, done: boolean, undoing = false): Promise<void> {
+    return this.run('Could not update the job', async () => {
+      await this.store.setDone(job, done);
+      this.messages.add({
+        severity: 'success',
+        summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,
+        detail: done ? 'It is in the Done list now.' : undefined,
+        sticky: !undoing, // WCAG 2.2.1: a timer must not take the Undo button away
+        data: undoing ? undefined : { undo: () => this.setDone(job, !done, true) },
+      });
+    });
+  }
+
+  /** The new message replaces this one, so the old "marked done" never sits beside "open again". */
+  protected undo(m: ToastMessageOptions): void {
+    const toast = this.toast();
+    const index = toast.messages?.indexOf(m) ?? -1;
+    if (index >= 0) toast.onMessageClose({ index, message: m });
+    m.data.undo();
   }
 
   protected canLeavePanel(): Promise<boolean> {
@@ -73,12 +139,12 @@ export class App implements OnInit {
   }
 
   protected onSaved(jobNumber: string): void {
-    this.close();
+    this.close(jobNumber);
     this.messages.add({ severity: 'success', summary: `Saved job ${jobNumber}` });
   }
 
   protected onDeleted(jobNumber: string): void {
-    this.close();
+    this.close(null);
     this.messages.add({ severity: 'success', summary: `Deleted job ${jobNumber}` });
   }
 
@@ -86,7 +152,7 @@ export class App implements OnInit {
     try {
       await action();
     } catch (e) {
-      this.messages.add({ severity: 'error', summary, detail: String(e), sticky: true });
+      this.messages.add(errorToast(summary, e));
     }
   }
 }

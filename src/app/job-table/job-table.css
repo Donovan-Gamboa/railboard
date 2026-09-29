@@ -8,7 +8,11 @@
   container-type: inline-size;
 }
 .job-row { cursor: pointer; }
-.job-row:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: -3px; }
+/* Looks like the plain name it replaced; it's a button so keyboards and screen readers know the row opens. */
+.name-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.name-btn:hover .clamp { text-decoration: underline; }
+.name-btn:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; border-radius: 2px; }
+.job-row:has(.name-btn:focus-visible) td { background: #eff6ff; }
 .job-row.selected td { background: #dbeafe; }
 .job-row.selected td:first-child { box-shadow: inset 4px 0 0 var(--rb-accent); }
 .job-row.done td { color: var(--rb-muted); }
@@ -16,7 +20,8 @@
 th, .nowrap { white-space: nowrap; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .done-col { width: 4rem; text-align: center; }
-.done-box { width: 1.25rem; height: 1.25rem; cursor: pointer; }
+td.done-col { cursor: pointer; }
+.done-box { width: 1.75rem; height: 1.75rem; cursor: pointer; accent-color: var(--rb-accent); }
 .name-col { min-width: 11rem; }
 .address-col { min-width: 10rem; }
 /* Long names and addresses stop at two lines; the full text is in the tooltip. */
@@ -26,7 +31,7 @@ th, .nowrap { white-space: nowrap; }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.sub { display: none; margin-top: 0.15rem; font-size: 0.875rem; color: var(--rb-muted); white-space: nowrap; }
+.sub { display: none; margin-top: 0.15rem; font-size: 0.95rem; color: var(--rb-muted); white-space: nowrap; }
 
 /* Folding order as the table narrows: phone under name, install-by under production, then hide price (it's in the panel). */
 @container (max-width: 1150px) {
@@ -55,10 +60,14 @@ th, .nowrap { white-space: nowrap; }
   white-space: nowrap;
 }
 .days-num { min-width: 2ch; font-size: 1.5rem; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; }
-.days-label { font-size: 0.85rem; font-weight: 600; }
+.days-label { font-size: 0.95rem; font-weight: 600; }
 .days-pill[data-level='very-late'] { background: var(--rb-very-late); }
 .days-pill[data-level='late'] { background: var(--rb-late); }
 .days-pill[data-level='due-soon'] { background: var(--rb-due-soon); color: var(--rb-text); }
 .days-pill[data-level='on-track'] { background: var(--rb-on-track); }
 .days-pill[data-level='done'] { background: var(--rb-done); color: #374151; }
 .empty { text-align: center; padding: 2rem; color: var(--rb-muted); }
+.table-hint { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; align-items: baseline; padding-bottom: 0.5rem; color: var(--rb-muted); }
+.legend summary { cursor: pointer; font-weight: 600; color: var(--rb-accent); }
+.legend ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; color: var(--rb-text); }
+.legend .days-pill { min-width: 6.5rem; justify-content: center; margin-right: 0.5rem; }

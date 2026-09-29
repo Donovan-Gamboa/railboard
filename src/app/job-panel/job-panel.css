@@ -24,7 +24,9 @@
 label { font-weight: 600; }
 .req { color: var(--rb-late); }
 .error { color: var(--rb-late); font-weight: 600; }
-.hint { color: var(--rb-muted); font-weight: 400; }
+.hint { color: var(--rb-muted); font-weight: 400; font-size: 0.95rem; }
+.legend-required { margin: 0; color: var(--rb-muted); }
+.done-note { margin: 0; padding: 0.5rem 1.25rem; background: var(--rb-done); color: #374151; font-weight: 600; }
 .buttons {
   display: flex;
   gap: 0.5rem;

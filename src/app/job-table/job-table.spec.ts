@@ -16,7 +16,7 @@ describe('JobTable', () => {
 
   it('shows days as a big number with its level label', async () => {
     const el: HTMLElement = (await render()).nativeElement;
-    const pill = el.querySelector('.days-pill')!;
+    const pill = el.querySelector('tr.job-row .days-pill')!;
     expect(pill.getAttribute('data-level')).toBe('late');
     expect(pill.querySelector('.days-num')!.textContent!.trim()).toBe('29');
     expect(pill.textContent).toContain('Late');
@@ -52,13 +52,51 @@ describe('JobTable', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('opens a row on click and on Enter', async () => {
+  it('toggles Done from anywhere in the Done cell, once, without opening the row', async () => {
+    const fixture = await render();
+    const done = vi.fn();
+    const open = vi.fn();
+    fixture.componentInstance.doneChange.subscribe(done);
+    fixture.componentInstance.rowOpen.subscribe(open);
+    (fixture.nativeElement.querySelector('td.done-col') as HTMLElement).click();
+    (fixture.nativeElement.querySelector('input.done-box') as HTMLElement).click();
+    expect(done).toHaveBeenCalledTimes(2);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('names the Done box the same whether it is ticked or not', async () => {
+    const box = (await render()).nativeElement.querySelector('input.done-box');
+    expect(box.getAttribute('aria-label')).toBe('Job J2 done');
+  });
+
+  it('opens a row on click, and from the customer name button once', async () => {
     const fixture = await render();
     const open = vi.fn();
     fixture.componentInstance.rowOpen.subscribe(open);
     const row: HTMLElement = fixture.nativeElement.querySelector('tr.job-row');
     row.click();
-    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const name = row.querySelector('button.name-btn') as HTMLButtonElement;
+    expect(name.textContent).toContain('Alice Smith');
+    expect(row.getAttribute('data-job')).toBe('J2');
+    expect(row.hasAttribute('tabindex')).toBe(false);
+    name.click(); // Enter and Space on a button fire click natively
     expect(open).toHaveBeenCalledTimes(2);
+  });
+it('shows the empty message it is given', async () => {
+    const fixture = TestBed.createComponent(JobTable);
+    fixture.componentRef.setInput('rows', []);
+    fixture.componentRef.setInput('emptyText', 'No jobs yet. Click Add Job to add your first one.');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.empty').textContent).toContain('No jobs yet. Click Add Job');
+  });
+
+  it('explains what the colours mean, with the real day limits', async () => {
+    const el: HTMLElement = (await render()).nativeElement;
+    expect(el.querySelector('.table-hint')!.textContent).toContain('Click a job to see or change it.');
+    const legend = el.querySelector('details.legend')!;
+    expect(legend.querySelector('summary')!.textContent).toContain('What do the colours mean?');
+    expect(legend.textContent).toContain('3 weeks');
+    expect(legend.textContent).toContain('90 days');
+    expect(legend.textContent).toContain('7 days');
   });
 });

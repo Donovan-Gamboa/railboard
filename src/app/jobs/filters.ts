@@ -18,6 +18,9 @@ export function matchesFilter(row: JobRow, filter: Filter): boolean {
       return row.status === 'done';
     case 'all':
       return true;
+    case 'late':
+      // A chip is a view, not a level: "Late" in plain words includes very late.
+      return row.level === 'late' || row.level === 'very-late';
     default:
       return row.level === filter;
   }

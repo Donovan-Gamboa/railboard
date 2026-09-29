@@ -18,6 +18,9 @@ export interface JobFormValue {
 
 export const notBlank: ValidatorFn = (c) => (String(c.value ?? '').trim() ? null : { required: true });
 
+/** The datepicker keeps unreadable text in the model (keepInvalid); only a Date or nothing may be saved. */
+export const realDate: ValidatorFn = (c) => (c.value === null || c.value instanceof Date ? null : { date: true });
+
 const toDate = (iso: string | null) => (iso ? fromIso(iso) : null);
 const toIsoOrNull = (d: Date | null) => (d ? toIso(d) : null);
 

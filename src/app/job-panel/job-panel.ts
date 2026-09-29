@@ -8,16 +8,23 @@ import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { Desktop } from '../desktop';
+import { focusAfterDialog } from '../dialog-focus';
+import { parseUsDate } from '../jobs/dates';
+import { formatDate } from '../jobs/format';
 import { Job } from '../jobs/job';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
-import { emptyFormValue, notBlank, toDraft, toFormValue } from './job-form';
+import { errorToast } from '../toasts';
+import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
+
+type DateField = 'signOffDate' | 'productionDate' | 'installBy';
 
 @Component({
   selector: 'app-job-panel',
   imports: [ReactiveFormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule],
   templateUrl: './job-panel.html',
   styleUrl: './job-panel.css',
+  host: { '(keydown.escape)': 'onEscape($event)' },
 })
 export class JobPanel {
   private readonly store = inject(JobsStore);
@@ -32,14 +39,15 @@ export class JobPanel {
   readonly closed = output<void>();
 
   protected readonly saving = signal(false);
+  protected readonly formatDate = formatDate;
   protected readonly form = new FormGroup({
     jobNumber: new FormControl('', { nonNullable: true, validators: notBlank }),
     name: new FormControl('', { nonNullable: true, validators: notBlank }),
     phone: new FormControl('', { nonNullable: true }),
     address: new FormControl('', { nonNullable: true }),
-    signOffDate: new FormControl<Date | null>(null),
-    productionDate: new FormControl<Date | null>(null, Validators.required),
-    installBy: new FormControl<Date | null>(null),
+    signOffDate: new FormControl<Date | null>(null, realDate),
+    productionDate: new FormControl<Date | null>(null, [Validators.required, realDate]),
+    installBy: new FormControl<Date | null>(null, realDate),
     price: new FormControl<number | null>(null, Validators.min(0)),
     notes: new FormControl('', { nonNullable: true }),
     noLimit: new FormControl(false, { nonNullable: true }),
@@ -56,7 +64,7 @@ export class JobPanel {
   bringToFront(): void {
     const root = this.host.nativeElement;
     const empty = (['jobNumber', 'name'] as const).find((n) => !this.form.controls[n].value.trim()) ?? 'jobNumber';
-    root.querySelector<HTMLElement>(`#${empty}`)?.focus();
+    this.focusField(empty);
     const accent = getComputedStyle(root).getPropertyValue('--rb-accent');
     root.querySelector('.panel')?.animate?.( // jsdom has no animate()
       [{ boxShadow: `inset 0 0 0 4px ${accent}` }, { boxShadow: 'inset 0 0 0 4px transparent' }],
@@ -67,6 +75,7 @@ export class JobPanel {
   /** Resolves true when it's safe to close or switch jobs. */
   canLeave(): Promise<boolean> {
     if (!this.form.dirty) return Promise.resolve(true);
+    const back = document.activeElement as HTMLElement | null;
     return new Promise((resolve) =>
       this.confirmation.confirm({
         header: 'Unsaved changes',
@@ -75,19 +84,51 @@ export class JobPanel {
         acceptButtonProps: { label: 'Discard changes', severity: 'danger' },
         rejectButtonProps: { label: 'Keep editing', severity: 'secondary', outlined: true },
         accept: () => resolve(true),
-        reject: () => resolve(false),
+        reject: () => {
+          resolve(false);
+          focusAfterDialog(() => back?.focus()); // Keep editing: back to the field you were in
+        },
       }),
     );
   }
 
-  protected invalid(name: 'jobNumber' | 'name' | 'productionDate'): boolean {
+  protected invalid(name: 'jobNumber' | 'name'): boolean {
     const c = this.form.controls[name];
     return c.invalid && (c.touched || c.dirty);
   }
 
+  /** Runs before the datepicker would blank text it can't parse (it needs a 4-digit year). */
+  protected readDate(name: DateField, event: Event): void {
+    this.applyDate(name, (event.target as HTMLInputElement).value);
+  }
+
+  private applyDate(name: DateField, text: string): void {
+    const control = this.form.controls[name];
+    const parsed = parseUsDate(text);
+    if (parsed === 'invalid') control.setErrors({ date: true });
+    else control.setValue(parsed);
+  }
+
+  protected dateError(name: DateField): string | null {
+    const c = this.form.controls[name];
+    if (!c.touched) return null; // not while typing: half a date is not an error yet
+    if (c.hasError('date')) return 'Type the date like 09/20/2026.';
+    if (c.hasError('required')) return 'Production date is required.';
+    return null;
+  }
+
   protected async save(): Promise<void> {
+    // Enter submits without a blur, so read what's typed in each date field here too.
+    for (const name of ['signOffDate', 'productionDate', 'installBy'] as const) {
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#${name}`);
+      if (input) this.applyDate(name, input.value);
+    }
     this.form.markAllAsTouched();
-    if (this.form.invalid) return; // the submit event itself re-renders the error messages
+    if (this.form.invalid) {
+      const first = (['jobNumber', 'name', 'signOffDate', 'productionDate', 'installBy', 'price'] as const).find((n) => this.form.controls[n].invalid);
+      if (first) this.focusField(first);
+      return; // the submit event itself re-renders the error messages
+    }
     this.saving.set(true); // signal writes re-render after the await (zoneless)
     try {
       const draft = toDraft(this.form.getRawValue());
@@ -95,14 +136,26 @@ export class JobPanel {
       this.form.markAsPristine();
       this.saved.emit(draft.jobNumber);
     } catch (e) {
-      if (e instanceof DuplicateJobNumberError) this.form.controls.jobNumber.setErrors({ duplicate: e.message });
-      else this.messages.add({ severity: 'error', summary: 'Could not save the job', detail: String(e), sticky: true });
+      if (e instanceof DuplicateJobNumberError) {
+        this.form.controls.jobNumber.setErrors({ duplicate: e.message });
+        this.focusField('jobNumber');
+      } else this.messages.add(errorToast('Could not save the job', e));
     } finally {
       this.saving.set(false);
     }
   }
 
-  protected async cancel(): Promise<void> {
+  protected onEscape(event: Event): void {
+    if (event.defaultPrevented) return; // a calendar or dialog inside already used this Escape
+    event.preventDefault();
+    this.cancel();
+  }
+
+  private focusField(id: string): void {
+    this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus();
+  }
+
+  async cancel(): Promise<void> {
     if (await this.canLeave()) {
       this.form.markAsPristine();
       this.closed.emit();
@@ -124,7 +177,7 @@ export class JobPanel {
           this.form.markAsPristine();
           this.deleted.emit(job.jobNumber);
         } catch (e) {
-          this.messages.add({ severity: 'error', summary: 'Could not delete the job', detail: String(e), sticky: true });
+          this.messages.add(errorToast('Could not delete the job', e));
         }
       },
     });
@@ -135,6 +188,6 @@ export class JobPanel {
     if (!address) return;
     this.desktop
       .openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`)
-      .catch((e) => this.messages.add({ severity: 'error', summary: 'Could not open Maps', detail: String(e), sticky: true }));
+      .catch((e) => this.messages.add(errorToast('Could not open Maps', e)));
   }
 }

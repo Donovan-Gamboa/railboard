@@ -37,6 +37,9 @@
 .count { margin-left: 0.35rem; font-variant-numeric: tabular-nums; }
 .search { flex: 0 1 28rem; }
 .search input { width: 100%; }
+.search-more { flex-basis: 100%; display: flex; align-items: center; gap: 0.75rem; font-weight: 600; }
+/* Empty: visually hidden but still a live region (display: none would silence it), and out of the flex flow so it adds no gap. */
+.search-more:not(:has(button)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* minmax(0, ...) lets the table column shrink and scroll instead of widening the page. */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 .workspace.panel-open { grid-template-columns: minmax(0, 1fr) 26rem; }
@@ -51,4 +54,14 @@
     z-index: 10;
     box-shadow: -8px 0 24px rgb(0 0 0 / 0.15);
   }
+  .scrim { position: fixed; inset: 0; z-index: 9; background: rgb(17 24 39 / 0.35); }
 }
+:host ::ng-deep .p-toast { width: min(30rem, calc(100vw - 2rem)); }
+/* Never cover the open form: centre toasts in the space left of the panel. */
+/* !important: the toast sets left: 50% as an inline style. */
+p-toast.beside-panel { left: calc((100vw - 26rem) / 2) !important; width: min(30rem, calc(100vw - 28rem)); }
+:host ::ng-deep .p-toast-message-content { align-items: flex-start; gap: 0.75rem; }
+:host ::ng-deep .p-toast-message-content > i { font-size: 1.5rem; }
+:host ::ng-deep .p-toast-summary { font-size: 1.05rem; }
+.toast-text { flex: 1; display: flex; flex-direction: column; gap: 0.25rem; }
+.toast-details summary { cursor: pointer; font-weight: 600; }
