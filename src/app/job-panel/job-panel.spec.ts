@@ -92,6 +92,13 @@ describe('JobPanel', () => {
     expect(el.querySelector('#name-error')).not.toBeNull();
   });
 
+  it('shows the date format inside empty date fields', async () => {
+    const { el } = await render(makeJob({ signOffDate: null, productionDate: '', installBy: null }));
+    for (const id of ['signOffDate', 'productionDate', 'installBy']) {
+      expect(el.querySelector(`#${id}`)!.getAttribute('placeholder')).toBe('MM/DD/YYYY');
+    }
+  });
+
   it('tells screen readers when the production date is missing', async () => {
     const { fixture, el } = await render(makeJob({ productionDate: '' }));
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
