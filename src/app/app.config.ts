@@ -5,12 +5,29 @@ import Aura from '@openng/optimus-ui-themes/aura';
 
 // One accent app-wide: blue, so green only ever means "On track".
 // Shade 700 (= --rb-accent) keeps white button text above 4.5:1; Aura's default 500 doesn't.
+// The same reason moves danger buttons and success toast text to shade 700.
 const RailBoardPreset = definePreset(Aura, {
   semantic: {
     primary: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((n) => [n, `{blue.${n}}`])),
     colorScheme: {
       light: { primary: { color: '{blue.700}', contrastColor: '#ffffff', hoverColor: '{blue.800}', activeColor: '{blue.900}' } },
     },
+  },
+  components: {
+    button: {
+      colorScheme: {
+        light: {
+          root: {
+            danger: {
+              background: '{red.700}', hoverBackground: '{red.800}', activeBackground: '{red.900}',
+              borderColor: '{red.700}', hoverBorderColor: '{red.800}', activeBorderColor: '{red.900}',
+            },
+          },
+          text: { danger: { color: '{red.700}' } },
+        },
+      },
+    },
+    toast: { colorScheme: { light: { success: { color: '{green.700}', detailColor: '{green.800}' } } } },
   },
 });
 
