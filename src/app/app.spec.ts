@@ -173,7 +173,9 @@ describe('App', () => {
 
     await toast.data.undo();
     expect(repo.setDone).toHaveBeenLastCalledWith(2, false, '2026-09-30');
-    expect(add.mock.calls.at(-1)![0]).toMatchObject({ summary: 'Job J2 is open again' });
+    const back = add.mock.calls.at(-1)![0];
+    expect(back).toMatchObject({ summary: 'Job J2 is open again' });
+    expect(back.sticky).toBeFalsy(); // times out like any other message
   });
 
   it('treats the floating panel as a drawer on a narrow window', async () => {
@@ -218,6 +220,7 @@ describe('App', () => {
     [...el.querySelectorAll('.p-toast button')].find((b) => b.textContent!.includes('Undo'))!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await vi.waitFor(() => expect(toasts()).toEqual(['Job J2 is open again']), { timeout: 2000 });
+    expect([...el.querySelectorAll('.p-toast button')].some((b) => b.textContent!.includes('Undo'))).toBe(false);
   });
 
   it('opens the panel for a clicked job', async () => {
