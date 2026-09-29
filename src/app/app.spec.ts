@@ -131,6 +131,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(el.querySelectorAll('tr.job-row').length).toBe(0);
     expect(el.querySelector('.search-more')!.textContent).toContain('1 more match in other lists');
+    expect(el.querySelector('.empty')!.textContent).toContain('No jobs in this list match your search, but other lists do. Click Show all jobs above.');
 
     [...el.querySelectorAll('.search-more button')].find((b) => b.textContent!.includes('Show all jobs'))!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));

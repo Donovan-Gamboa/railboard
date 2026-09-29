@@ -37,9 +37,11 @@ export class App implements OnInit {
   protected readonly emptyText = computed(() =>
     this.store.jobs().length === 0
       ? 'No jobs yet. Click Add Job to add your first one.'
-      : this.store.searching()
-        ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
-        : 'No jobs in this list right now. Pick another list above.',
+      : this.store.hiddenMatches()
+        ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
+        : this.store.searching()
+          ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
+          : 'No jobs in this list right now. Pick another list above.',
   );
   /** The custom toast template replaces the default icon, so it picks its own. */
   protected readonly toastIcon: Record<string, string> = {
