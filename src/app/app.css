@@ -44,18 +44,16 @@
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 .workspace.panel-open { grid-template-columns: minmax(0, 1fr) 26rem; }
 
-/* Below this the table would be too narrow beside the panel, so the panel floats over it. */
-@media (max-width: 1240px) {
-  .workspace.panel-open { grid-template-columns: minmax(0, 1fr); }
-  app-job-panel {
-    position: fixed;
-    inset: 0 0 0 auto;
-    width: min(26rem, 100vw);
-    z-index: 10;
-    box-shadow: -8px 0 24px rgb(0 0 0 / 0.15);
-  }
-  .scrim { position: fixed; inset: 0; z-index: 9; background: rgb(17 24 39 / 0.35); }
+/* Too narrow for the table beside the panel (App.narrow, which grows with the text size): the panel floats over it. */
+:host(.narrow) .workspace.panel-open { grid-template-columns: minmax(0, 1fr); }
+:host(.narrow) app-job-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(26rem, 100vw);
+  z-index: 10;
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.15);
 }
+:host(.narrow) .scrim { position: fixed; inset: 0; z-index: 9; background: rgb(17 24 39 / 0.35); }
 :host ::ng-deep .p-toast { width: min(30rem, calc(100vw - 2rem)); }
 /* Never cover the open form: centre toasts in the space left of the panel. */
 /* !important: the toast sets left: 50% as an inline style. */

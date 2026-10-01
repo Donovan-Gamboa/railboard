@@ -13,7 +13,10 @@ export const DB_URL = 'sqlite:railboard.db';
 
 export const DB_LOADER = new InjectionToken<() => Promise<SqlDb>>('DB_LOADER', {
   providedIn: 'root',
-  factory: () => () => Database.load(DB_URL),
+  factory: () => {
+    let db: Promise<SqlDb> | undefined;
+    return () => (db ??= Database.load(DB_URL));
+  },
 });
 
 const PLACEHOLDERS = DRAFT_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');

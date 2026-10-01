@@ -54,6 +54,17 @@
       </div>
     </section>
   } @else {
+    <section>
+      <fieldset class="sizes">
+        <legend>Text size</legend>
+        @for (s of textSizes; track s[0]) {
+          <label [style.font-size.px]="s[1].px">
+            <input type="radio" name="text-size" [value]="s[0]" [checked]="settings.textSize() === s[0]" (change)="pickTextSize(s[0])" />
+            {{ s[1].label }}
+          </label>
+        }
+      </fieldset>
+    </section>
     <section aria-labelledby="backups-title">
       <h3 id="backups-title">Backups</h3>
       <p>RailBoard backs up your jobs every time it opens, into Documents\RailBoard Backups. Each backup comes with a copy you can open in Excel.</p>

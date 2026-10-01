@@ -40,17 +40,17 @@ td.done-col { cursor: pointer; }
 
 /* Folding order as the table narrows: phone under name, hide price (it's in the panel),
    then address under name. Days in shop never folds, so it must never be pushed off-screen. */
-@container (max-width: 1150px) {
+@container (max-width: 71.875rem) {
   .col-phone { display: none; }
   .sub-phone { display: block; }
 }
-@container (max-width: 960px) {
+@container (max-width: 60rem) {
   tr > th, tr > td { padding-inline: 0.5rem; }
 }
-@container (max-width: 920px) {
+@container (max-width: 57.5rem) {
   .col-price { display: none; }
 }
-@container (max-width: 830px) {
+@container (max-width: 51.875rem) {
   .col-address { display: none; }
   .sub-address { display: -webkit-box; }
 }

@@ -32,6 +32,12 @@ fn migrations() -> Vec<Migration> {
       sql: include_str!("../migrations/0002_drop_install_by_and_no_limit.sql"),
       kind: MigrationKind::Up,
     },
+    Migration {
+      version: 3,
+      description: "create_settings",
+      sql: include_str!("../migrations/0003_create_settings.sql"),
+      kind: MigrationKind::Up,
+    },
   ]
 }
 

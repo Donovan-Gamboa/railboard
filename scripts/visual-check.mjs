@@ -85,6 +85,27 @@ if (existsSync('private/jobs.xlsx')) {
 }
 await page.click('.p-dialog-close-button');
 
+// M2: every text size, at the default window and at a 1366px laptop. Restores the saved size afterwards.
+const saved = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT value FROM settings WHERE key = 'textSize'", values: [] }));
+for (const size of ['normal', 'extra-large']) {
+  await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [size]);
+  await page.reload();
+  await page.waitForSelector('tr.job-row');
+  for (const width of [1400, 1366, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.screenshot({ path: `${OUT}/m2-${size}-${width}.png` });
+    await page.click('tr.job-row .name-btn');
+    await page.waitForSelector('app-job-panel');
+    await page.screenshot({ path: `${OUT}/m2-${size}-${width}-panel.png` });
+    const daysRight = await page.evaluate(() => document.querySelector('tr.job-row td:last-child')?.getBoundingClientRect().right ?? null);
+    console.log(`${size} @ ${width}: Days column right edge = ${daysRight}`);
+    await page.click('app-job-panel button[aria-label="Close"]');
+  }
+}
+await sql("DELETE FROM settings WHERE key = 'textSize'");
+if (saved.length) await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1)", [saved[0].value]);
+await page.reload();
+
 await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
 // setViewportSize outlives the CDP connection. A plain clear from a new session is a no-op,
 // so take the override over (0 = native size) and then clear it to refill the real window.

@@ -7,6 +7,7 @@ import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJ
 import { todayIso } from '../jobs/dates';
 import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
+import { SettingsStore, TEXT_SIZES, TextSize } from './settings.store';
 
 interface Preview extends ImportPreview {
   fileName: string;
@@ -78,6 +79,17 @@ export class SettingsDialog {
       this.visible.set(false);
     } finally {
       this.importing.set(false);
+    }
+  }
+
+  protected readonly settings = inject(SettingsStore);
+  protected readonly textSizes = Object.entries(TEXT_SIZES) as [TextSize, { label: string; px: number }][];
+
+  protected async pickTextSize(size: TextSize): Promise<void> {
+    try {
+      await this.settings.setTextSize(size);
+    } catch (e) {
+      this.messages.add(errorToast('Could not save the text size', e));
     }
   }
 

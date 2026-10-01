@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService, ToastMessageOptions } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -16,6 +16,7 @@ import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
 import { SettingsDialog } from './settings/settings-dialog';
+import { SettingsStore } from './settings/settings.store';
 import { errorToast } from './toasts';
 
 @Component({
@@ -27,12 +28,14 @@ import { errorToast } from './toasts';
   host: {
     '(document:keydown.control.f)': 'focusSearch($event)',
     '(window:focus)': 'store.refreshToday()',
+    '[class.narrow]': 'narrow()',
   },
 })
 export class App implements OnInit {
   protected readonly store = inject(JobsStore);
   private readonly messages = inject(MessageService);
   private readonly desktop = inject(Desktop);
+  private readonly settings = inject(SettingsStore);
   private readonly pendingTasks = inject(PendingTasks);
 
   protected readonly filters = FILTERS;
@@ -57,9 +60,7 @@ export class App implements OnInit {
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
   protected readonly panel = viewChild(JobPanel);
   private readonly toast = viewChild.required(Toast);
-  // Same breakpoint as app.css. jsdom has no matchMedia, hence the ?.
-  private readonly narrowQuery = window.matchMedia?.('(max-width: 1240px)');
-  private readonly narrow = signal(this.narrowQuery?.matches ?? false);
+  protected readonly narrow = signal(false);
   /** The panel covers the table (narrow window), so it acts as a drawer. */
   protected readonly floating = computed(() => this.narrow() && this.editing() !== null);
 
@@ -73,14 +74,21 @@ export class App implements OnInit {
         this.desktop.log('error', details ? `${m.summary}: ${details}` : `${m.summary}`);
       }
     });
-    const onChange = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
-    this.narrowQuery?.addEventListener('change', onChange);
-    inject(DestroyRef).onDestroy(() => this.narrowQuery?.removeEventListener('change', onChange));
+    // The panel floats below 77.5rem: 1240px at Normal, wider as the text grows. jsdom has no matchMedia.
+    effect((onCleanup) => {
+      const query = window.matchMedia?.(`(max-width: ${77.5 * this.settings.textPx()}px)`);
+      if (!query) return;
+      const onChange = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+      this.narrow.set(query.matches);
+      query.addEventListener('change', onChange);
+      onCleanup(() => query.removeEventListener('change', onChange));
+    });
   }
 
   ngOnInit(): void {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
     this.pendingTasks.run(async () => {
+      await this.run('Could not load your settings', () => this.settings.load());
       await this.run('Could not start the close guard', () => this.desktop.onCloseRequested(() => this.canLeavePanel()));
       await this.run('Could not back up the jobs', async () => void (await this.desktop.backup(`railboard-${todayIso()}.db`)));
       await this.run('Could not load jobs', () => this.store.load());

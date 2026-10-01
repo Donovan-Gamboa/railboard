@@ -1,0 +1,45 @@
+import { DOCUMENT } from '@angular/common';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { SettingsRepository } from './settings.repository';
+
+export type TextSize = 'normal' | 'large' | 'extra-large';
+
+/** Root font size; everything is sized in rem, so the whole app follows. */
+export const TEXT_SIZES: Record<TextSize, { label: string; px: number }> = {
+  normal: { label: 'Normal', px: 16 },
+  large: { label: 'Large', px: 18 },
+  'extra-large': { label: 'Extra large', px: 20 },
+};
+
+@Injectable({ providedIn: 'root' })
+export class SettingsStore {
+  private readonly repo = inject(SettingsRepository);
+  private readonly root = inject(DOCUMENT).documentElement;
+
+  readonly textSize = signal<TextSize>('normal');
+  readonly textPx = computed(() => TEXT_SIZES[this.textSize()].px);
+  readonly bossEmail = signal('');
+
+  async load(): Promise<void> {
+    const saved = await this.repo.all();
+    const size = saved['textSize'];
+    this.apply(size !== undefined && Object.hasOwn(TEXT_SIZES, size) ? (size as TextSize) : 'normal');
+    this.bossEmail.set(saved['bossEmail'] ?? '');
+  }
+
+  /** Shows the new size first, so the click always does something, then saves it. */
+  async setTextSize(size: TextSize): Promise<void> {
+    this.apply(size);
+    await this.repo.set('textSize', size);
+  }
+
+  async setBossEmail(email: string): Promise<void> {
+    await this.repo.set('bossEmail', email);
+    this.bossEmail.set(email);
+  }
+
+  private apply(size: TextSize): void {
+    this.textSize.set(size);
+    this.root.style.fontSize = `${TEXT_SIZES[size].px}px`;
+  }
+}

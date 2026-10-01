@@ -7,6 +7,7 @@ import { JobsRepository } from '../jobs/jobs.repository';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
 import { SettingsDialog } from './settings-dialog';
+import { SettingsRepository } from './settings.repository';
 
 const HEAD = ['Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status'];
 const GOOD = [
@@ -25,6 +26,7 @@ function xlsx(rows: unknown[][], name = 'jobs.xlsx'): File {
 
 describe('SettingsDialog', () => {
   async function render(arrange: (m: { desktop: Mocks['desktop']; repo: Mocks['repo'] }) => void = () => {}) {
+    const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 21, 0)); // 9 pm local: still the 30th
     // Already in RailBoard: the file's J1, the same except that the file says Done.
@@ -34,7 +36,7 @@ describe('SettingsDialog', () => {
     arrange({ desktop, repo });
     await TestBed.configureTestingModule({
       imports: [SettingsDialog],
-      providers: [MessageService, { provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: desktop }],
+      providers: [MessageService, { provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: desktop }, { provide: SettingsRepository, useValue: settingsRepo }],
     }).compileComponents();
     const fixture = TestBed.createComponent(SettingsDialog);
     fixture.componentRef.setInput('visible', true);
@@ -57,7 +59,7 @@ describe('SettingsDialog', () => {
       });
       await fixture.whenStable();
     };
-    return { fixture, repo, desktop, add, body, click, choose };
+    return { fixture, repo, desktop, settingsRepo, add, body, click, choose };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
@@ -65,6 +67,17 @@ describe('SettingsDialog', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.querySelectorAll('.p-dialog-mask').forEach((n) => n.remove());
+    document.documentElement.style.removeProperty('font-size');
+  });
+
+  it('offers three labelled text sizes and applies one the moment it is picked', async () => {
+    const { settingsRepo } = await render();
+    const radios = [...document.querySelectorAll<HTMLInputElement>('.p-dialog input[name="text-size"]')];
+    expect(radios.map((r) => r.labels![0].textContent!.trim())).toEqual(['Normal', 'Large', 'Extra large']);
+    expect(radios[0].checked).toBe(true);
+    radios[2].click();
+    await vi.waitFor(() => expect(settingsRepo.set).toHaveBeenCalledWith('textSize', 'extra-large'));
+    expect(document.documentElement.style.fontSize).toBe('20px');
   });
 
   it('shows what an import will do before writing anything', async () => {

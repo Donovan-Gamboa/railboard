@@ -10,7 +10,7 @@ Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-0
 - Run: npm run tauri dev
 
 ## Architecture notes
-- Angular 22 single screen, signals, zoneless. Pure job rules in src/app/jobs/*. JobsRepository is the only SQL. Desktop is the only Tauri window/OS wrapper.
+- Angular 22 single screen, signals, zoneless. Pure job rules in src/app/jobs/*. Repositories (*.repository.ts) are the only SQL. Desktop is the only Tauri window/OS wrapper.
 - SQLite via tauri-plugin-sql, migrations in src-tauri/migrations.
 
 ## Project rules

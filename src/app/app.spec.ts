@@ -5,6 +5,7 @@ import { Desktop } from './desktop';
 import { errorToast } from './toasts';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
+import { SettingsRepository } from './settings/settings.repository';
 
 describe('App', () => {
   async function render(
@@ -12,7 +13,7 @@ describe('App', () => {
       makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
       makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
     ],
-    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo'] }) => void = () => {},
+    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo'] }) => void = () => {},
   ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
@@ -31,22 +32,45 @@ describe('App', () => {
       log: vi.fn(),
       backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
     };
-    arrange({ desktop, repo });
+    const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
+    arrange({ desktop, repo, settingsRepo });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         { provide: JobsRepository, useValue: repo },
         { provide: Desktop, useValue: desktop },
+        { provide: SettingsRepository, useValue: settingsRepo },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, canClose: () => canClose() };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, canClose: () => canClose() };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    document.documentElement.style.removeProperty('font-size');
+  });
+
+  it('loads the saved text size at start-up', async () => {
+    await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ textSize: 'large' }));
+    expect(document.documentElement.style.fontSize).toBe('18px');
+  });
+
+  it('floats the panel sooner when the text is larger', async () => {
+    // 77.5rem: 1240px at Normal, 1550px at Extra large.
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1550'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const { fixture, el } = await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ textSize: 'extra-large' }));
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('writes every error message to the app log', async () => {
     const { desktop } = await render(undefined, ({ repo }) => repo.list.mockRejectedValue(new Error('database is locked')));
