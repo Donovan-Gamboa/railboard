@@ -190,7 +190,16 @@ export class App implements OnInit {
   /** An undo's own message just confirms it: no Undo of the undo. */
   protected setDone(job: Job, done: boolean, undoing = false): Promise<void> {
     return this.run('Could not update the job', async () => {
+      const rows = () => [...this.host.nativeElement.querySelectorAll<HTMLElement>('tr.job-row')];
+      const at = rows().findIndex((r) => r.dataset['job'] === job.jobNumber && r.contains(document.activeElement));
       await this.store.setDone(job, done);
+      // Ticked from the keyboard, the row often leaves the list and takes focus with it: move on to the row now in its place.
+      if (at >= 0) {
+        afterNextRender(() => {
+          if (document.activeElement !== document.body) return;
+          (rows()[Math.min(at, rows().length - 1)]?.querySelector<HTMLElement>('.done-box') ?? this.searchBox().nativeElement).focus();
+        }, { injector: this.injector });
+      }
       this.messages.add({
         severity: 'success',
         summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,

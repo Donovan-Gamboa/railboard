@@ -203,6 +203,39 @@ describe('App', () => {
     expect(search.value).toBe('alice');
     expect(el.querySelector('[data-filter="all"]')!.getAttribute('aria-pressed')).toBe('true');
     expect(el.querySelector('.search-more')!.textContent!.trim()).toBe('');
+    // The button has gone, so focus goes back to the search it belongs to instead of dropping to the page.
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('keeps focus in the table when a ticked job leaves the list', async () => {
+    const { fixture, el, repo } = await render();
+    const box = el.querySelector('tr.job-row[data-job="J2"] input.done-box') as HTMLInputElement;
+    repo.list.mockResolvedValue([makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' })]);
+    box.focus();
+    box.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('tr.job-row').length).toBe(1);
+    expect(document.activeElement).toBe(el.querySelector('tr.job-row input.done-box'));
+  });
+
+  it('puts focus in the search box when the last job in the list is ticked', async () => {
+    const { fixture, el, repo } = await render([makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' })]);
+    const box = el.querySelector('tr.job-row input.done-box') as HTMLInputElement;
+    repo.list.mockResolvedValue([]);
+    box.focus();
+    box.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('tr.job-row').length).toBe(0);
+    expect(document.activeElement).toBe(el.querySelector('input[type="search"]'));
+  });
+
+  it('leaves focus alone when a job is ticked with the mouse somewhere else in focus', async () => {
+    const { fixture, el } = await render();
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.focus();
+    (el.querySelector('tr.job-row td.done-col') as HTMLElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(search);
   });
 
   it('shows a search icon in the search box', async () => {

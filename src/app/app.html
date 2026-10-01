@@ -56,7 +56,7 @@
       }
     </span>
     @if (store.hiddenMatches()) {
-      <p-button label="Show all jobs" icon="pi pi-list" size="small" [outlined]="true" (onClick)="store.filter.set('all')" />
+      <p-button label="Show all jobs" icon="pi pi-list" size="small" [outlined]="true" (onClick)="store.filter.set('all'); searchBox.focus()" />
     }
   </div>
   @if (settings.restoredFrom(); as date) {
