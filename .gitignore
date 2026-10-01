@@ -60,3 +60,6 @@ Thumbs.db
 
 # Visual-check output
 docs/screenshots/
+
+# Dad's real job data (customer names/phones). Never commit.
+/private/

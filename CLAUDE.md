@@ -22,6 +22,7 @@ Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-0
 - Spec §11 UI wishes are fixed (e.g. the big Days number); polish must not undo them.
 - Visual checks: `npm run tauri dev` in the background, then `node scripts/visual-check.mjs` over CDP on :9222. Not Playwright MCP (it can't reach the Tauri window).
 - docs/screenshots is gitignored (local review input only); never `git add` it.
+- private/ holds Dad's real jobs export (customer names/phones), gitignored. Read it for import checks; never `git add -f` it, copy rows from it into tests/fixtures/docs, or send it to an external service.
 
 ## Stack
 Type: tauri
