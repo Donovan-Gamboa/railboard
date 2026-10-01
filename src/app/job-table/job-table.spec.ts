@@ -125,6 +125,7 @@ it('shows the empty message it is given', async () => {
     expect(legend.querySelector('summary')!.textContent).toContain('What do the colours mean?');
     expect(legend.textContent).toContain('3 weeks');
     expect(legend.textContent).toContain('90 days');
+    expect(legend.textContent).toContain('Jobs brought in from the old app have no finish date, so they show no number.');
     expect(legend.textContent).not.toContain('Due soon');
   });
 });

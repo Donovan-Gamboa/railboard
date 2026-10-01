@@ -73,6 +73,13 @@ describe('JobsStore', () => {
     expect(store.counts().done).toBe(1);
   });
 
+  it('puts the old finish date back when an untick is undone, even an empty one', async () => {
+    await store.setDone(makeJob({ id: 1, status: 'done', completedAt: '2026-09-12' }), true, true);
+    expect(repo.setDone).toHaveBeenLastCalledWith(1, true, '2026-09-12');
+    await store.setDone(makeJob({ id: 2, status: 'done', completedAt: null }), true, true);
+    expect(repo.setDone).toHaveBeenLastCalledWith(2, true, null);
+  });
+
   it('routes save to create or update', async () => {
     const draft = { ...makeJob(), id: undefined } as unknown as JobDraft;
     await store.save(draft, null);

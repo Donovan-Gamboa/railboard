@@ -191,7 +191,7 @@ pub async fn restore(db: &Path, dir: &Path, stamp: &str) -> Result<String, Strin
   }
   let backup = latest_good_backup(dir).await.ok_or("there is no backup that opens")?;
   // SQLite's side files go with it, so they can't be applied to the restored copy.
-  for suffix in ["", "-wal", "-shm"] {
+  for suffix in ["", "-wal", "-shm", "-journal"] {
     let from = PathBuf::from(format!("{}{suffix}", db.display()));
     if from.exists() {
       std::fs::rename(&from, db.with_file_name(format!("railboard-damaged-{stamp}.db{suffix}"))).map_err(|e| e.to_string())?;
@@ -420,6 +420,7 @@ mod tests {
     let out = dir.join("backups");
     damage(&db);
     std::fs::write(dir.join("railboard.db-wal"), "old side file").unwrap();
+    std::fs::write(dir.join("railboard.db-journal"), "old side file").unwrap();
     good_backup(&out.join("railboard-2026-09-27.db"), 1).await;
     good_backup(&out.join("railboard-2026-09-28.db"), 2).await;
     damage(&out.join("railboard-2026-09-29.db"));
@@ -428,7 +429,9 @@ mod tests {
     assert_eq!(rows(&db).await, 2);
     assert_eq!(std::fs::read(dir.join("railboard-damaged-20260930-214502.db")).unwrap(), vec![b'x'; 4096]);
     assert!(dir.join("railboard-damaged-20260930-214502.db-wal").exists());
+    assert!(dir.join("railboard-damaged-20260930-214502.db-journal").exists());
     assert!(!dir.join("railboard.db-wal").exists(), "an old side file must not be applied to the restored copy");
+    assert!(!dir.join("railboard.db-journal").exists(), "an old side file must not be applied to the restored copy");
     assert!(out.join("railboard-2026-09-28.db").exists(), "the backup is copied, not moved");
   }
 

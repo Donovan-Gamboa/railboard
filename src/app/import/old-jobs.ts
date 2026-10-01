@@ -61,7 +61,7 @@ function cellDate(v: unknown): string | null | 'invalid' {
 
 /** Cents for each price in the cell. Letters and symbols in front were the payment method: dropped, never kept. */
 export function parsePrices(v: unknown): number[] | 'unreadable' {
-  if (typeof v === 'number') return [Math.round(v * 100)];
+  if (typeof v === 'number') return v < 0 ? 'unreadable' : [Math.round(v * 100)];
   const prices: number[] = [];
   for (const token of text(v).split(/\s+/).filter(Boolean)) {
     if (/^([a-z]{1,2}|[$&]+)$/i.test(token)) continue; // "cc 5700": the prefix standing alone (words like "call" stay unreadable)
@@ -162,8 +162,13 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
 /** Reads the first sheet of the old app's jobs.xlsx. SheetJS loads only when an import starts. */
 export async function readOldJobsFile(bytes: Uint8Array): Promise<ImportPlan> {
   const XLSX = await import('xlsx');
-  const book = XLSX.read(bytes, { cellDates: true });
-  const sheet = book.Sheets[book.SheetNames[0]];
+  let sheet: import('xlsx').WorkSheet | undefined;
+  try {
+    const book = XLSX.read(bytes, { cellDates: true });
+    sheet = book.Sheets[book.SheetNames[0]];
+  } catch {
+    // SheetJS throws on a file that is not a workbook (a Word file or a picture renamed .xlsx).
+  }
   if (!sheet) throw new NotOldJobsFileError([...OLD_COLUMNS]);
   // blankrows + header:1 keep array positions equal to Excel rows, which OLD-<row> depends on.
   return parseOldJobs(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true }));
@@ -203,11 +208,15 @@ const COMPARED: [string, (job: Compared) => string][] = [
 /** What an import will do, given the jobs already in RailBoard (matched by job number ignoring case, like the database). */
 export function importPreview(jobs: readonly ImportJob[], existing: readonly Job[]): ImportPreview {
   const byNumber = new Map(existing.map((j) => [j.jobNumber.toLowerCase(), j]));
+  const nameAndDate = (j: Pick<Job, 'name' | 'productionDate'>) => `${j.name.trim().toLowerCase()}|${j.productionDate}`;
+  const here = new Set(existing.map(nameAndDate));
   const preview: ImportPreview = { toAdd: [], alreadyHere: 0, differences: [] };
   for (const job of jobs) {
     const ours = byNumber.get(job.draft.jobNumber.toLowerCase());
     if (!ours) {
-      preview.toAdd.push(job);
+      // A made-up number may have had its real one typed over it since: the same name and production date is that job.
+      if (job.standIn && here.has(nameAndDate(job.draft))) preview.alreadyHere++;
+      else preview.toAdd.push(job);
       continue;
     }
     preview.alreadyHere++;

@@ -1,4 +1,4 @@
-import { Component, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { Component, Injector, afterNextRender, effect, inject, model, output, signal, untracked } from '@angular/core';
 import { MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
@@ -32,6 +32,7 @@ export class SettingsDialog {
   private readonly store = inject(JobsStore);
   private readonly desktop = inject(Desktop);
   private readonly messages = inject(MessageService);
+  private readonly injector = inject(Injector);
 
   /** Set = showing what an import will do; nothing is written until Import is pressed. */
   protected readonly preview = signal<Preview | null>(null);
@@ -46,6 +47,8 @@ export class SettingsDialog {
       const preview = importPreview(plan.jobs, this.store.jobs());
       const addedRows = new Set(preview.toAdd.map((j) => j.row));
       this.preview.set({ ...preview, fileName: file.name, plan, attention: plan.attention.filter((n) => addedRows.has(n.row)) });
+      // The dialog's content was just replaced: land on its new heading instead of leaving focus on a button that is gone.
+      afterNextRender(() => document.getElementById('import-preview-title')?.focus(), { injector: this.injector });
     } catch (e) {
       this.messages.add(
         e instanceof NotOldJobsFileError

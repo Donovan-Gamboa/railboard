@@ -149,6 +149,12 @@ describe('parseOldJobs', () => {
       expect(plan.jobs[0].draft.priceCents).toBeNull();
       expect(plan.attention).toEqual([expect.objectContaining({ row: 2, jobNumber: '50001' })]);
     });
+
+    it('treats a negative number as a price it cannot read, so one cell never stops the whole import', () => {
+      const plan = parse(row({ Price: -500 }));
+      expect(plan.jobs[0].draft.priceCents).toBeNull();
+      expect(plan.attention).toEqual([expect.objectContaining({ row: 2, jobNumber: '50001' })]);
+    });
   });
 
   describe('phone', () => {
@@ -242,5 +248,15 @@ describe('importPreview', () => {
   it('does not compare made-up numbers: OLD-4 is only a row position, not the same job', () => {
     const preview = importPreview([file('OLD-4', { name: 'Someone Else' }, { standIn: true })], [here('OLD-4')]);
     expect(preview).toEqual({ toAdd: [], alreadyHere: 1, differences: [] });
+  });
+
+  it('does not add a made-up-number job again after its real number was typed in RailBoard', () => {
+    const standIn = file('OLD-8', { name: ' ann lee ' }, { standIn: true });
+    expect(importPreview([standIn], [here('51234')])).toEqual({ toAdd: [], alreadyHere: 1, differences: [] });
+    expect(importPreview([standIn], [here('51234', { productionDate: '2026-09-11' })]).toAdd).toEqual([standIn]);
+  });
+
+  it('still adds a job with a real number when another job has the same name and date', () => {
+    expect(importPreview([file('50002')], [here('50001')]).toAdd).toHaveLength(1);
   });
 });

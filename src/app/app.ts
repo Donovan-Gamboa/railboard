@@ -192,7 +192,7 @@ export class App implements OnInit {
     return this.run('Could not update the job', async () => {
       const rows = () => [...this.host.nativeElement.querySelectorAll<HTMLElement>('tr.job-row')];
       const at = rows().findIndex((r) => r.dataset['job'] === job.jobNumber && r.contains(document.activeElement));
-      await this.store.setDone(job, done);
+      await this.store.setDone(job, done, undoing);
       // Ticked from the keyboard, the row often leaves the list and takes focus with it: move on to the row now in its place.
       if (at >= 0) {
         afterNextRender(() => {

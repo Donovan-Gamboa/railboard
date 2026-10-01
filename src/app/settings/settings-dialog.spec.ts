@@ -86,6 +86,7 @@ describe('SettingsDialog', () => {
     const { body, choose, repo, desktop } = await render();
     await choose(xlsx(GOOD));
     expect(body()).toContain('Import from jobs.xlsx');
+    expect(document.activeElement?.id).toBe('import-preview-title');
     expect(body()).toContain('2 jobs to add. 1 already in RailBoard (they will not be changed).');
     expect(body()).toContain('Different in the file (1)');
     expect(body()).toContain('Job j1, Bo Diaz: Status is "Done" in the file and "Not done" in RailBoard');
@@ -143,6 +144,7 @@ describe('SettingsDialog', () => {
   it.each([
     ['another workbook', () => xlsx([['Name', 'Amount'], ['Ann', 5]], 'budget.xlsx')],
     ['a file that is not a workbook at all', () => new File(['hello'], 'letter.xlsx')],
+    ['a picture renamed .xlsx', () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'photo.xlsx')],
   ])('refuses %s in plain words and writes nothing', async (_what, file) => {
     const { choose, add, repo, desktop, body } = await render();
     await choose(file());
@@ -219,6 +221,7 @@ describe('SettingsDialog', () => {
       await click('Save email');
       const error = document.getElementById(field().getAttribute('aria-describedby')!.split(' ').at(-1)!)!;
       expect(error.textContent).toContain('name@example.com');
+      expect(error.getAttribute('role')).toBe('alert');
       expect(field().getAttribute('aria-invalid')).toBe('true');
       expect(settingsRepo.set).not.toHaveBeenCalled();
     });

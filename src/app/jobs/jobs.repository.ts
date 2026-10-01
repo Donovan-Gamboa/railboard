@@ -51,10 +51,10 @@ export class JobsRepository {
     );
   }
 
-  async setDone(id: number, done: boolean, today: string): Promise<void> {
+  async setDone(id: number, done: boolean, completedAt: string | null): Promise<void> {
     await (await this.db()).execute(
       `UPDATE jobs SET status = $1, completed_at = $2, updated_at = datetime('now') WHERE id = $3`,
-      [done ? 'done' : 'open', done ? today : null, id],
+      [done ? 'done' : 'open', done ? completedAt : null, id],
     );
   }
 

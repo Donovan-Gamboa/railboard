@@ -38,9 +38,10 @@ export class JobsStore {
     await this.load();
   }
 
-  async setDone(job: Job, done: boolean): Promise<void> {
+  /** keepDate: undoing an untick puts the job's own finish date back (empty for an imported job), not today's. */
+  async setDone(job: Job, done: boolean, keepDate = false): Promise<void> {
     this.refreshToday(); // the window may have kept focus overnight; the stamp is saved for good
-    await this.repo.setDone(job.id, done, this.today());
+    await this.repo.setDone(job.id, done, done && keepDate ? job.completedAt : this.today());
     await this.load();
   }
 

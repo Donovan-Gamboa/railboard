@@ -172,7 +172,7 @@ Location → address, Production Date, Price, Notes, Job Number, Status).
 - **Importing again only adds.** Rows are matched by job number (ignoring case). A job already in RailBoard is never changed by an import. The preview lists each one where the file differs, with the file's value beside RailBoard's, so Dad can edit it himself in RailBoard if the file is right.
 - Exact duplicate rows merge silently into one job.
 - Every job has a job number (dad confirmed), so a row without a usable one gets a **stand-in number** instead of being dropped, and the import summary lists it so Dad can type the real one later:
-  - blank, the old Add dialog's `Enter job number here`, or an Excel date → `OLD-<excel row>` (e.g. `OLD-8`);
+  - blank, the old Add dialog's `Enter job number here`, or an Excel date → `OLD-<excel row>` (e.g. `OLD-8`); On a later import, a made-up number counts as already in RailBoard when a job there has the same name and production date (its real number was typed in since);
   - a job number already used by a *different* row in the file → the later row gets `<number>-2` (e.g. `40050-2`).
 - Rows that can't be imported safely are **skipped and listed** ("1 row needs attention: row 14, unreadable production date"). Dad fixes them in the Excel file and imports again (the rows already imported are left alone):
   - an unreadable production date;

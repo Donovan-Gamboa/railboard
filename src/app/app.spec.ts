@@ -256,6 +256,17 @@ describe('App', () => {
     expect(repo.setDone).toHaveBeenCalled();
   });
 
+  it('gives a done job its old finish date back when unticking it is undone', async () => {
+    const { fixture, el, repo } = await render([makeJob({ id: 3, jobNumber: 'J3', name: 'Cy', productionDate: '2026-09-01', status: 'done', completedAt: '2026-09-12' })]);
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    (el.querySelector('[data-filter="done"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('tr.job-row input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+    await add.mock.calls.at(-1)![0].data.undo();
+    expect(repo.setDone).toHaveBeenLastCalledWith(3, true, '2026-09-12');
+  });
+
   it('says a job was marked done, and Undo puts it back', async () => {
     const { fixture, el, repo } = await render();
     const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
