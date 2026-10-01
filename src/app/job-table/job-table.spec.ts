@@ -22,6 +22,24 @@ describe('JobTable', () => {
     expect(pill.textContent).toContain('Late');
   });
 
+  it('lists the jobs longest in the shop first', async () => {
+    const fixture = TestBed.createComponent(JobTable);
+    fixture.componentRef.setInput(
+      'rows',
+      toRows(
+        [
+          makeJob({ id: 1, jobNumber: 'NEW', productionDate: '2026-09-28' }),
+          makeJob({ id: 2, jobNumber: 'OLDEST', productionDate: '2026-06-01' }),
+          makeJob({ id: 3, jobNumber: 'MID', productionDate: '2026-09-01' }),
+        ],
+        '2026-09-30',
+      ),
+    );
+    await fixture.whenStable();
+    const order = [...fixture.nativeElement.querySelectorAll('tr.job-row')].map((r) => (r as HTMLElement).dataset['job']);
+    expect(order).toEqual(['OLDEST', 'MID', 'NEW']);
+  });
+
   it('shows phone and price formatted', async () => {
     const text = (await render()).nativeElement.textContent;
     expect(text).toContain('(908) 555-1234');
