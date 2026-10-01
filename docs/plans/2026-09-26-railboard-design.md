@@ -141,9 +141,24 @@ Settings → Import from Excel… → pick `jobs.xlsx` → read the old columns 
 Location → address, Production Date, Price, Notes, Job Number, Status).
 
 - Rows are matched by job number: existing jobs update, new ones are added. That makes re-importing a newer file safe.
-- Rows with a blank job number or an unreadable date are **skipped and listed** ("2 rows need attention: row 14 — no job number"). Donovan and his dad fix those together.
-- Price text like `$200.00` is parsed to cents. For jobs already Done, `completed_at` is unknown and set to the import date (the Days in Shop number for old Done jobs is approximate).
+- Exact duplicate rows merge silently into one job.
+- Every job has a job number (dad confirmed), so a row without a usable one gets a **stand-in number** instead of being dropped, and the import summary lists it so Dad can type the real one later:
+  - blank, the old Add dialog's `Enter job number here`, or an Excel date → `OLD-<excel row>` (e.g. `OLD-8`);
+  - a job number already used by a *different* row in the file → the later row gets `<number>-2` (e.g. `40050-2`).
+  - Stand-in jobs are only ever added, never used to update an existing job, because row positions can shift between files.
+- Rows that can't be imported safely are **skipped and listed** ("1 row needs attention: row 14, unreadable production date"). Dad fixes them in the Excel file and imports again:
+  - an unreadable production date;
+  - several prices that don't line up one-to-one with several job numbers.
+- **Several jobs on one row** (`40001 40002 40003` with prices `2400 1490 2530`): split into one job per number when the counts match (dad agreed).
+- **Several job numbers with one total price** (`40001 40002`, `40010/11`, `40020-40021`): import as **one** job, job number kept as typed, total price. That's how he logged multi-house builder jobs; search still finds each number. New jobs get one number each.
+- **Price**: keep only the number. Strip any letters or symbols in front (`cc`, `ch`, `e`, `c`, `$`, `&`) and **never store them anywhere, not even in notes**. They recorded the payment method, and dad doesn't want it recorded. Commas are thousands (`17,090`). A dot followed by exactly three digits is also thousands (`22.200` = 22,200). Blank → no price. From now on price is a plain number.
+- **Job number** text is kept as typed, after trimming and removing a leading `job #`. Stand-in numbers like `00000` or `111111 2222222` import as typed (dad uses them for open jobs that have no number yet; they are still unique)..
+- **Phone** is optional. A clean 10-digit number (a leading `1` dropped) is stored as digits. A phone that is just the row's job number becomes blank. Anything else is kept as typed, trimmed.
+- **Location**: the placeholder `Enter location here` becomes blank.
+- Notes are kept as typed (they mix Spanish and English).
+- For jobs already Done, `completed_at` is unknown and set to the import date (the Days in Shop number for old Done jobs is approximate).
 - `install_by` starts blank and `no_limit` starts off. Donovan and his dad tick "No 3-week limit" on builder jobs after the import.
+- Tests use made-up rows that copy each of these patterns. The real file is never committed (customer data).
 
 ## 9. Remote support
 
