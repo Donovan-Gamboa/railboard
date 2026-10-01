@@ -19,8 +19,8 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | Area | Decision |
 | --- | --- |
 | Stack | Tauri 2 + Angular (latest stable, standalone, signals, strict TS) + Optimus UI (MIT fork of PrimeNG 21; PrimeNG 22+ needs an expiring license key) |
-| Storage | Local SQLite via the Tauri SQL plugin, schema migrations built in |
-| Phone sync | Out of scope. All SQL lives in one `JobsRepository` service so a later move to Supabase is contained |
+| Storage | Local SQLite via the Tauri SQL plugin, schema migrations built in. The database is the only place the app reads and writes; the old Excel file is imported once (§8) and a CSV is only ever a readable copy (§7) |
+| Phone sync | Out of scope. All SQL lives in repository services (`*.repository.ts`) so a later move to Supabase (for a phone app) is contained. That would be its own milestone after 5 |
 | Platform | Windows only, NSIS installer, not code-signed (Donovan does the first install and clicks through SmartScreen) |
 | Updates | Tauri updater plugin reading `latest.json` from a **public** GitHub repo's Releases. On launch: "Update available — Install now / Later" |
 | Theme | Light only, F&C logo + accent colour, English only |
@@ -66,7 +66,9 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | created_at, updated_at | timestamp | |
 
 **custom_fields**: `id, label, type (text | number | date | yesno), position`.
-**settings**: key/value (text size, column order and visibility, boss email).
+**settings**: key/value (text size, column order and visibility, boss email, which backup the database was restored from).
+**attachments**: `id, job_id (deleted with its job), path, added_at`.
+An attachment is a **shortcut**: RailBoard remembers where the file is and never copies, moves or deletes it. The file stays wherever Dad keeps it (Documents, Desktop, a USB scan folder).
 
 **Days in Shop** = (`completed_at` or today) − `production_date`. It freezes when the job is done.
 
@@ -100,7 +102,14 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 - **Table**: default sort is newest production date first, like the old app. Any column header re-sorts. Columns can be shown, hidden, and reordered, and that is remembered. The Days column shows the big number pill plus the level label.
 - **Edits made in the table**: only the Done checkbox, which saves immediately.
 - **Side panel** opens on a click or double-click of a row, or on "+ Add Job". It holds every field, custom fields included. Dates use a date picker, phone and price are auto-formatted, and the address has an "Open in Maps" link. **Save / Cancel** are explicit, and a warning appears when leaving with unsaved changes. Validation errors show next to each field.
-- **Delete** sits in the side panel. It opens a confirm dialog naming the job number and customer.
+- **Attachments** are a section of the side panel, for the contract, drawings, photos or anything else that belongs to the job:
+  - a list of the job's files (file name, with the folder shown smaller under it) and a labelled **Add file…** button; any file type;
+  - each file has **Open** (its normal Windows app) and **Show in folder**;
+  - if the file was moved, renamed or deleted, the row says "File not found" in words and offers **Find it again…** and **Remove**; Open never fails silently;
+  - **Remove** only removes the shortcut and says so ("The file itself stays where it is");
+  - a new job must be saved before files can be added (the section says so).
+- **Delete** sits in the side panel. It opens a confirm dialog naming the job number and customer. Deleting a job never deletes its attached files.
+- **Restored banner**: after a restore (§7) a banner across the top says which backup the app is running on, until Dad dismisses it.
 - Below about 1100px width, the side panel overlays the table instead of sitting beside it.
 
 ## 5. Settings (gear)
@@ -109,6 +118,7 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 - Columns: show/hide/reorder, plus add, rename, or remove custom fields. Built-in fields can be hidden but not deleted.
 - Boss's email address.
 - Import from Excel… (§8).
+- Back up now (§7).
 - Help: About (version), Report a problem (§9).
 
 ## 6. Report
@@ -132,27 +142,51 @@ Every table includes the price, and the levels are coloured and labelled.
 
 ## 7. Backups
 
-On every launch, the app copies the database with SQLite `VACUUM INTO` to
-`Documents\RailBoard Backups\railboard-YYYY-MM-DD.db` and keeps the newest 30. There is no UI for this. If Documents syncs to OneDrive, the backups go off-site for free.
+Everything goes to `Documents\RailBoard Backups\`. If Documents syncs to OneDrive, the backups go off-site for free.
+
+**What a backup is**
+- An exact copy of the database, made with SQLite `VACUUM INTO`: `railboard-YYYY-MM-DD.db`. One per day (a later backup the same day replaces it); the newest 30 are kept.
+- A readable copy of the jobs beside it, `railboard-YYYY-MM-DD.csv`, kept and rotated with its database copy. Dad can open it in Excel and see his jobs without RailBoard. It has every job column (custom fields included) and nothing else.
+- Attachments are shortcuts (§3), so a backup holds where each file is, not the file. Keeping the files safe is whatever already protects Dad's Documents (OneDrive).
+
+**When**
+- On every launch, with no UI. If it fails, the jobs still load and a message says the backup did not happen.
+- **Back up now** in Settings does the same on demand and says where the backup went.
+- Right before an import writes anything (§8), as `railboard-YYYY-MM-DD-before-import.db`.
+
+**If the database can't be opened** (damaged, or missing while backups exist)
+- The app says so in plain words instead of showing an empty table, and offers **Restore the latest backup**, naming its date.
+- Restore uses the database copy, never the CSV: the copy holds everything exactly (install-by dates, settings, attachment shortcuts). The app never runs from the CSV.
+- The damaged file is set aside (`railboard-damaged-<date and time>.db`), not deleted, so Donovan can still look at it.
+- If the newest backup can't be opened either, the next newest is tried.
+- Afterwards a banner stays at the top until dismissed: "Restored from the backup of <date>. Anything entered after that needs to be entered again."
+- A first launch with no database and no backups is a normal empty start, not a failure.
 
 ## 8. Import from the old app
 
 Settings → Import from Excel… → pick `jobs.xlsx` → read the old columns (Sign Off Date, Name, Phone Number,
 Location → address, Production Date, Price, Notes, Job Number, Status).
 
-- Rows are matched by job number: existing jobs update, new ones are added. That makes re-importing a newer file safe.
+- **The import is a one-time move.** After it, the database is the only source of truth and the Excel file is no longer used.
+- **Preview first.** Picking the file shows what will happen (how many jobs will be added, which rows need a look, which are skipped) and nothing is written until Dad presses **Import N jobs**. A backup is made first (§7); if that backup fails, nothing is imported.
+- A file without the old columns is refused in plain words ("This is not the old jobs file"), naming the missing columns. Nothing is written.
+- **Importing again only adds.** Rows are matched by job number (ignoring case). A job already in RailBoard is never changed by an import. The preview lists each one where the file differs, with the file's value beside RailBoard's, so Dad can edit it himself in RailBoard if the file is right.
 - Exact duplicate rows merge silently into one job.
 - Every job has a job number (dad confirmed), so a row without a usable one gets a **stand-in number** instead of being dropped, and the import summary lists it so Dad can type the real one later:
   - blank, the old Add dialog's `Enter job number here`, or an Excel date → `OLD-<excel row>` (e.g. `OLD-8`);
   - a job number already used by a *different* row in the file → the later row gets `<number>-2` (e.g. `40050-2`).
-  - Stand-in jobs are only ever added, never used to update an existing job, because row positions can shift between files.
-- Rows that can't be imported safely are **skipped and listed** ("1 row needs attention: row 14, unreadable production date"). Dad fixes them in the Excel file and imports again:
+- Rows that can't be imported safely are **skipped and listed** ("1 row needs attention: row 14, unreadable production date"). Dad fixes them in the Excel file and imports again (the rows already imported are left alone):
   - an unreadable production date;
   - several prices that don't line up one-to-one with several job numbers.
+- Rows with a smaller problem are **imported and listed** so nothing is lost:
+  - a price with no readable number in it (`call him`, `TBD`) → the job is imported without a price. The list never repeats the price cell's text;
+  - a blank name → imported as `(no name)`;
+  - an unreadable sign-off date → imported without one.
+- **Status**: `Done` is done; anything else is open.
 - **Several jobs on one row** (`40001 40002 40003` with prices `2400 1490 2530`): split into one job per number when the counts match (dad agreed).
 - **Several job numbers with one total price** (`40001 40002`, `40010/11`, `40020-40021`): import as **one** job, job number kept as typed, total price. That's how he logged multi-house builder jobs; search still finds each number. New jobs get one number each.
 - **Price**: keep only the number. Strip any letters or symbols in front (`cc`, `ch`, `e`, `c`, `$`, `&`) and **never store them anywhere, not even in notes**. They recorded the payment method, and dad doesn't want it recorded. Commas are thousands (`17,090`). A dot followed by exactly three digits is also thousands (`22.200` = 22,200). Blank → no price. From now on price is a plain number.
-- **Job number** text is kept as typed, after trimming and removing a leading `job #`. Stand-in numbers like `00000` or `111111 2222222` import as typed (dad uses them for open jobs that have no number yet; they are still unique)..
+- **Job number** text is kept as typed, after trimming and removing a leading `job #`. Stand-in numbers like `00000` or `111111 2222222` import as typed (dad uses them for open jobs that have no number yet; they are still unique).
 - **Phone** is optional. A clean 10-digit number (a leading `1` dropped) is stored as digits. A phone that is just the row's job number becomes blank. Anything else is kept as typed, trimmed.
 - **Location**: the placeholder `Enter location here` becomes blank.
 - Notes are kept as typed (they mix Spanish and English).
@@ -162,13 +196,17 @@ Location → address, Production Date, Price, Notes, Job Number, Status).
 
 ## 9. Remote support
 
-- An app log file, via the Tauri log plugin.
+- An app log file, via the Tauri log plugin: start-up, backups, restores, import counts, and every error Dad is shown. It never holds customer data (no names, phones, addresses or file names), so it is safe to send.
 - **Report a problem** zips the logs plus version and OS info to the Desktop (never the database, so no customer data). It then opens an email to Donovan and opens the folder with the zip selected.
 
 ## 10. Out of scope (add when asked)
 
-Phone sync, multiple users, logins, dark mode, Excel export, attachments and photos, reminders,
+Phone sync and a cloud database (Supabase), multiple users, logins, dark mode, reminders,
 automatic crash reporting (Sentry), code signing, job stages (dad declined), and a shop-scheduled install date.
+Also: running the app from the CSV, updating existing jobs from an Excel file, choosing which backup to restore,
+previewing attachments inside the app (they open in their own Windows app), and copying attachment files into RailBoard or its backups.
+
+Added on request (2026-09-30): attachments (§4), the Back up now button, CSV copy and restore (§7).
 
 ## 11. Dad's answers
 
@@ -195,7 +233,10 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
    - scaffold (`new-project.ps1 -Type tauri`)
    - SQLite schema and migrations, `JobsRepository`
    - main screen: table, quick filters, search, sort, side panel add/edit/save, delete confirm, Done checkbox, levels, Days pill
-2. **Getting data in and keeping it safe**: import from Excel, launch backups, logging, settings (text size, boss email).
+2. **Getting data in and keeping it safe**, in three parts, each reported separately:
+   - 2a: launch backups, logging, the one-time import from Excel with its preview, the Settings dialog
+   - 2b: Back up now with the CSV copy, restore when the database can't be opened, text size, boss email
+   - 2c: attachments
 3. **Report**: summary builder, PDF, Email Report.
 4. **Flexibility**: custom fields; column show/hide/reorder persisted.
 5. **Shipping**:
@@ -204,4 +245,4 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
    - NSIS installer
    - first real install with dad
 
-**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table, including `no_limit` and `install_by` edge days), the report summary, the import parser (including bad rows), and backup rotation. Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.
+**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table, including `no_limit` and `install_by` edge days), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, and attachments (add, open, remove, and a file that is no longer where it was). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.
