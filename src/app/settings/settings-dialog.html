@@ -54,6 +54,11 @@
       </div>
     </section>
   } @else {
+    <section aria-labelledby="backups-title">
+      <h3 id="backups-title">Backups</h3>
+      <p>RailBoard backs up your jobs every time it opens, into Documents\RailBoard Backups. Each backup comes with a copy you can open in Excel.</p>
+      <p-button label="Back up now" icon="pi pi-database" [outlined]="true" [loading]="backingUp()" (onClick)="backUpNow()" />
+    </section>
     <section aria-labelledby="import-title">
       <h3 id="import-title">Bring in jobs from the old app</h3>
       <p>Pick the jobs.xlsx file from the old app. You'll see what will happen before anything changes.</p>

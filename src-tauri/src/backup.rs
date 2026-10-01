@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
-use sqlx::Connection;
+use sqlx::{Connection, Row};
 
 pub const KEEP: usize = 30;
 
@@ -39,6 +39,10 @@ pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Resu
     return Err(e.to_string());
   }
   std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+  // The Excel copy is a convenience: if it can't be written (it is open in Excel), the backup itself still stands.
+  if let Err(e) = write_csv(&target, &target.with_extension("csv")).await {
+    log::warn!("backup csv not written: {e}");
+  }
   prune(dir, keep).map_err(|e| e.to_string())?;
   Ok(Some(target))
 }
@@ -51,8 +55,62 @@ fn prune(dir: &Path, keep: usize) -> std::io::Result<()> {
   names.sort_unstable_by(|a, b| b.cmp(a)); // newest first: the date leads the name
   for old in names.iter().skip(keep) {
     std::fs::remove_file(dir.join(old))?;
+    let _ = std::fs::remove_file(dir.join(old).with_extension("csv")); // its Excel copy, if it has one
   }
   Ok(())
+}
+
+/// Quoted for CSV. Excel would run a cell that starts like a formula; a leading ' makes it plain text.
+fn csv_cell(value: &str) -> String {
+  let guard = if value.starts_with(['=', '+', '-', '@']) { "'" } else { "" };
+  format!("\"{guard}{}\"", value.replace('"', "\"\""))
+}
+
+/// Every jobs column of `db` as a file Excel opens directly (UTF-8 with BOM, CRLF). `false` = no jobs table yet.
+pub async fn write_csv(db: &Path, csv: &Path) -> Result<bool, String> {
+  let text = async {
+    let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db).read_only(true)).await?;
+    let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info('jobs')").fetch_all(&mut conn).await?;
+    if columns.is_empty() {
+      return Ok(None);
+    }
+    let select: Vec<String> = columns
+      .iter()
+      .map(|c| match c.as_str() {
+        // Dad reads this in Excel: dollars, not the stored cents.
+        "price_cents" => "CASE WHEN price_cents IS NULL THEN NULL ELSE printf('%.2f', price_cents / 100.0) END".to_string(),
+        c => format!("CAST(\"{}\" AS TEXT)", c.replace('"', "\"\"")),
+      })
+      .collect();
+    let rows = sqlx::query(&format!("SELECT {} FROM jobs ORDER BY id", select.join(", "))).fetch_all(&mut conn).await?;
+    conn.close().await?;
+
+    let mut out = String::from("\u{feff}");
+    let header: Vec<String> = columns.iter().map(|c| csv_cell(if c == "price_cents" { "price" } else { c })).collect();
+    out.push_str(&header.join(","));
+    out.push_str("\r\n");
+    for row in rows {
+      let mut cells = Vec::with_capacity(columns.len());
+      for i in 0..columns.len() {
+        cells.push(csv_cell(&row.try_get::<Option<String>, _>(i)?.unwrap_or_default()));
+      }
+      out.push_str(&cells.join(","));
+      out.push_str("\r\n");
+    }
+    Ok::<_, sqlx::Error>(Some(out))
+  }
+  .await
+  .map_err(|e| e.to_string())?;
+  let Some(text) = text else {
+    return Ok(false);
+  };
+  // Beside it, then swap, like the database copy.
+  let tmp = csv.with_extension("csv.tmp");
+  if let Err(e) = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, csv)) {
+    let _ = std::fs::remove_file(&tmp);
+    return Err(e.to_string());
+  }
+  Ok(true)
 }
 
 #[cfg(test)]
@@ -134,5 +192,77 @@ mod tests {
     add_row(&db).await;
     assert!(backup(&db, &dir.join("backups"), "../stolen.db", KEEP).await.is_err());
     assert!(!dir.join("stolen.db").exists());
+  }
+
+  async fn jobs_db(path: &Path) {
+    let mut db = open(path).await;
+    sqlx::raw_sql(
+      "CREATE TABLE jobs (id INTEGER PRIMARY KEY, job_number TEXT, name TEXT, price_cents INTEGER, notes TEXT);
+       INSERT INTO jobs VALUES (1, '50001', 'Ann \"Annie\" Lee', 240000, '=SUM(A1), gate' || char(10) || 'code');
+       INSERT INTO jobs VALUES (2, '50002', 'Bo', NULL, NULL);",
+    )
+    .execute(&mut db)
+    .await
+    .unwrap();
+  }
+
+  fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    names
+  }
+
+  #[tokio::test]
+  async fn writes_a_csv_excel_can_open_beside_the_backup() {
+    let dir = temp_dir("csv");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap();
+
+    let csv = std::fs::read_to_string(out.join("railboard-2026-09-30.csv")).unwrap();
+    assert_eq!(
+      csv,
+      "\u{feff}\"id\",\"job_number\",\"name\",\"price\",\"notes\"\r\n\
+       \"1\",\"50001\",\"Ann \"\"Annie\"\" Lee\",\"2400.00\",\"'=SUM(A1), gate\ncode\"\r\n\
+       \"2\",\"50002\",\"Bo\",\"\",\"\"\r\n"
+    );
+    assert_eq!(names(&out), ["railboard-2026-09-30.csv", "railboard-2026-09-30.db"]);
+  }
+
+  #[tokio::test]
+  async fn a_database_without_jobs_gets_no_csv() {
+    let dir = temp_dir("csv-none");
+    let db = dir.join("railboard.db");
+    add_row(&db).await;
+    backup(&db, &dir.join("backups"), "railboard-2026-09-30.db", KEEP).await.unwrap();
+    assert_eq!(names(&dir.join("backups")), ["railboard-2026-09-30.db"]);
+  }
+
+  #[tokio::test]
+  async fn the_backup_stands_when_the_csv_cannot_be_written() {
+    let dir = temp_dir("csv-locked");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    // Stands in for "open in Excel": something sits at the CSV's name that cannot be replaced.
+    std::fs::create_dir_all(out.join("railboard-2026-09-30.csv")).unwrap();
+    let copy = backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap().unwrap();
+    assert!(copy.is_file());
+    assert!(!out.join("railboard-2026-09-30.csv.tmp").exists());
+  }
+
+  #[tokio::test]
+  async fn an_old_backup_goes_with_its_csv_and_other_csv_files_stay() {
+    let dir = temp_dir("csv-rotate");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    std::fs::create_dir_all(&out).unwrap();
+    for name in ["railboard-2026-09-01.db", "railboard-2026-09-01.csv", "railboard-2026-09-02.db", "railboard-2026-09-02.csv", "prices.csv"] {
+      std::fs::write(out.join(name), "x").unwrap();
+    }
+    backup(&db, &out, "railboard-2026-09-03.db", 2).await.unwrap();
+    assert_eq!(names(&out), ["prices.csv", "railboard-2026-09-02.csv", "railboard-2026-09-02.db", "railboard-2026-09-03.csv", "railboard-2026-09-03.db"]);
   }
 }

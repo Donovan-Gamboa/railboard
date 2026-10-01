@@ -81,6 +81,25 @@ export class SettingsDialog {
     }
   }
 
+  protected readonly backingUp = signal(false);
+
+  protected async backUpNow(): Promise<void> {
+    if (this.backingUp()) return;
+    this.backingUp.set(true);
+    try {
+      const path = await this.desktop.backup(`railboard-${todayIso()}.db`);
+      this.messages.add(
+        path
+          ? { severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' }
+          : { severity: 'info', summary: 'There is nothing to back up yet' },
+      );
+    } catch (e) {
+      this.messages.add(errorToast('Could not back up the jobs', e));
+    } finally {
+      this.backingUp.set(false);
+    }
+  }
+
   protected onHide(): void {
     this.preview.set(null);
     this.closed.emit();

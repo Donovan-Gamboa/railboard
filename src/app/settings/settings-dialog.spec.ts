@@ -145,6 +145,31 @@ describe('SettingsDialog', () => {
     expect(repo.importJobs).not.toHaveBeenCalled();
   });
 
+  describe('Back up now', () => {
+    it("makes today's backup and says where it went", async () => {
+      const { click, desktop, add, body } = await render();
+      expect(body()).toContain('Each backup comes with a copy you can open in Excel.');
+      await click('Back up now');
+      await vi.waitFor(() => expect(add).toHaveBeenCalled());
+      expect(desktop.backup).toHaveBeenCalledWith('railboard-2026-09-30.db');
+      expect(add).toHaveBeenLastCalledWith({ severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' });
+    });
+
+    it('says so in plain words when the backup fails', async () => {
+      const { click, add } = await render(({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
+      await click('Back up now');
+      await vi.waitFor(() => expect(add).toHaveBeenCalled());
+      expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not back up the jobs', sticky: true }));
+    });
+
+    it('does not claim a backup when there is no database yet', async () => {
+      const { click, add } = await render(({ desktop }) => desktop.backup.mockResolvedValue(null));
+      await click('Back up now');
+      await vi.waitFor(() => expect(add).toHaveBeenCalled());
+      expect(add).toHaveBeenLastCalledWith({ severity: 'info', summary: 'There is nothing to back up yet' });
+    });
+  });
+
   it('offers only Cancel when the file has no jobs', async () => {
     const { choose, body } = await render();
     await choose(xlsx([HEAD]));
