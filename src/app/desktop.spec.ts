@@ -46,6 +46,28 @@ describe('Desktop', () => {
     expect(asked).toEqual([['database_status', {}], ['restore_latest_backup', { stamp: '20260930-214502' }]]);
   });
 
+  it('picks, opens, shows and checks files through Tauri', async () => {
+    const calls: [string, string][] = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, JSON.stringify(args)]);
+      if (cmd === 'plugin:dialog|open') return 'C:\\Docs\\contract.pdf';
+      if (cmd === 'paths_exist') return [true, false];
+      return null;
+    });
+    const desktop = new Desktop();
+    await expect(desktop.pickFile()).resolves.toBe('C:\\Docs\\contract.pdf');
+    await desktop.openFile('C:\\Docs\\contract.pdf');
+    await desktop.showInFolder('C:\\Docs\\contract.pdf');
+    await expect(desktop.pathsExist(['C:\\Docs\\contract.pdf', 'C:\\Docs\\gone.pdf'])).resolves.toEqual([true, false]);
+    expect(calls.map(([cmd]) => cmd)).toEqual(['plugin:dialog|open', 'plugin:opener|open_path', 'plugin:opener|reveal_item_in_dir', 'paths_exist']);
+    for (const [, args] of calls.slice(1)) expect(args).toContain('contract.pdf');
+  });
+
+  it('gives null when the file window is cancelled', async () => {
+    mockIPC(() => null);
+    await expect(new Desktop().pickFile()).resolves.toBeNull();
+  });
+
   it('writes to the app log', async () => {
     const lines: unknown[] = [];
     mockIPC((cmd, args) => void (cmd === 'plugin:log|log' && lines.push((args as { message: string }).message)));

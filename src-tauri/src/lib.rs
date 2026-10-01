@@ -38,6 +38,12 @@ fn migrations() -> Vec<Migration> {
       sql: include_str!("../migrations/0003_create_settings.sql"),
       kind: MigrationKind::Up,
     },
+    Migration {
+      version: 4,
+      description: "create_attachments",
+      sql: include_str!("../migrations/0004_create_attachments.sql"),
+      kind: MigrationKind::Up,
+    },
   ]
 }
 
@@ -80,17 +86,24 @@ async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Opt
   result.map(|path| path.map(|p| p.display().to_string()))
 }
 
+/// Which of these attachment paths are still files. A folder, or a path that can't be read, is "not there".
+#[tauri::command]
+fn paths_exist(paths: Vec<String>) -> Vec<bool> {
+  paths.iter().map(|p| std::path::Path::new(p).is_file()).collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .plugin(log_plugin())
     .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_dialog::init())
     .plugin(
       tauri_plugin_sql::Builder::default()
         .add_migrations("sqlite:railboard.db", migrations())
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![backup_database, database_status, restore_latest_backup])
+    .invoke_handler(tauri::generate_handler![backup_database, database_status, restore_latest_backup, paths_exist])
     .setup(|app| {
       log::info!("RailBoard {} started", app.package_info().version);
       Ok(())
@@ -101,7 +114,20 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+  use super::paths_exist;
   use sqlx::{Connection, SqliteConnection};
+
+  #[test]
+  fn tells_which_files_are_still_there() {
+    let dir = std::env::temp_dir().join(format!("railboard-paths-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("contract.pdf");
+    std::fs::write(&file, "x").unwrap();
+    let text = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    // A folder is not a file Dad can open; a missing file is "not found", not an error.
+    assert_eq!(paths_exist(vec![text(&file), text(&dir.join("gone.pdf")), text(&dir)]), vec![true, false, false]);
+    std::fs::remove_dir_all(&dir).unwrap();
+  }
 
   #[tokio::test]
   async fn job_numbers_are_unique_ignoring_case() {

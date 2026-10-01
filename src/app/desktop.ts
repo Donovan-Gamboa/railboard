@@ -2,7 +2,8 @@ import { Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { error as logError, info as logInfo } from '@tauri-apps/plugin-log';
-import { openUrl } from '@tauri-apps/plugin-opener';
+import { open } from '@tauri-apps/plugin-dialog';
+import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
 /** The only place that talks to Tauri window/OS APIs, so components stay testable without Tauri. */
 export interface DatabaseStatus {
@@ -47,5 +48,25 @@ export class Desktop {
   /** Puts the newest backup that opens in the database's place; the old file is kept as railboard-damaged-<stamp>.db. */
   restoreLatestBackup(stamp: string): Promise<string> {
     return invoke<string>('restore_latest_backup', { stamp });
+  }
+
+  /** The Windows "Open" window. Gives the file's full path, or null when cancelled. */
+  pickFile(): Promise<string | null> {
+    return open({ multiple: false, directory: false });
+  }
+
+  /** Opens the file in whatever program Windows uses for it. */
+  openFile(path: string): Promise<void> {
+    return openPath(path);
+  }
+
+  /** Opens File Explorer with the file selected. */
+  showInFolder(path: string): Promise<void> {
+    return revealItemInDir(path);
+  }
+
+  /** Which of these files are still where the shortcut says, in the same order. */
+  pathsExist(paths: string[]): Promise<boolean[]> {
+    return invoke<boolean[]>('paths_exist', { paths });
   }
 }

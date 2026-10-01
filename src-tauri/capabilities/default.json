@@ -6,6 +6,8 @@
     "main"
   ],
   "permissions": [
-    "core:default", "core:window:allow-destroy", "sql:default", "sql:allow-execute", "opener:default", "log:default"
+    "core:default", "core:window:allow-destroy", "sql:default", "sql:allow-execute", "opener:default", "log:default",
+    "dialog:allow-open",
+    { "identifier": "opener:allow-open-path", "allow": [{ "path": "**" }] }
   ]
 }
