@@ -19,12 +19,21 @@ export class SettingsStore {
   readonly textSize = signal<TextSize>('normal');
   readonly textPx = computed(() => TEXT_SIZES[this.textSize()].px);
   readonly bossEmail = signal('');
+  /** Date of the backup the jobs were restored from; '' once dismissed. */
+  readonly restoredFrom = signal('');
+
+  /** Shown first, then saved: the banner must appear (and go away) even if saving fails. */
+  async setRestoredFrom(date: string): Promise<void> {
+    this.restoredFrom.set(date);
+    await this.repo.set('restoredFrom', date);
+  }
 
   async load(): Promise<void> {
     const saved = await this.repo.all();
     const size = saved['textSize'];
     this.apply(size !== undefined && Object.hasOwn(TEXT_SIZES, size) ? (size as TextSize) : 'normal');
     this.bossEmail.set(saved['bossEmail'] ?? '');
+    this.restoredFrom.set(saved['restoredFrom'] ?? '');
   }
 
   /** Shows the new size first, so the click always does something, then saves it. */

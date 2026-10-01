@@ -35,6 +35,17 @@ describe('Desktop', () => {
     expect(asked).toEqual([{ fileName: 'railboard-2026-09-30.db' }]);
   });
 
+  it('asks whether the jobs file opens, and restores the latest backup under a time stamp', async () => {
+    const asked: [string, unknown][] = [];
+    mockIPC((cmd, args) => {
+      asked.push([cmd, args]);
+      return cmd === 'database_status' ? { state: 'damaged', latestBackup: '2026-09-28' } : '2026-09-28';
+    });
+    await expect(new Desktop().databaseStatus()).resolves.toEqual({ state: 'damaged', latestBackup: '2026-09-28' });
+    await expect(new Desktop().restoreLatestBackup('20260930-214502')).resolves.toBe('2026-09-28');
+    expect(asked).toEqual([['database_status', {}], ['restore_latest_backup', { stamp: '20260930-214502' }]]);
+  });
+
   it('writes to the app log', async () => {
     const lines: unknown[] = [];
     mockIPC((cmd, args) => void (cmd === 'plugin:log|log' && lines.push((args as { message: string }).message)));

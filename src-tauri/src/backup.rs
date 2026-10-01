@@ -1,6 +1,7 @@
 //! Copies of the database in Documents\RailBoard Backups (spec §7).
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 use sqlx::{Connection, Row};
 
@@ -111,6 +112,96 @@ pub async fn write_csv(db: &Path, csv: &Path) -> Result<bool, String> {
     return Err(e.to_string());
   }
   Ok(true)
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+  /// "ok", "new" (no database and no backups: first launch), "missing" (no database, but backups exist) or "damaged".
+  pub state: &'static str,
+  /// Date (YYYY-MM-DD) of the newest backup that opens, when the database does not.
+  pub latest_backup: Option<String>,
+}
+
+/// True when SQLite can read the whole file. Not read-only: a database left mid-write must be allowed to recover.
+async fn opens(db: &Path) -> bool {
+  let check = async {
+    let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db)).await?;
+    let result: String = sqlx::query_scalar("PRAGMA quick_check").fetch_one(&mut conn).await?;
+    conn.close().await?;
+    Ok::<_, sqlx::Error>(result == "ok")
+  };
+  check.await.unwrap_or(false)
+}
+
+/// The date in a backup's name: `railboard-YYYY-MM-DD…`.
+fn backup_date(name: &str) -> String {
+  name[10..20].to_string()
+}
+
+/// Backups in `dir`, newest first: by the date in the name, then by when the file was written.
+fn backups_newest_first(dir: &Path) -> Vec<PathBuf> {
+  let mut found: Vec<(String, std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)
+    .into_iter()
+    .flatten()
+    .filter_map(|entry| {
+      let entry = entry.ok()?;
+      let name = entry.file_name().into_string().ok()?;
+      if !is_backup_name(&name) {
+        return None;
+      }
+      Some((backup_date(&name), entry.metadata().ok()?.modified().ok()?, entry.path()))
+    })
+    .collect();
+  found.sort_by(|a, b| (&b.0, b.1).cmp(&(&a.0, a.1)));
+  found.into_iter().map(|(_, _, path)| path).collect()
+}
+
+async fn latest_good_backup(dir: &Path) -> Option<PathBuf> {
+  for path in backups_newest_first(dir) {
+    if opens(&path).await {
+      return Some(path);
+    }
+  }
+  None
+}
+
+/// Checked at launch, before anything opens the database (spec §7).
+pub async fn status(db: &Path, dir: &Path) -> Status {
+  let present = std::fs::metadata(db).map(|m| m.len() > 0).unwrap_or(false);
+  if present && opens(db).await {
+    return Status { state: "ok", latest_backup: None };
+  }
+  if !present && backups_newest_first(dir).is_empty() {
+    return Status { state: "new", latest_backup: None };
+  }
+  let latest = latest_good_backup(dir).await;
+  Status {
+    state: if present { "damaged" } else { "missing" },
+    latest_backup: latest.map(|p| backup_date(&p.file_name().unwrap_or_default().to_string_lossy())),
+  }
+}
+
+/// Puts the newest backup that opens in the database's place and returns its date.
+/// The file that would not open is set aside as `railboard-damaged-<stamp>.db`, never deleted.
+pub async fn restore(db: &Path, dir: &Path, stamp: &str) -> Result<String, String> {
+  // The stamp becomes part of a file name: YYYYMMDD-HHMMSS and nothing else.
+  if stamp.len() != 15 || !stamp.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'-' } else { b.is_ascii_digit() }) {
+    return Err(format!("not a date and time: {stamp}"));
+  }
+  let backup = latest_good_backup(dir).await.ok_or("there is no backup that opens")?;
+  // SQLite's side files go with it, so they can't be applied to the restored copy.
+  for suffix in ["", "-wal", "-shm"] {
+    let from = PathBuf::from(format!("{}{suffix}", db.display()));
+    if from.exists() {
+      std::fs::rename(&from, db.with_file_name(format!("railboard-damaged-{stamp}.db{suffix}"))).map_err(|e| e.to_string())?;
+    }
+  }
+  if let Some(folder) = db.parent() {
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+  }
+  std::fs::copy(&backup, db).map_err(|e| e.to_string())?;
+  Ok(backup_date(&backup.file_name().unwrap_or_default().to_string_lossy()))
 }
 
 #[cfg(test)]
@@ -264,5 +355,103 @@ mod tests {
     }
     backup(&db, &out, "railboard-2026-09-03.db", 2).await.unwrap();
     assert_eq!(names(&out), ["prices.csv", "railboard-2026-09-02.csv", "railboard-2026-09-02.db", "railboard-2026-09-03.csv", "railboard-2026-09-03.db"]);
+  }
+
+  use std::time::{Duration, UNIX_EPOCH};
+
+  /// A file SQLite cannot read.
+  fn damage(path: &Path) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, vec![b'x'; 4096]).unwrap();
+  }
+
+  fn written_at(path: &Path, secs: u64) {
+    std::fs::File::options().write(true).open(path).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(secs)).unwrap();
+  }
+
+  async fn good_backup(path: &Path, row_count: usize) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    for _ in 0..row_count {
+      add_row(path).await;
+    }
+  }
+
+  fn status_of(state: &'static str, latest: Option<&str>) -> Status {
+    Status { state, latest_backup: latest.map(String::from) }
+  }
+
+  #[tokio::test]
+  async fn tells_a_first_launch_from_a_lost_or_damaged_database() {
+    let dir = temp_dir("status");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    assert_eq!(status(&db, &out).await, status_of("new", None));
+
+    good_backup(&out.join("railboard-2026-09-28.db"), 1).await;
+    damage(&out.join("railboard-2026-09-29.db")); // newer, but it does not open
+    assert_eq!(status(&db, &out).await, status_of("missing", Some("2026-09-28")));
+
+    std::fs::write(&db, "").unwrap(); // an empty file is a lost database too, not a healthy one with no jobs
+    assert_eq!(status(&db, &out).await, status_of("missing", Some("2026-09-28")));
+
+    damage(&db);
+    assert_eq!(status(&db, &out).await, status_of("damaged", Some("2026-09-28")));
+
+    std::fs::remove_file(&db).unwrap();
+    add_row(&db).await;
+    assert_eq!(status(&db, &out).await, status_of("ok", None));
+  }
+
+  #[tokio::test]
+  async fn says_so_when_no_backup_opens() {
+    let dir = temp_dir("status-none");
+    let db = dir.join("railboard.db");
+    damage(&db);
+    damage(&dir.join("backups").join("railboard-2026-09-29.db"));
+    assert_eq!(status(&db, &dir.join("backups")).await, status_of("damaged", None));
+    assert!(restore(&db, &dir.join("backups"), "20260930-214502").await.is_err());
+    assert!(db.exists(), "nothing is moved when there is nothing to restore");
+  }
+
+  #[tokio::test]
+  async fn restores_the_newest_backup_that_opens_and_keeps_the_damaged_file() {
+    let dir = temp_dir("restore");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    damage(&db);
+    std::fs::write(dir.join("railboard.db-wal"), "old side file").unwrap();
+    good_backup(&out.join("railboard-2026-09-27.db"), 1).await;
+    good_backup(&out.join("railboard-2026-09-28.db"), 2).await;
+    damage(&out.join("railboard-2026-09-29.db"));
+
+    assert_eq!(restore(&db, &out, "20260930-214502").await, Ok("2026-09-28".to_string()));
+    assert_eq!(rows(&db).await, 2);
+    assert_eq!(std::fs::read(dir.join("railboard-damaged-20260930-214502.db")).unwrap(), vec![b'x'; 4096]);
+    assert!(dir.join("railboard-damaged-20260930-214502.db-wal").exists());
+    assert!(!dir.join("railboard.db-wal").exists(), "an old side file must not be applied to the restored copy");
+    assert!(out.join("railboard-2026-09-28.db").exists(), "the backup is copied, not moved");
+  }
+
+  #[tokio::test]
+  async fn on_the_same_day_the_copy_written_last_wins() {
+    let dir = temp_dir("restore-same-day");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    good_backup(&out.join("railboard-2026-09-28.db"), 1).await;
+    good_backup(&out.join("railboard-2026-09-28-before-import.db"), 2).await;
+    written_at(&out.join("railboard-2026-09-28.db"), 2_000);
+    written_at(&out.join("railboard-2026-09-28-before-import.db"), 1_000);
+    restore(&db, &out, "20260930-214502").await.unwrap();
+    assert_eq!(rows(&db).await, 1);
+  }
+
+  #[tokio::test]
+  async fn refuses_a_stamp_that_is_not_a_date_and_time() {
+    let dir = temp_dir("restore-stamp");
+    let db = dir.join("railboard.db");
+    damage(&db);
+    good_backup(&dir.join("backups").join("railboard-2026-09-28.db"), 1).await;
+    assert!(restore(&db, &dir.join("backups"), "..\\..\\x").await.is_err());
+    assert!(db.exists());
   }
 }

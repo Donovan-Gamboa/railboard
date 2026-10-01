@@ -7,17 +7,24 @@ import { IconFieldModule } from '@openng/optimus-ui/iconfield';
 import { InputIconModule } from '@openng/optimus-ui/inputicon';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Toast, ToastModule } from '@openng/optimus-ui/toast';
-import { Desktop } from './desktop';
+import { DatabaseStatus, Desktop } from './desktop';
 import { focusAfterDialog } from './dialog-focus';
 import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
 import { todayIso } from './jobs/dates';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
+import { formatDate } from './jobs/format';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
 import { errorToast } from './toasts';
+
+/** Local date and time for a file name: 20260930-214502. */
+function fileStamp(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
 
 @Component({
   selector: 'app-root',
@@ -35,7 +42,7 @@ export class App implements OnInit {
   protected readonly store = inject(JobsStore);
   private readonly messages = inject(MessageService);
   private readonly desktop = inject(Desktop);
-  private readonly settings = inject(SettingsStore);
+  protected readonly settings = inject(SettingsStore);
   private readonly pendingTasks = inject(PendingTasks);
 
   protected readonly filters = FILTERS;
@@ -85,18 +92,58 @@ export class App implements OnInit {
     });
   }
 
+  /** Set when the jobs file can't be opened at launch: the restore screen shows instead of the table. */
+  protected readonly dbProblem = signal<DatabaseStatus | null>(null);
+  protected readonly restoring = signal(false);
+  protected readonly formatDate = formatDate;
+
   ngOnInit(): void {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
     this.pendingTasks.run(async () => {
-      await this.run('Could not load your settings', () => this.settings.load());
       await this.run('Could not start the close guard', () => this.desktop.onCloseRequested(() => this.canLeavePanel()));
-      await this.run('Could not back up the jobs', async () => void (await this.desktop.backup(`railboard-${todayIso()}.db`)));
-      await this.run('Could not load jobs', () => this.store.load());
+      // Before anything opens the database: opening a missing one would quietly create an empty one.
+      try {
+        const status = await this.desktop.databaseStatus();
+        if (status.state === 'missing' || status.state === 'damaged') {
+          this.dbProblem.set(status);
+          return;
+        }
+      } catch (e) {
+        this.messages.add(errorToast('Could not check the jobs file', e));
+      }
+      await this.start();
     });
+  }
+
+  /** Everything that opens the database: settings, the launch backup, the jobs. */
+  private async start(): Promise<void> {
+    await this.run('Could not load your settings', () => this.settings.load());
+    await this.run('Could not back up the jobs', async () => void (await this.desktop.backup(`railboard-${todayIso()}.db`)));
+    await this.run('Could not load jobs', () => this.store.load());
+  }
+
+  protected async restore(): Promise<void> {
+    if (this.restoring()) return;
+    this.restoring.set(true);
+    try {
+      const date = await this.desktop.restoreLatestBackup(fileStamp(new Date()));
+      this.dbProblem.set(null);
+      await this.start();
+      await this.run('Could not save the restore note', () => this.settings.setRestoredFrom(date));
+    } catch (e) {
+      this.messages.add(errorToast('Could not restore the backup', e));
+    } finally {
+      this.restoring.set(false);
+    }
+  }
+
+  protected dismissRestored(): Promise<void> {
+    return this.run('Could not save that', () => this.settings.setRestoredFrom(''));
   }
 
   protected focusSearch(event: Event): void {
     event.preventDefault();
+    if (this.dbProblem()) return;
     this.searchBox().nativeElement.focus();
   }
 

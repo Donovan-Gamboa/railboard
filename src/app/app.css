@@ -65,3 +65,22 @@ p-toast.beside-panel { left: calc((100vw - 26rem) / 2) !important; width: min(30
 .toast-details summary { cursor: pointer; font-weight: 600; }
 
 .topbar-actions { display: flex; gap: 0.75rem; }
+
+/* Restored from a backup: a full-width line under the chips, in words, until dismissed. */
+.restored {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--rb-border);
+  border-left: 0.4rem solid var(--rb-accent);
+  border-radius: 6px;
+  background: var(--rb-surface);
+  font-weight: 600;
+}
+.restored span { flex: 1 1 20rem; }
+/* The jobs file won't open: one column of plain words and one button. */
+.problem { grid-row: 2 / -1; max-width: 44rem; padding: 2rem 1.25rem; font-size: 1.15rem; }
+.problem h2 { margin: 0 0 1rem; font-size: 1.75rem; }

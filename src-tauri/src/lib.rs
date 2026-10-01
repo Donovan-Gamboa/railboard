@@ -42,11 +42,36 @@ fn migrations() -> Vec<Migration> {
 }
 
 /// Same folder and file name the SQL plugin uses for `sqlite:railboard.db`.
+fn db_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("railboard.db"))
+}
+
+fn backups_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().document_dir().map_err(|e| e.to_string())?.join("RailBoard Backups"))
+}
+
+#[tauri::command]
+async fn database_status(app: tauri::AppHandle) -> Result<backup::Status, String> {
+  let status = backup::status(&db_path(&app)?, &backups_dir(&app)?).await;
+  if status.state != "ok" {
+    log::warn!("database is {}; newest backup that opens: {:?}", status.state, status.latest_backup);
+  }
+  Ok(status)
+}
+
+#[tauri::command]
+async fn restore_latest_backup(app: tauri::AppHandle, stamp: String) -> Result<String, String> {
+  let result = backup::restore(&db_path(&app)?, &backups_dir(&app)?, &stamp).await;
+  match &result {
+    Ok(date) => log::warn!("restored from the backup of {date}; the old file is railboard-damaged-{stamp}.db"),
+    Err(e) => log::error!("restore failed: {e}"),
+  }
+  result
+}
+
 #[tauri::command]
 async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
-  let db = app.path().app_config_dir().map_err(|e| e.to_string())?.join("railboard.db");
-  let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("RailBoard Backups");
-  let result = backup::backup(&db, &dir, &file_name, backup::KEEP).await;
+  let result = backup::backup(&db_path(&app)?, &backups_dir(&app)?, &file_name, backup::KEEP).await;
   match &result {
     Ok(Some(path)) => log::info!("backup written: {}", path.display()),
     Ok(None) => log::info!("backup skipped: no database yet"),
@@ -65,7 +90,7 @@ pub fn run() {
         .add_migrations("sqlite:railboard.db", migrations())
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![backup_database])
+    .invoke_handler(tauri::generate_handler![backup_database, database_status, restore_latest_backup])
     .setup(|app| {
       log::info!("RailBoard {} started", app.package_info().version);
       Ok(())

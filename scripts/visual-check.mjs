@@ -9,7 +9,14 @@ mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
 const page = browser.contexts()[0].pages()[0];
-await page.waitForSelector('app-job-table');
+await page.waitForSelector('app-job-table, main.problem');
+if (await page.$('main.problem')) {
+  await page.screenshot({ path: `${OUT}/m2-cant-open.png` });
+  console.log('The restore screen is showing; nothing else to check until the jobs are restored.');
+  await browser.close();
+  process.exit(0);
+}
+if (await page.$('.restored')) await page.screenshot({ path: `${OUT}/m2-restored-banner.png` });
 
 const iso = (daysAgo) => {
   const d = new Date();

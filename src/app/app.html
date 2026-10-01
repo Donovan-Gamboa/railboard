@@ -1,11 +1,25 @@
 <header class="topbar" [attr.inert]="floating() ? '' : null">
   <h1 class="brand">RailBoard</h1>
-  <div class="topbar-actions">
-    <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
-    <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
-  </div>
+  @if (!dbProblem()) {
+    <div class="topbar-actions">
+      <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
+      <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
+    </div>
+  }
 </header>
 
+@if (dbProblem(); as problem) {
+<main class="problem" aria-labelledby="problem-title">
+  <h2 id="problem-title">RailBoard can't open your jobs</h2>
+  <p>The jobs file on this laptop is {{ problem.state === 'damaged' ? 'damaged' : 'missing' }}.</p>
+  @if (problem.latestBackup; as date) {
+    <p>Your latest backup is from {{ formatDate(date) }}. Restoring it brings back everything up to that day. Anything entered after it needs to be entered again.</p>
+    <p-button [label]="'Restore the backup from ' + formatDate(date)" icon="pi pi-history" [loading]="restoring()" (onClick)="restore()" />
+  } @else {
+    <p>There is no backup to restore. Call Donovan before doing anything else.</p>
+  }
+</main>
+} @else {
 <nav class="toolbar" [attr.inert]="floating() ? '' : null" aria-label="Job filters and search">
   <div class="chips" role="group" aria-label="Show">
     @for (f of filters; track f) {
@@ -45,6 +59,13 @@
       <p-button label="Show all jobs" icon="pi pi-list" size="small" [outlined]="true" (onClick)="store.filter.set('all')" />
     }
   </div>
+  @if (settings.restoredFrom(); as date) {
+    <div class="restored" role="status">
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+      <span>Restored from the backup of {{ formatDate(date) }}. Anything entered after that needs to be entered again.</span>
+      <p-button label="Dismiss" icon="pi pi-times" size="small" [outlined]="true" (onClick)="dismissRestored()" />
+    </div>
+  }
 </nav>
 
 <main class="workspace" [class.panel-open]="editing()">
@@ -63,6 +84,7 @@
     <app-job-panel [job]="e.job" (saved)="onSaved($event)" (deleted)="onDeleted($event)" (closed)="close()" />
   }
 </main>
+}
 
 <!-- Overlays last, so they don't take the header/toolbar/main grid rows. -->
 <p-toast position="bottom-center" [life]="8000" [class.beside-panel]="editing()">

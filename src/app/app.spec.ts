@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
-import { Desktop } from './desktop';
+import { Mock } from 'vitest';
+import { DatabaseStatus, Desktop } from './desktop';
 import { errorToast } from './toasts';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
@@ -31,6 +32,8 @@ describe('App', () => {
       openUrl: vi.fn(),
       log: vi.fn(),
       backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
+      databaseStatus: vi.fn(async (): Promise<DatabaseStatus> => ({ state: 'ok', latestBackup: null })),
+      restoreLatestBackup: vi.fn(async (_stamp: string) => '2026-09-28'),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     arrange({ desktop, repo, settingsRepo });
@@ -363,5 +366,77 @@ describe('App', () => {
     await fixture.whenStable();
     expect(document.querySelector('.p-confirmdialog')).not.toBeNull();
     expect(document.querySelector('.p-dialog')?.textContent ?? '').not.toContain('Bring in jobs');
+  });
+
+  describe("when the jobs file won't open", () => {
+    const damaged = ({ desktop }: { desktop: { databaseStatus: Mock } }) =>
+      desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' });
+    const restoreButton = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('main.problem button')].find((b) => b.textContent!.includes('Restore'));
+    const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
+
+    it('offers the latest backup instead of opening anything', async () => {
+      const { el, repo, desktop, settingsRepo } = await render(undefined, damaged);
+      expect(text(el)).toContain("RailBoard can't open your jobs");
+      expect(text(el)).toContain('The jobs file on this laptop is damaged.');
+      expect(text(el)).toContain('Your latest backup is from 09/28/2026. Restoring it brings back everything up to that day. Anything entered after it needs to be entered again.');
+      expect(restoreButton(el)!.textContent).toContain('Restore the backup from 09/28/2026');
+      expect(el.querySelector('.topbar button')).toBeNull();
+      expect(el.querySelector('app-job-table')).toBeNull();
+      // Nothing may open the database: that would create an empty one, or lock the damaged one.
+      expect(repo.list).not.toHaveBeenCalled();
+      expect(settingsRepo.all).not.toHaveBeenCalled();
+      expect(desktop.backup).not.toHaveBeenCalled();
+    });
+
+    it('restores, shows the jobs, and says which backup they came from until dismissed', async () => {
+      const { fixture, el, desktop, settingsRepo } = await render(undefined, damaged);
+      restoreButton(el)!.click();
+      await vi.waitFor(() => expect(el.querySelectorAll('tr.job-row')).toHaveLength(2));
+      await fixture.whenStable();
+      expect(desktop.restoreLatestBackup).toHaveBeenCalledWith('20260930-090000');
+      expect(el.querySelector('main.problem')).toBeNull();
+      const banner = el.querySelector('.restored')!;
+      expect(banner.getAttribute('role')).toBe('status');
+      expect(text(banner as HTMLElement)).toContain('Restored from the backup of 09/28/2026. Anything entered after that needs to be entered again.');
+      expect(settingsRepo.set).toHaveBeenCalledWith('restoredFrom', '2026-09-28');
+
+      [...banner.querySelectorAll('button')].find((b) => b.textContent!.includes('Dismiss'))!.click();
+      await fixture.whenStable();
+      expect(el.querySelector('.restored')).toBeNull();
+      expect(settingsRepo.set).toHaveBeenLastCalledWith('restoredFrom', '');
+    });
+
+    it('still shows the banner the next time RailBoard opens', async () => {
+      const { el } = await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ restoredFrom: '2026-09-28' }));
+      expect(text(el)).toContain('Restored from the backup of 09/28/2026.');
+    });
+
+    it('says to call Donovan when the file is missing and no backup opens', async () => {
+      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'missing', latestBackup: null }));
+      expect(text(el)).toContain('The jobs file on this laptop is missing.');
+      expect(text(el)).toContain('There is no backup to restore. Call Donovan before doing anything else.');
+      expect(restoreButton(el)).toBeUndefined();
+    });
+
+    it('stays on the restore screen when restoring fails', async () => {
+      const { el } = await render(undefined, (mocks) => {
+        damaged(mocks);
+        mocks.desktop.restoreLatestBackup.mockRejectedValue('access denied');
+      });
+      restoreButton(el)!.click();
+      await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not restore the backup'));
+      expect(el.querySelector('main.problem')).not.toBeNull();
+    });
+
+    it.each(['ok', 'new'] as const)('opens normally when the file is %s', async (state) => {
+      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state, latestBackup: null }));
+      expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+    });
+
+    it('opens normally when the check itself fails, and says so', async () => {
+      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockRejectedValue('no such command'));
+      expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+      await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not check the jobs file'));
+    });
   });
 });

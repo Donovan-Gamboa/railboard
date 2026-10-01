@@ -5,6 +5,13 @@ import { error as logError, info as logInfo } from '@tauri-apps/plugin-log';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 /** The only place that talks to Tauri window/OS APIs, so components stay testable without Tauri. */
+export interface DatabaseStatus {
+  /** new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. */
+  state: 'ok' | 'new' | 'missing' | 'damaged';
+  /** Date (YYYY-MM-DD) of the newest backup that opens, when the jobs file doesn't. */
+  latestBackup: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class Desktop {
   /** Adds a line to the app log. Summaries, counts and error text only: never a customer's name or phone. */
@@ -30,5 +37,15 @@ export class Desktop {
   /** Copies the database to Documents\RailBoard Backups and keeps the newest 30. Null = no database yet. */
   backup(fileName: string): Promise<string | null> {
     return invoke<string | null>('backup_database', { fileName });
+  }
+
+  /** Must be asked before anything opens the database: opening a missing one creates an empty one. */
+  databaseStatus(): Promise<DatabaseStatus> {
+    return invoke<DatabaseStatus>('database_status');
+  }
+
+  /** Puts the newest backup that opens in the database's place; the old file is kept as railboard-damaged-<stamp>.db. */
+  restoreLatestBackup(stamp: string): Promise<string> {
+    return invoke<string>('restore_latest_backup', { stamp });
   }
 }

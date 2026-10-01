@@ -39,4 +39,13 @@ describe('SettingsStore', () => {
     await expect(store.setTextSize('large')).rejects.toThrow('database is locked');
     expect(store.textSize()).toBe('large');
   });
+
+  it('remembers which backup the jobs were restored from until it is dismissed', async () => {
+    const { store, repo } = setup({ restoredFrom: '2026-09-28' });
+    await store.load();
+    expect(store.restoredFrom()).toBe('2026-09-28');
+    await store.setRestoredFrom('');
+    expect(store.restoredFrom()).toBe('');
+    expect(repo.set).toHaveBeenCalledWith('restoredFrom', '');
+  });
 });
