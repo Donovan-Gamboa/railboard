@@ -4,15 +4,17 @@ import { TestBed } from '@angular/core/testing';
 import { ImportJob } from '../import/old-jobs';
 import { DB_LOADER, JobsRepository, SqlDb } from './jobs.repository';
 
-/** The app's migrations in an in-memory SQLite, behind the plugin's interface ($1 → ?1). */
+/** The app's migrations in an in-memory SQLite, behind the plugin's interface. */
 function sqliteDb(): SqlDb {
   const db = new DatabaseSync(':memory:');
   for (const file of readdirSync('src-tauri/migrations').sort()) db.exec(readFileSync(`src-tauri/migrations/${file}`, 'utf8'));
-  const prepare = (sql: string) => db.prepare(sql.replace(/\$(\d+)/g, '?$1'));
   type Value = string | number | null;
+  // Bound by name ($1 → values[0]): numbered positional binding differs between Node versions.
+  const named = (sql: string, values: unknown[]) =>
+    Object.fromEntries([...new Set(sql.match(/\$\d+/g) ?? [])].map((p) => [p, values[Number(p.slice(1)) - 1] as Value]));
   return {
-    select: async <T>(sql: string, values: unknown[] = []) => prepare(sql).all(...(values as Value[])) as T,
-    execute: async (sql: string, values: unknown[] = []) => prepare(sql).run(...(values as Value[])),
+    select: async <T>(sql: string, values: unknown[] = []) => db.prepare(sql).all(named(sql, values)) as T,
+    execute: async (sql: string, values: unknown[] = []) => db.prepare(sql).run(named(sql, values)),
   };
 }
 
