@@ -124,8 +124,6 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
       signOffDate: signOff === 'invalid' ? null : signOff,
       productionDate: production,
       notes: text(at(r, 'Notes')),
-      installBy: null,
-      noLimit: false,
     };
     const done = /^done$/i.test(text(at(r, 'Status')));
     const pairs: [string, number | null][] = split

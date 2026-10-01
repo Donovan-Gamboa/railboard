@@ -20,6 +20,8 @@ p-table { flex: 1 1 0; min-height: 0; height: auto; }
 .job-row.done td { color: var(--rb-muted); }
 .strong { font-weight: 600; }
 th, .nowrap { white-space: nowrap; }
+/* Several job numbers typed into one field can run long; they wrap rather than push Days in shop off-screen. */
+.job-num { overflow-wrap: anywhere; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .done-col { width: 4rem; text-align: center; }
 td.done-col { cursor: pointer; }
@@ -34,18 +36,13 @@ td.done-col { cursor: pointer; }
   overflow: hidden;
 }
 .sub { display: none; margin-top: 0.15rem; font-size: 0.95rem; color: var(--rb-muted); white-space: nowrap; }
-.sub-no-limit { display: block; }
 .sub-address { white-space: normal; }
 
-/* Folding order as the table narrows: phone under name, install-by under production, hide price (it's in the panel),
+/* Folding order as the table narrows: phone under name, hide price (it's in the panel),
    then address under name. Days in shop never folds, so it must never be pushed off-screen. */
 @container (max-width: 1150px) {
   .col-phone { display: none; }
   .sub-phone { display: block; }
-}
-@container (max-width: 1000px) {
-  .col-install { display: none; }
-  .sub-install { display: block; }
 }
 @container (max-width: 960px) {
   tr > th, tr > td { padding-inline: 0.5rem; }
@@ -72,7 +69,6 @@ td.done-col { cursor: pointer; }
 .days-label { font-size: 0.95rem; font-weight: 600; }
 .days-pill[data-level='very-late'] { background: var(--rb-very-late); }
 .days-pill[data-level='late'] { background: var(--rb-late); }
-.days-pill[data-level='due-soon'] { background: var(--rb-due-soon); color: var(--rb-text); }
 .days-pill[data-level='on-track'] { background: var(--rb-on-track); }
 .days-pill[data-level='done'] { background: var(--rb-done); color: #374151; }
 .empty { text-align: center; padding: 2rem; color: var(--rb-muted); }

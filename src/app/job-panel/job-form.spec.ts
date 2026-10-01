@@ -4,7 +4,7 @@ import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-
 
 describe('job-form', () => {
   it('round-trips a job through the form', () => {
-    const job = makeJob({ installBy: '2026-10-01', noLimit: true });
+    const job = makeJob({ signOffDate: '2026-08-20' });
     const { id, status, completedAt, ...draft } = job;
     expect(toDraft(toFormValue(job))).toEqual(draft);
   });
@@ -26,7 +26,6 @@ describe('job-form', () => {
     });
     expect(d).toMatchObject({ jobNumber: 'j0042', name: 'Ann', phone: '9085551234', productionDate: '2026-09-01', priceCents: 1999 });
     expect(d.signOffDate).toBeNull();
-    expect(d.installBy).toBeNull();
   });
 
   it('refuses a draft with no production date', () => {

@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { TableModule } from '@openng/optimus-ui/table';
 import { formatDate, formatPhone, formatPrice } from '../jobs/format';
 import { Job, JobRow } from '../jobs/job';
-import { DUE_SOON_WITHIN_DAYS, LATE_AFTER_DAYS, LEVEL_LABEL, VERY_LATE_AFTER_DAYS } from '../jobs/levels';
+import { LATE_AFTER_DAYS, LEVEL_LABEL, VERY_LATE_AFTER_DAYS } from '../jobs/levels';
 
 @Component({
   selector: 'app-job-table',
@@ -22,7 +22,6 @@ export class JobTable {
   protected readonly formatPrice = formatPrice;
   protected readonly lateWeeks = LATE_AFTER_DAYS / 7;
   protected readonly veryLateDays = VERY_LATE_AFTER_DAYS;
-  protected readonly dueSoonDays = DUE_SOON_WITHIN_DAYS;
 
   /** The body template's row is untyped, so the Level lookup lives here. */
   protected levelText(row: JobRow): string {

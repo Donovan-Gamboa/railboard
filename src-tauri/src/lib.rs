@@ -19,12 +19,20 @@ fn log_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
 }
 
 fn migrations() -> Vec<Migration> {
-  vec![Migration {
-    version: 1,
-    description: "create_jobs",
-    sql: include_str!("../migrations/0001_create_jobs.sql"),
-    kind: MigrationKind::Up,
-  }]
+  vec![
+    Migration {
+      version: 1,
+      description: "create_jobs",
+      sql: include_str!("../migrations/0001_create_jobs.sql"),
+      kind: MigrationKind::Up,
+    },
+    Migration {
+      version: 2,
+      description: "drop_install_by_and_no_limit",
+      sql: include_str!("../migrations/0002_drop_install_by_and_no_limit.sql"),
+      kind: MigrationKind::Up,
+    },
+  ]
 }
 
 /// Same folder and file name the SQL plugin uses for `sqlite:railboard.db`.

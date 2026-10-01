@@ -7,7 +7,7 @@ const rows = toRows(
     makeJob({ id: 1, jobNumber: 'J1', name: 'Alice Smith', productionDate: '2026-09-25' }), // on track
     makeJob({ id: 2, jobNumber: 'J2', name: 'Bob Jones', productionDate: '2026-09-01', phone: '7325550000' }), // late
     makeJob({ id: 3, jobNumber: 'J3', name: 'Carol White', productionDate: '2026-06-01' }), // very late
-    makeJob({ id: 4, jobNumber: 'J4', name: 'Dan Brown', productionDate: '2026-09-25', installBy: '2026-10-02' }), // due soon
+    makeJob({ id: 4, jobNumber: 'J4', name: 'Dan Brown', productionDate: '2026-09-20' }), // on track
     makeJob({ id: 5, jobNumber: 'J5', name: 'Eve Black', status: 'done', completedAt: '2026-09-20' }),
   ],
   TODAY,
@@ -24,13 +24,12 @@ describe('filters', () => {
     expect(ids('open')).toEqual([1, 2, 3, 4]);
     expect(ids('late')).toEqual([2, 3]);
     expect(ids('very-late')).toEqual([3]);
-    expect(ids('due-soon')).toEqual([4]);
     expect(ids('done')).toEqual([5]);
     expect(ids('all')).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('counts every chip over all jobs', () => {
-    expect(countByFilter(rows)).toEqual({ open: 4, late: 2, 'very-late': 1, 'due-soon': 1, done: 1, all: 5 });
+    expect(countByFilter(rows)).toEqual({ open: 4, late: 2, 'very-late': 1, done: 1, all: 5 });
   });
 
   it('searches name and job number case-insensitively, within the chip', () => {

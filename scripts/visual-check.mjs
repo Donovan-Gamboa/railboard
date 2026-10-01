@@ -18,11 +18,9 @@ const iso = (daysAgo) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 const demo = [
-  ['DEMO-1', 'Alice Smith (on track)', '9085551234', iso(5), null, 0],
-  ['DEMO-2', 'Bob Jones (late)', '7325550000', iso(25), null, 0],
-  ['DEMO-3', 'Carol White (very late)', '9085559999', iso(95), null, 0],
-  ['DEMO-4', 'Dan Brown (due soon)', '9085551111', iso(3), iso(-4), 0],
-  ['DEMO-5', 'Acme Builders (no limit)', '9085552222', iso(40), null, 1],
+  ['DEMO-1', 'Alice Smith (on track)', '9085551234', iso(5)],
+  ['DEMO-2', 'Bob Jones (late)', '7325550000', iso(25)],
+  ['DEMO-3', 'Carol White (very late)', '9085559999', iso(95)],
 ];
 
 async function sql(query, values = []) {
@@ -33,10 +31,10 @@ async function sql(query, values = []) {
 }
 
 await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
-for (const [num, name, phone, prod, installBy, noLimit] of demo) {
+for (const [num, name, phone, prod] of demo) {
   await sql(
-    'INSERT INTO jobs (job_number, name, phone, address, production_date, install_by, no_limit, price_cents) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-    [num, name, phone, '123 Front St, Plainfield, NJ', prod, installBy, noLimit, 250000],
+    'INSERT INTO jobs (job_number, name, phone, address, production_date, price_cents) VALUES ($1,$2,$3,$4,$5,$6)',
+    [num, name, phone, '123 Front St, Plainfield, NJ', prod, 250000],
   );
 }
 await page.reload();
@@ -44,11 +42,14 @@ await page.waitForSelector('tr.job-row');
 // Only the table's rows scroll; the window itself never does.
 const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 if (overflow > 0) throw new Error(`The whole window scrolls by ${overflow}px; only the table should.`);
+// Days in shop is the last column, so the table must never scroll sideways.
+const sideways = await page.evaluate(() => { const c = document.querySelector('.p-datatable-table-container'); return c.scrollWidth - c.clientWidth; });
+if (sideways > 0) throw new Error(`The table scrolls sideways by ${sideways}px, pushing Days in shop off-screen.`);
 
 // --seed: leave the demo jobs in place for manual testing and skip the screenshots.
 if (process.argv.includes('--seed')) {
   await browser.close();
-  console.log('Demo jobs added (DEMO-1..DEMO-5).');
+  console.log('Demo jobs added (DEMO-1..DEMO-3).');
   process.exit(0);
 }
 

@@ -17,7 +17,7 @@ import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
 import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
 
-type DateField = 'signOffDate' | 'productionDate' | 'installBy';
+type DateField = 'signOffDate' | 'productionDate';
 
 @Component({
   selector: 'app-job-panel',
@@ -47,10 +47,8 @@ export class JobPanel {
     address: new FormControl('', { nonNullable: true }),
     signOffDate: new FormControl<Date | null>(null, realDate),
     productionDate: new FormControl<Date | null>(null, [Validators.required, realDate]),
-    installBy: new FormControl<Date | null>(null, realDate),
     price: new FormControl<number | null>(null, Validators.min(0)),
     notes: new FormControl('', { nonNullable: true }),
-    noLimit: new FormControl(false, { nonNullable: true }),
   });
 
   constructor() {
@@ -119,13 +117,13 @@ export class JobPanel {
 
   protected async save(): Promise<void> {
     // Enter submits without a blur, so read what's typed in each date field here too.
-    for (const name of ['signOffDate', 'productionDate', 'installBy'] as const) {
+    for (const name of ['signOffDate', 'productionDate'] as const) {
       const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#${name}`);
       if (input) this.applyDate(name, input.value);
     }
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      const first = (['jobNumber', 'name', 'signOffDate', 'productionDate', 'installBy', 'price'] as const).find((n) => this.form.controls[n].invalid);
+      const first = (['jobNumber', 'name', 'signOffDate', 'productionDate', 'price'] as const).find((n) => this.form.controls[n].invalid);
       if (first) this.focusField(first);
       return; // the submit event itself re-renders the error messages
     }

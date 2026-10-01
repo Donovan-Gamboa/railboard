@@ -22,7 +22,7 @@ function job(jobNumber: string, over: Partial<ImportJob['draft']> = {}, flags: P
   return {
     draft: {
       jobNumber, name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: null, productionDate: '2026-09-10',
-      priceCents: 240000, notes: '', installBy: null, noLimit: false, ...over,
+      priceCents: 240000, notes: '', ...over,
     },
     done: false, standIn: false, row: 2, ...flags,
   };
@@ -45,7 +45,7 @@ describe('JobsRepository.importJobs', () => {
   });
 
   it('never changes a job that is already in RailBoard, whatever the case of its number', async () => {
-    await repo.create({ ...job('a50').draft, installBy: '2026-10-15', noLimit: true });
+    await repo.create(job('a50').draft);
     const before = await repo.list();
     await repo.importJobs([job('A50', { name: 'Someone Else', priceCents: 1, notes: 'from the file' }, { done: true })], '2026-09-30');
     expect(await repo.list()).toEqual(before);

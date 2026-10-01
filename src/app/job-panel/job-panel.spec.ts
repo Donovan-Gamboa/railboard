@@ -93,8 +93,8 @@ describe('JobPanel', () => {
   });
 
   it('shows the date format inside empty date fields', async () => {
-    const { el } = await render(makeJob({ signOffDate: null, productionDate: '', installBy: null }));
-    for (const id of ['signOffDate', 'productionDate', 'installBy']) {
+    const { el } = await render(makeJob({ signOffDate: null, productionDate: '' }));
+    for (const id of ['signOffDate', 'productionDate']) {
       expect(el.querySelector(`#${id}`)!.getAttribute('placeholder')).toBe('MM/DD/YYYY');
     }
   });
@@ -130,22 +130,22 @@ describe('JobPanel', () => {
 
   it('reads a short typed date when Enter saves without leaving the field', async () => {
     const { fixture, el } = await render();
-    type(el, 'installBy', '10/5/26');
+    type(el, 'signOffDate', '10/5/26');
     submit(el);
     await fixture.whenStable();
-    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ installBy: '2026-10-05' }), 1);
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ signOffDate: '2026-10-05' }), 1);
   });
 
   it('keeps a date it cannot read and says how to type it', async () => {
     const { fixture, el } = await render();
-    type(el, 'installBy', '31/12/2026');
-    leave(el, 'installBy');
+    type(el, 'signOffDate', '31/12/2026');
+    leave(el, 'signOffDate');
     submit(el);
     await fixture.whenStable();
     expect(store.save).not.toHaveBeenCalled();
-    expect((el.querySelector('#installBy') as HTMLInputElement).value).toBe('31/12/2026');
-    expect(el.querySelector('#installBy-error')!.textContent).toContain('Type the date like 09/20/2026.');
-    expect(el.querySelector('#installBy')!.getAttribute('aria-labelledby')!.split(' ')).toContain('installBy-error');
+    expect((el.querySelector('#signOffDate') as HTMLInputElement).value).toBe('31/12/2026');
+    expect(el.querySelector('#signOffDate-error')!.textContent).toContain('Type the date like 09/20/2026.');
+    expect(el.querySelector('#signOffDate')!.getAttribute('aria-labelledby')!.split(' ')).toContain('signOffDate-error');
   });
 
   it('clears an optional date when its text is erased', async () => {

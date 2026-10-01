@@ -10,10 +10,8 @@ export interface JobFormValue {
   address: string;
   signOffDate: Date | null;
   productionDate: Date | null;
-  installBy: Date | null;
   price: number | null;
   notes: string;
-  noLimit: boolean;
 }
 
 export const notBlank: ValidatorFn = (c) => (String(c.value ?? '').trim() ? null : { required: true });
@@ -27,7 +25,7 @@ const toIsoOrNull = (d: Date | null) => (d ? toIso(d) : null);
 export function emptyFormValue(): JobFormValue {
   return {
     jobNumber: '', name: '', phone: '', address: '', signOffDate: null, productionDate: null,
-    installBy: null, price: null, notes: '', noLimit: false,
+    price: null, notes: '',
   };
 }
 
@@ -39,10 +37,8 @@ export function toFormValue(job: Job): JobFormValue {
     address: job.address,
     signOffDate: toDate(job.signOffDate),
     productionDate: toDate(job.productionDate),
-    installBy: toDate(job.installBy),
     price: job.priceCents === null ? null : job.priceCents / 100,
     notes: job.notes,
-    noLimit: job.noLimit,
   };
 }
 
@@ -55,9 +51,7 @@ export function toDraft(v: JobFormValue): JobDraft {
     address: v.address.trim(),
     signOffDate: toIsoOrNull(v.signOffDate),
     productionDate: toIso(v.productionDate),
-    installBy: toIsoOrNull(v.installBy),
     priceCents: v.price === null ? null : Math.round(v.price * 100),
     notes: v.notes.trim(),
-    noLimit: v.noLimit,
   };
 }

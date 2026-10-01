@@ -1,5 +1,7 @@
 # RailBoard — Design Spec
 
+> **Amended 2026-10-01 (Donovan):** `install_by` and `no_limit` were removed everywhere, and with them the Due soon level and chip. Jobs are tracked by days in shop only, as in the old app: Late at 21 days, Very late at 90. Mentions of install-by, "No 3-week limit" or Due soon further down are superseded by this note.
+
 Status: draft, awaiting Donovan's approval · 2026-09-26
 Replaces: [FC_Helper_V2.0](https://github.com/Donovan-Gamboa/FC_Helper_V2.0) (Tkinter + pandas + `jobs.xlsx`)
 
@@ -60,8 +62,6 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | notes | text | multi-line |
 | status | text | `open` / `done` (dad confirmed; no stages) |
 | completed_at | date, null | set when marked done, cleared when reopened |
-| install_by | date, null | customer-required install date (city or insurance inspections); blank for most jobs |
-| no_limit | boolean, default false | "No 3-week limit": ticked for builders and some custom jobs |
 | custom | JSON text | `{ "<field id>": value }` for user-added fields |
 | created_at, updated_at | timestamp | |
 
@@ -77,8 +77,7 @@ An attachment is a **shortcut**: RailBoard remembers where the file is and never
 | Level | When | Colour |
 | --- | --- | --- |
 | Very late | 90+ days in shop, any job (builders included) | dark red |
-| Late | 21+ days in shop and not `no_limit`, **or** today is past `install_by` | red |
-| Due soon | `install_by` is within the next 7 days | amber |
+| Late | 21+ days in shop | red |
 | On track | none of the above | green |
 
 The label always appears with the colour (colour-blind users, bad screens). Days in Shop is shown as a
@@ -220,7 +219,7 @@ From the [questionnaire](https://claude.ai/code/artifact/36f7e00e-c1aa-4f1e-94e7
 | Job number | From the layout paperwork, unique, typed by him |
 | Stages | Done / Not done is good. No stages |
 | Promised date | Only some customers (inspections). Optional `install_by` |
-| Late | Homeowners after 3 weeks; builders and some custom jobs exempt. See Levels (§3) |
+| Late | 21+ days in shop | red |
 | Boss email | Entered in Settings on install day. Kept out of the repo because it's public |
 | Pet peeve | Can't find a customer fast. Always-visible search (§4) |
 | Wish | Bigger Days in Shop number. Big number pill (§3) |

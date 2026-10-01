@@ -2,7 +2,7 @@ import { digitsOnly, formatPhone } from './format';
 import { Filter, Job, JobRow } from './job';
 import { LEVEL_LABEL, daysInShop, levelOf } from './levels';
 
-export const FILTERS: Filter[] = ['open', 'late', 'very-late', 'due-soon', 'done', 'all'];
+export const FILTERS: Filter[] = ['open', 'late', 'very-late', 'done', 'all'];
 
 export const FILTER_LABEL: Record<Filter, string> = { open: 'Open', ...LEVEL_LABEL, done: 'Done', all: 'All' };
 

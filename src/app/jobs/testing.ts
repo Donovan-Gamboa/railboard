@@ -13,8 +13,6 @@ export function makeJob(overrides: Partial<Job> = {}): Job {
     notes: '',
     status: 'open',
     completedAt: null,
-    installBy: null,
-    noLimit: false,
     ...overrides,
   };
 }

@@ -28,17 +28,16 @@ describe('JobTable', () => {
     expect(text).toContain('$1,250.00');
   });
 
-  it('carries full name and address as tooltips and install-by as a labelled second line', async () => {
+  it('carries full name and address as tooltips', async () => {
     const fixture = TestBed.createComponent(JobTable);
     fixture.componentRef.setInput(
       'rows',
-      toRows([makeJob({ id: 3, productionDate: '2026-09-01', installBy: '2026-10-15' })], '2026-09-30'),
+      toRows([makeJob({ id: 3, productionDate: '2026-09-01' })], '2026-09-30'),
     );
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[title="Alice Smith"]')).not.toBeNull();
     expect(el.querySelector('[title="1 Main St, Plainfield, NJ"]')).not.toBeNull();
-    expect(el.querySelector('.sub-install')!.textContent).toContain('Install by 10/15/2026');
   });
 
   it('repeats the address under the name for a narrow table, with the full text as a tooltip', async () => {
@@ -46,27 +45,6 @@ describe('JobTable', () => {
     const sub = el.querySelector('tr.job-row .sub-address')!;
     expect(sub.textContent).toContain('1 Main St, Plainfield, NJ');
     expect(sub.getAttribute('title')).toBe('1 Main St, Plainfield, NJ');
-  });
-
-  it('says under the days when an open job has no 3-week limit', async () => {
-    const fixture = TestBed.createComponent(JobTable);
-    fixture.componentRef.setInput(
-      'rows',
-      toRows(
-        [
-          makeJob({ id: 4, jobNumber: 'B1', productionDate: '2026-08-01', noLimit: true }),
-          makeJob({ id: 5, jobNumber: 'B2', productionDate: '2026-08-01', noLimit: true, status: 'done', completedAt: '2026-09-20' }),
-          makeJob({ id: 6, jobNumber: 'R1', productionDate: '2026-08-01' }),
-        ],
-        '2026-09-30',
-      ),
-    );
-    await fixture.whenStable();
-    const el: HTMLElement = fixture.nativeElement;
-    const noLimitText = (job: string) => el.querySelector(`tr[data-job="${job}"] .sub-no-limit`)?.textContent?.trim();
-    expect(noLimitText('B1')).toBe('No 3-week limit');
-    expect(noLimitText('B2')).toBeUndefined();
-    expect(noLimitText('R1')).toBeUndefined();
   });
 
   it('asks to mark done without opening the row', async () => {
@@ -125,6 +103,6 @@ it('shows the empty message it is given', async () => {
     expect(legend.querySelector('summary')!.textContent).toContain('What do the colours mean?');
     expect(legend.textContent).toContain('3 weeks');
     expect(legend.textContent).toContain('90 days');
-    expect(legend.textContent).toContain('7 days');
+    expect(legend.textContent).not.toContain('Due soon');
   });
 });

@@ -30,7 +30,7 @@ describe('parseOldJobs', () => {
         {
           draft: {
             jobNumber: '50001', name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: '2026-08-01',
-            productionDate: '2026-09-10', priceCents: 240000, notes: '', installBy: null, noLimit: false,
+            productionDate: '2026-09-10', priceCents: 240000, notes: '',
           },
           done: false, standIn: false, row: 2,
         },
@@ -210,7 +210,7 @@ describe('importPreview', () => {
   const file = (jobNumber: string, over: Partial<ImportJob['draft']> = {}, flags: Partial<ImportJob> = {}): ImportJob => ({
     draft: {
       jobNumber, name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: null, productionDate: '2026-09-10',
-      priceCents: 240000, notes: '', installBy: null, noLimit: false, ...over,
+      priceCents: 240000, notes: '', ...over,
     },
     done: false, standIn: false, row: 2, ...flags,
   });
@@ -226,7 +226,7 @@ describe('importPreview', () => {
   it('lists every field where the file and RailBoard disagree, as they read on screen', () => {
     const preview = importPreview(
       [file('50001', { name: 'Ann Lee-Smith', phone: '', signOffDate: '2026-09-01', priceCents: null, notes: 'gate' }, { done: true })],
-      [here('50001', { installBy: '2026-10-15', noLimit: true })],
+      [here('50001')],
     );
     expect(preview.toAdd).toEqual([]);
     expect(preview.differences).toEqual([

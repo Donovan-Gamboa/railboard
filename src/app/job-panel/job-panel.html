@@ -60,24 +60,9 @@
 
       <div class="row">
         <div class="field">
-          <label for="installBy" id="installBy-label">Install by</label>
-          <p-datepicker inputId="installBy" formControlName="installBy" dateFormat="mm/dd/yy" placeholder="MM/DD/YYYY" [showIcon]="true" [showButtonBar]="true" appendTo="body"
-            [keepInvalid]="true" [showOnFocus]="false" (onBlur)="readDate('installBy', $event)"
-            [invalid]="!!dateError('installBy')" ariaLabelledBy="installBy-label installBy-error installBy-hint" />
-          @if (dateError('installBy'); as msg) {
-            <small class="error" id="installBy-error">{{ msg }}</small>
-          }
-          <small class="hint" id="installBy-hint">Only if the customer needs a set date (inspections).</small>
-        </div>
-        <div class="field">
           <label for="price">Price</label>
           <p-inputnumber inputId="price" formControlName="price" mode="currency" currency="USD" locale="en-US" [min]="0" [fluid]="true" />
         </div>
-      </div>
-
-      <div class="check">
-        <p-checkbox inputId="noLimit" formControlName="noLimit" [binary]="true" />
-        <label for="noLimit">No 3-week limit <span class="hint">(builders, some custom jobs)</span></label>
       </div>
 
       <div class="field">
