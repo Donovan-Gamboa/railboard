@@ -125,7 +125,7 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 The report shows the open jobs, with the late ones highlighted first. He sends it whenever he wants; there's no schedule.
 
 **Email Report** does three things:
-1. Builds the summary, e.g. "23 open jobs · 3 very late · 6 late · 2 due soon", then lists the Very late, Late, and Due soon jobs, each worst first.
+1. Builds the summary, e.g. "23 open jobs · 3 very late · 6 late", then lists the Very late and Late jobs, each worst first.
 2. Opens a new email in his Outlook app (`mailto:`), addressed to the boss, with subject `Job status – <date>` and the summary as the body.
 3. Saves the PDF to `Documents\RailBoard Reports\` and opens that folder with the file selected, so he drags it into the email. `mailto:` can't attach files, and new Outlook doesn't accept attachments from another app.
 
@@ -133,11 +133,11 @@ The email body is capped (about 1,500 characters; mailto URLs have length limits
 
 **PDF**: landscape Letter. It contains:
 - a header with the logo, title and date
-- summary boxes (Open / Very late / Late / Due soon)
-- **Very late**, **Late**, and **Due soon** sections, each worst first, showing Install by where it's set
+- summary boxes (Open / Very late / Late)
+- **Very late** and **Late** sections, each worst first
 - **On track**, as a compact table
 
-Every table includes the price, and the levels are coloured and labelled.
+No table shows the price (Donovan, 2026-10-01: the boss doesn't need it on the PDF). Tables have grid lines, and the levels are coloured and labelled: green under 21 days, amber from 21, red from 90. The layout should look polished for the boss; the design is settled in the M3 plan.
 
 ## 7. Backups
 
