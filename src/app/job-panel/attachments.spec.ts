@@ -85,6 +85,13 @@ describe('Attachments', () => {
     expect([...el.querySelectorAll('.name')].map((n) => n.textContent)).toEqual(['contract.pdf', 'porch.jpg']);
   });
 
+  it('says that files are saved right away, in the section and after each add', async () => {
+    const { text, click, toasts } = await render();
+    expect(text()).toContain('Adding or removing a file is saved right away. It does not wait for Save.');
+    await click('Add file');
+    expect(toasts).toHaveBeenCalledWith({ severity: 'success', summary: 'File added', detail: 'porch.jpg is saved with this job.' });
+  });
+
   it('adds nothing when the file window is cancelled', async () => {
     const { click, repo, desktop, toasts } = await render();
     desktop.pickFile.mockResolvedValue(null);

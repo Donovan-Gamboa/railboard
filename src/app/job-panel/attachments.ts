@@ -48,7 +48,10 @@ export class Attachments {
   protected add(): Promise<void> {
     return this.act('Could not add the file', async (jobId) => {
       const path = await this.desktop.pickFile();
-      if (path) await this.repo.add(jobId, path);
+      if (!path) return;
+      await this.repo.add(jobId, path);
+      // Cancel on the panel does not undo this, so say it is already saved.
+      this.messages.add({ severity: 'success', summary: 'File added', detail: `${nameAndFolder(path).name} is saved with this job.` });
     });
   }
 

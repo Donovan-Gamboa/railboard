@@ -4,6 +4,7 @@
   @if (jobId() === null) {
     <p class="hint">Save the job first, then you can add files.</p>
   } @else {
+    <p class="hint">Adding or removing a file is saved right away. It does not wait for Save.</p>
     @if (files().length) {
       <ul>
         @for (file of files(); track file.id) {
