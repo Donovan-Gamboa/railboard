@@ -1,3 +1,6 @@
+mod backup;
+
+use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 fn migrations() -> Vec<Migration> {
@@ -9,6 +12,20 @@ fn migrations() -> Vec<Migration> {
   }]
 }
 
+/// Same folder and file name the SQL plugin uses for `sqlite:railboard.db`.
+#[tauri::command]
+async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
+  let db = app.path().app_config_dir().map_err(|e| e.to_string())?.join("railboard.db");
+  let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("RailBoard Backups");
+  let result = backup::backup(&db, &dir, &file_name, backup::KEEP).await;
+  match &result {
+    Ok(Some(path)) => log::info!("backup written: {}", path.display()),
+    Ok(None) => log::info!("backup skipped: no database yet"),
+    Err(e) => log::error!("backup failed: {e}"),
+  }
+  result.map(|path| path.map(|p| p.display().to_string()))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -18,6 +35,7 @@ pub fn run() {
         .add_migrations("sqlite:railboard.db", migrations())
         .build(),
     )
+    .invoke_handler(tauri::generate_handler![backup_database])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

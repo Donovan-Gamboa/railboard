@@ -10,6 +10,7 @@ import { Desktop } from './desktop';
 import { focusAfterDialog } from './dialog-focus';
 import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
+import { todayIso } from './jobs/dates';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
@@ -70,6 +71,7 @@ export class App implements OnInit {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
     this.pendingTasks.run(async () => {
       await this.run('Could not start the close guard', () => this.desktop.onCloseRequested(() => this.canLeavePanel()));
+      await this.run('Could not back up the jobs', async () => void (await this.desktop.backup(`railboard-${todayIso()}.db`)));
       await this.run('Could not load jobs', () => this.store.load());
     });
   }

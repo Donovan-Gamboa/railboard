@@ -11,6 +11,7 @@ describe('App', () => {
       makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
       makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
     ],
+    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo'] }) => void = () => {},
   ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
@@ -25,7 +26,9 @@ describe('App', () => {
         canClose = guard;
       }),
       openUrl: vi.fn(),
+      backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
     };
+    arrange({ desktop, repo });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -35,10 +38,24 @@ describe('App', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo, canClose: () => canClose() };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, canClose: () => canClose() };
   }
 
+  type Mocks = Awaited<ReturnType<typeof render>>;
+
   afterEach(() => vi.useRealTimers());
+
+  it("backs up the database before loading jobs, named by today's local date", async () => {
+    const { desktop, repo } = await render();
+    expect(desktop.backup).toHaveBeenCalledWith('railboard-2026-09-30.db');
+    expect(desktop.backup.mock.invocationCallOrder[0]).toBeLessThan(repo.list.mock.invocationCallOrder[0]);
+  });
+
+  it('still shows the jobs when the backup fails, and says so', async () => {
+    const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
+    expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+    await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not back up the jobs'));
+  });
 
   it('moves from the search box to the first job with Down arrow', async () => {
     const { el } = await render();

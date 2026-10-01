@@ -23,4 +23,15 @@ describe('Desktop', () => {
   it('closes the window when the guard says yes', async () => {
     expect(await clickX(true)).toContain('plugin:window|destroy');
   });
+
+  it('asks for a backup by file name and returns where it went', async () => {
+    const asked: unknown[] = [];
+    mockIPC((cmd, args) => {
+      if (cmd !== 'backup_database') return;
+      asked.push(args);
+      return 'C:\\Users\\x\\Documents\\RailBoard Backups\\railboard-2026-09-30.db';
+    });
+    await expect(new Desktop().backup('railboard-2026-09-30.db')).resolves.toContain('RailBoard Backups');
+    expect(asked).toEqual([{ fileName: 'railboard-2026-09-30.db' }]);
+  });
 });
