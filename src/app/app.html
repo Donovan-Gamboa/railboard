@@ -1,6 +1,9 @@
 <header class="topbar" [attr.inert]="floating() ? '' : null">
   <h1 class="brand">RailBoard</h1>
-  <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
+  <div class="topbar-actions">
+    <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
+    <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
+  </div>
 </header>
 
 <nav class="toolbar" [attr.inert]="floating() ? '' : null" aria-label="Job filters and search">
@@ -83,3 +86,4 @@
   </ng-template>
 </p-toast>
 <p-confirmdialog />
+<app-settings-dialog [(visible)]="settingsOpen" (closed)="onSettingsClosed()" />

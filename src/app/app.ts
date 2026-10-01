@@ -15,11 +15,12 @@ import { todayIso } from './jobs/dates';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
+import { SettingsDialog } from './settings/settings-dialog';
 import { errorToast } from './toasts';
 
 @Component({
   selector: 'app-root',
-  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel],
+  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog],
   providers: [ConfirmationService, MessageService],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -143,6 +144,20 @@ export class App implements OnInit {
     const index = toast.messages?.indexOf(m) ?? -1;
     if (index >= 0) toast.onMessageClose({ index, message: m });
     m.data.undo();
+  }
+
+  protected readonly settingsOpen = signal(false);
+
+  /** An import would change jobs under a half-edited form, so the panel closes first. */
+  protected async openSettings(): Promise<void> {
+    if (!(await this.canLeavePanel())) return;
+    this.editing.set(null);
+    this.settingsOpen.set(true);
+  }
+
+  protected onSettingsClosed(): void {
+    const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.topbar button')].at(-1);
+    afterNextRender(() => focusAfterDialog(() => button?.focus()), { injector: this.injector });
   }
 
   protected canLeavePanel(): Promise<boolean> {

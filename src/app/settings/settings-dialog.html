@@ -1,0 +1,64 @@
+<p-dialog header="Settings" [(visible)]="visible" [modal]="true" [draggable]="false" [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }" (onHide)="onHide()">
+  @if (preview(); as p) {
+    <section aria-labelledby="import-preview-title">
+      <h3 id="import-preview-title">Import from {{ p.fileName }}</h3>
+      @if (p.toAdd.length) {
+        <p>
+          {{ p.toAdd.length }} jobs to add.
+          @if (p.alreadyHere) {
+            {{ p.alreadyHere }} already in RailBoard (they will not be changed).
+          }
+        </p>
+      } @else if (p.alreadyHere) {
+        <p>Every job in this file is already in RailBoard.</p>
+      } @else {
+        <p>There are no jobs to import in this file.</p>
+      }
+      @if (p.plan.merged) {
+        <p>{{ p.plan.merged }} repeated rows were combined.</p>
+      }
+      @if (p.differences.length) {
+        <h4>Different in the file ({{ p.differences.length }})</h4>
+        <p>These jobs are already in RailBoard and stay as they are. If the file is right, edit the job in RailBoard.</p>
+        <ul class="rows" tabindex="0" aria-label="Jobs that are different in the file">
+          @for (d of p.differences; track $index) {
+            <li>Job {{ d.jobNumber }}, {{ d.name }}: {{ d.field }} is "{{ d.file }}" in the file and "{{ d.here }}" in RailBoard</li>
+          }
+        </ul>
+      }
+      @if (p.attention.length) {
+        <h4>Check these after importing ({{ p.attention.length }})</h4>
+        <ul class="rows" tabindex="0" aria-label="Rows to check after importing">
+          @for (n of p.attention; track $index) {
+            <li>Row {{ n.row }}: {{ n.name }}, {{ n.reason }}</li>
+          }
+        </ul>
+      }
+      @if (p.plan.skipped.length) {
+        <h4>Not imported ({{ p.plan.skipped.length }})</h4>
+        <p>Fix these rows in the Excel file, then import again.</p>
+        <ul class="rows" tabindex="0" aria-label="Rows not imported">
+          @for (n of p.plan.skipped; track $index) {
+            <li>Row {{ n.row }}: {{ n.name }}, {{ n.reason }}</li>
+          }
+        </ul>
+      }
+      @if (p.toAdd.length) {
+        <p class="hint">A backup is saved in Documents\RailBoard Backups first.</p>
+      }
+      <div class="actions">
+        @if (p.toAdd.length) {
+          <p-button [label]="'Import ' + p.toAdd.length + ' jobs'" icon="pi pi-check" [loading]="importing()" (onClick)="runImport()" />
+        }
+        <p-button label="Cancel" [outlined]="true" [disabled]="importing()" (onClick)="preview.set(null)" />
+      </div>
+    </section>
+  } @else {
+    <section aria-labelledby="import-title">
+      <h3 id="import-title">Bring in jobs from the old app</h3>
+      <p>Pick the jobs.xlsx file from the old app. You'll see what will happen before anything changes.</p>
+      <input #file type="file" accept=".xlsx,.xls" hidden (change)="fileChosen(file)" />
+      <p-button label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" (onClick)="file.click()" />
+    </section>
+  }
+</p-dialog>

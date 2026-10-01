@@ -1,7 +1,7 @@
 // Screenshots the running Tauri app through WebView2's DevTools port.
 // Run `npm run tauri dev` with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 first.
 // `node scripts/visual-check.mjs --seed` only adds the demo jobs and leaves them.
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const OUT = 'docs/screenshots';
@@ -64,6 +64,22 @@ await page.waitForSelector('app-job-panel');
 await page.screenshot({ path: `${OUT}/m1-panel.png` });
 await page.setViewportSize({ width: 1000, height: 800 });
 await page.screenshot({ path: `${OUT}/m1-panel-narrow.png` });
+
+// M2: Settings and the import preview. Uses Dad's real file when it is on this machine; never imports.
+// The narrow panel makes the top bar inert, so start from a fresh page at 900px wide.
+await page.reload();
+await page.setViewportSize({ width: 900, height: 800 });
+await page.waitForSelector('tr.job-row');
+await page.click('.topbar button:has-text("Settings")');
+await page.waitForSelector('.p-dialog');
+await page.screenshot({ path: `${OUT}/m2-settings.png` });
+if (existsSync('private/jobs.xlsx')) {
+  await page.setInputFiles('.p-dialog input[type="file"]', 'private/jobs.xlsx');
+  await page.waitForSelector('#import-preview-title');
+  await page.screenshot({ path: `${OUT}/m2-import-preview.png` });
+  await page.click('.p-dialog button:has-text("Cancel")');
+}
+await page.click('.p-dialog-close-button');
 
 await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
 // setViewportSize outlives the CDP connection. A plain clear from a new session is a no-op,

@@ -20,6 +20,7 @@ describe('App', () => {
       list: vi.fn(async () => jobs),
       setDone: vi.fn(async () => {}),
       remove: vi.fn(async () => {}),
+      importJobs: vi.fn(async () => {}),
     };
     let canClose: () => Promise<boolean> = async () => true;
     const desktop = {
@@ -313,5 +314,30 @@ describe('App', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(el.querySelector('app-job-panel h2')!.textContent).toBe(title);
     expect((el.querySelector('#name') as HTMLInputElement).value).toBe('Changed');
+  });
+
+  it('opens Settings from the top bar and puts focus back on the button afterwards', async () => {
+    const { fixture, el } = await render();
+    const settings = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Settings'))!;
+    settings.click();
+    await fixture.whenStable();
+    expect(document.querySelector('.p-dialog')!.textContent).toContain('Bring in jobs from the old app');
+    (document.querySelector('.p-dialog-close-button') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.p-dialog-mask')).toBeNull(), { timeout: 2000 });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(settings);
+  });
+
+  it('asks about unsaved changes before Settings replaces the job panel', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row') as HTMLElement).click();
+    await fixture.whenStable();
+    const name = el.querySelector('#name') as HTMLInputElement;
+    name.value = 'Changed';
+    name.dispatchEvent(new Event('input'));
+    [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Settings'))!.click();
+    await fixture.whenStable();
+    expect(document.querySelector('.p-confirmdialog')).not.toBeNull();
+    expect(document.querySelector('.p-dialog')?.textContent ?? '').not.toContain('Bring in jobs');
   });
 });

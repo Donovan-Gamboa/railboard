@@ -1,5 +1,6 @@
 import { parseUsDate, toIso } from '../jobs/dates';
-import { JobDraft } from '../jobs/job';
+import { formatDate, formatPhone, formatPrice } from '../jobs/format';
+import { Job, JobDraft } from '../jobs/job';
 
 /** The columns the old FC_Helper app wrote (spec §8). */
 export const OLD_COLUMNS = [
@@ -168,4 +169,57 @@ export async function readOldJobsFile(bytes: Uint8Array): Promise<ImportPlan> {
   if (!sheet) throw new NotOldJobsFileError([...OLD_COLUMNS]);
   // blankrows + header:1 keep array positions equal to Excel rows, which OLD-<row> depends on.
   return parseOldJobs(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true }));
+}
+
+export interface ImportDifference {
+  /** The job as RailBoard has it. */
+  jobNumber: string;
+  name: string;
+  field: string;
+  file: string;
+  here: string;
+}
+
+export interface ImportPreview {
+  /** Not in RailBoard yet: the only jobs an import writes. */
+  toAdd: ImportJob[];
+  /** Already in RailBoard: an import never changes them (spec §8). */
+  alreadyHere: number;
+  differences: ImportDifference[];
+}
+
+type Compared = Pick<Job, 'name' | 'phone' | 'address' | 'signOffDate' | 'productionDate' | 'priceCents' | 'notes'> & { done: boolean };
+
+/** Each compared field as it reads on screen, so "9085551234" and "(908) 555-1234" are not a difference. */
+const COMPARED: [string, (job: Compared) => string][] = [
+  ['Name', (j) => j.name],
+  ['Phone', (j) => formatPhone(j.phone)],
+  ['Address', (j) => j.address],
+  ['Sign off date', (j) => formatDate(j.signOffDate)],
+  ['Production date', (j) => formatDate(j.productionDate)],
+  ['Price', (j) => formatPrice(j.priceCents)],
+  ['Notes', (j) => j.notes],
+  ['Status', (j) => (j.done ? 'Done' : 'Not done')],
+];
+
+/** What an import will do, given the jobs already in RailBoard (matched by job number ignoring case, like the database). */
+export function importPreview(jobs: readonly ImportJob[], existing: readonly Job[]): ImportPreview {
+  const byNumber = new Map(existing.map((j) => [j.jobNumber.toLowerCase(), j]));
+  const preview: ImportPreview = { toAdd: [], alreadyHere: 0, differences: [] };
+  for (const job of jobs) {
+    const ours = byNumber.get(job.draft.jobNumber.toLowerCase());
+    if (!ours) {
+      preview.toAdd.push(job);
+      continue;
+    }
+    preview.alreadyHere++;
+    if (job.standIn) continue; // a made-up number says where the row was, not which job it is
+    const inFile = { ...job.draft, done: job.done };
+    const inApp = { ...ours, done: ours.status === 'done' };
+    for (const [field, show] of COMPARED) {
+      const [file, here] = [show(inFile) || '(blank)', show(inApp) || '(blank)'];
+      if (file !== here) preview.differences.push({ jobNumber: ours.jobNumber, name: ours.name, field, file, here });
+    }
+  }
+  return preview;
 }

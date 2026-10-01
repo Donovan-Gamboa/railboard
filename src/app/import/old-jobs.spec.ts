@@ -1,4 +1,6 @@
-import { NotOldJobsFileError, parseOldJobs } from './old-jobs';
+import { Job } from '../jobs/job';
+import { makeJob } from '../jobs/testing';
+import { ImportJob, NotOldJobsFileError, importPreview, parseOldJobs } from './old-jobs';
 
 const HEAD = ['Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status'];
 
@@ -201,5 +203,44 @@ describe('parseOldJobs', () => {
     const plan = parse(row({ Name: '  ' }));
     expect(plan.jobs[0].draft.name).toBe('(no name)');
     expect(plan.attention.map((n) => n.row)).toEqual([2]);
+  });
+});
+
+describe('importPreview', () => {
+  const file = (jobNumber: string, over: Partial<ImportJob['draft']> = {}, flags: Partial<ImportJob> = {}): ImportJob => ({
+    draft: {
+      jobNumber, name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: null, productionDate: '2026-09-10',
+      priceCents: 240000, notes: '', installBy: null, noLimit: false, ...over,
+    },
+    done: false, standIn: false, row: 2, ...flags,
+  });
+  const here = (jobNumber: string, over: Partial<Job> = {}) =>
+    makeJob({ jobNumber, name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: null, productionDate: '2026-09-10', priceCents: 240000, ...over });
+
+  it('adds only the jobs RailBoard does not have, matching job numbers whatever their case', () => {
+    const preview = importPreview([file('50001'), file('A50'), file('50003')], [here('a50')]);
+    expect(preview.toAdd.map((j) => j.draft.jobNumber)).toEqual(['50001', '50003']);
+    expect(preview).toMatchObject({ alreadyHere: 1, differences: [] });
+  });
+
+  it('lists every field where the file and RailBoard disagree, as they read on screen', () => {
+    const preview = importPreview(
+      [file('50001', { name: 'Ann Lee-Smith', phone: '', signOffDate: '2026-09-01', priceCents: null, notes: 'gate' }, { done: true })],
+      [here('50001', { installBy: '2026-10-15', noLimit: true })],
+    );
+    expect(preview.toAdd).toEqual([]);
+    expect(preview.differences).toEqual([
+      { jobNumber: '50001', name: 'Ann Lee', field: 'Name', file: 'Ann Lee-Smith', here: 'Ann Lee' },
+      { jobNumber: '50001', name: 'Ann Lee', field: 'Phone', file: '(blank)', here: '(908) 555-1234' },
+      { jobNumber: '50001', name: 'Ann Lee', field: 'Sign off date', file: '09/01/2026', here: '(blank)' },
+      { jobNumber: '50001', name: 'Ann Lee', field: 'Price', file: '(blank)', here: '$2,400.00' },
+      { jobNumber: '50001', name: 'Ann Lee', field: 'Notes', file: 'gate', here: '(blank)' },
+      { jobNumber: '50001', name: 'Ann Lee', field: 'Status', file: 'Done', here: 'Not done' },
+    ]);
+  });
+
+  it('does not compare made-up numbers: OLD-4 is only a row position, not the same job', () => {
+    const preview = importPreview([file('OLD-4', { name: 'Someone Else' }, { standIn: true })], [here('OLD-4')]);
+    expect(preview).toEqual({ toAdd: [], alreadyHere: 1, differences: [] });
   });
 });

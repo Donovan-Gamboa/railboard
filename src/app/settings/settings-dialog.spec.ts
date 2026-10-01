@@ -1,0 +1,154 @@
+import { TestBed } from '@angular/core/testing';
+import { MessageService } from '@openng/optimus-ui/api';
+import * as XLSX from 'xlsx';
+import { Desktop } from '../desktop';
+import { ImportJob } from '../import/old-jobs';
+import { JobsRepository } from '../jobs/jobs.repository';
+import { JobsStore } from '../jobs/jobs.store';
+import { makeJob } from '../jobs/testing';
+import { SettingsDialog } from './settings-dialog';
+
+const HEAD = ['Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status'];
+const GOOD = [
+  HEAD,
+  [null, 'Ann Lee', '9085551234', '1 Elm St', '2026-09-10', 2400, '', 50001, 'Not Done'],
+  [null, 'Bo Diaz', '', '', '2026-09-11', 'cc 900', '', 'J1', 'Done'],
+  [null, 'Cy Ek', '', '', '2026-09-12', null, '', null, 'Not Done'],
+  [null, 'Di Fox', '', '', 'soon', null, '', 50004, 'Not Done'],
+];
+
+function xlsx(rows: unknown[][], name = 'jobs.xlsx'): File {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'Jobs');
+  return new File([XLSX.write(book, { type: 'array', bookType: 'xlsx' })], name);
+}
+
+describe('SettingsDialog', () => {
+  async function render(arrange: (m: { desktop: Mocks['desktop']; repo: Mocks['repo'] }) => void = () => {}) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 8, 30, 21, 0)); // 9 pm local: still the 30th
+    // Already in RailBoard: the file's J1, the same except that the file says Done.
+    const j1 = makeJob({ id: 1, jobNumber: 'j1', name: 'Bo Diaz', phone: '', address: '', signOffDate: null, productionDate: '2026-09-11', priceCents: 90000 });
+    const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[], _today: string) => {}) };
+    const desktop = { backup: vi.fn(async (_name: string): Promise<string | null> => 'C:\\backups\\x.db'), log: vi.fn() };
+    arrange({ desktop, repo });
+    await TestBed.configureTestingModule({
+      imports: [SettingsDialog],
+      providers: [MessageService, { provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: desktop }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(SettingsDialog);
+    fixture.componentRef.setInput('visible', true);
+    await TestBed.inject(JobsStore).load();
+    await fixture.whenStable();
+    const add = vi.spyOn(TestBed.inject(MessageService), 'add');
+    const body = () => document.querySelector('.p-dialog')!.textContent!.replace(/\s+/g, ' ');
+    const click = async (label: string) => {
+      const button = [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes(label))!;
+      button.click();
+      await fixture.whenStable();
+    };
+    const choose = async (file: File) => {
+      const input = document.querySelector<HTMLInputElement>('.p-dialog input[type="file"]')!;
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      // Either the preview replaces the section, or a toast says why not.
+      await vi.waitFor(() => {
+        if (!add.mock.calls.length) expect(body()).not.toContain('Pick the jobs.xlsx file');
+      });
+      await fixture.whenStable();
+    };
+    return { fixture, repo, desktop, add, body, click, choose };
+  }
+
+  type Mocks = Awaited<ReturnType<typeof render>>;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    document.querySelectorAll('.p-dialog-mask').forEach((n) => n.remove());
+  });
+
+  it('shows what an import will do before writing anything', async () => {
+    const { body, choose, repo, desktop } = await render();
+    await choose(xlsx(GOOD));
+    expect(body()).toContain('Import from jobs.xlsx');
+    expect(body()).toContain('2 jobs to add. 1 already in RailBoard (they will not be changed).');
+    expect(body()).toContain('Different in the file (1)');
+    expect(body()).toContain('Job j1, Bo Diaz: Status is "Done" in the file and "Not done" in RailBoard');
+    expect(body()).toContain('Check these after importing (1)');
+    expect(body()).toContain('Row 4: Cy Ek, no job number; imported as OLD-4');
+    expect(body()).toContain('Not imported (1)');
+    expect(body()).toContain('Row 5: Di Fox, production date "soon" can\'t be read');
+    expect(body()).not.toContain('cc');
+    expect(repo.importJobs).not.toHaveBeenCalled();
+    expect(desktop.backup).not.toHaveBeenCalled();
+  });
+
+  it('backs up, then imports only the jobs RailBoard does not have, then says what happened and closes', async () => {
+    const { fixture, click, choose, repo, desktop, add } = await render();
+    await choose(xlsx(GOOD));
+    await click('Import 2 jobs');
+    await vi.waitFor(() => expect(add).toHaveBeenCalled());
+    expect(desktop.backup).toHaveBeenCalledWith('railboard-2026-09-30-before-import.db');
+    expect(desktop.backup.mock.invocationCallOrder[0]).toBeLessThan(repo.importJobs.mock.invocationCallOrder[0]);
+    expect(repo.importJobs.mock.calls[0][0].map((j: ImportJob) => j.draft.jobNumber)).toEqual(['50001', 'OLD-4']);
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'success', summary: 'Imported 2 jobs' }));
+    expect(desktop.log).toHaveBeenCalledWith('info', 'import: 2 added, 1 already here (1 differences), 1 to check, 1 skipped, 0 merged');
+    expect(fixture.componentInstance.visible()).toBe(false);
+  });
+
+  it('offers nothing to import when every job in the file is already in RailBoard', async () => {
+    const { choose, body } = await render();
+    await choose(xlsx([HEAD, GOOD[2]]));
+    expect(body()).toContain('Every job in this file is already in RailBoard.');
+    expect(body()).toContain('Different in the file (1)');
+    expect([...document.querySelectorAll('.p-dialog button')].some((b) => b.textContent!.includes('Import 0'))).toBe(false);
+  });
+
+  it('imports nothing when the backup cannot be made', async () => {
+    const { click, choose, repo, add, body } = await render(({ desktop }) => desktop.backup.mockRejectedValue('folder is read-only'));
+    await choose(xlsx(GOOD));
+    await click('Import 2 jobs');
+    await vi.waitFor(() => expect(add).toHaveBeenCalled());
+    expect(repo.importJobs).not.toHaveBeenCalled();
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not make the backup, so nothing was imported' }));
+    expect(body()).toContain('Import from jobs.xlsx'); // still on the preview, ready to try again
+  });
+
+  it('says where the backup is when the import fails partway', async () => {
+    const { click, choose, add } = await render(({ repo }) => repo.importJobs.mockRejectedValue(new Error('database is locked')));
+    await choose(xlsx(GOOD));
+    await click('Import 2 jobs');
+    await vi.waitFor(() => expect(add).toHaveBeenCalled());
+    const toast = add.mock.calls.at(-1)![0];
+    expect(toast).toMatchObject({ severity: 'error', summary: 'The import did not finish', sticky: true });
+    expect(toast.detail).toContain('Documents\\RailBoard Backups');
+    expect(toast.data.details).toContain('database is locked');
+  });
+
+  it.each([
+    ['another workbook', () => xlsx([['Name', 'Amount'], ['Ann', 5]], 'budget.xlsx')],
+    ['a file that is not a workbook at all', () => new File(['hello'], 'letter.xlsx')],
+  ])('refuses %s in plain words and writes nothing', async (_what, file) => {
+    const { choose, add, repo, desktop, body } = await render();
+    await choose(file());
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'This is not the old jobs file' }));
+    expect(body()).toContain('Pick the jobs.xlsx file');
+    expect(repo.importJobs).not.toHaveBeenCalled();
+    expect(desktop.backup).not.toHaveBeenCalled();
+  });
+
+  it('goes back to Settings on Cancel without importing', async () => {
+    const { click, choose, repo, body } = await render();
+    await choose(xlsx(GOOD));
+    await click('Cancel');
+    expect(body()).toContain('Pick the jobs.xlsx file');
+    expect(repo.importJobs).not.toHaveBeenCalled();
+  });
+
+  it('offers only Cancel when the file has no jobs', async () => {
+    const { choose, body } = await render();
+    await choose(xlsx([HEAD]));
+    expect(body()).toContain('There are no jobs to import in this file.');
+    expect([...document.querySelectorAll('.p-dialog button')].some((b) => b.textContent!.includes('Import 0'))).toBe(false);
+  });
+});
