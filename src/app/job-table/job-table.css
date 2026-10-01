@@ -7,6 +7,8 @@
   /* Columns give way by the table's own width, so an open panel counts too. */
   container-type: inline-size;
 }
+/* The table takes what the hint line leaves, not 100%, so only its rows scroll and never the window. */
+p-table { flex: 1 1 0; min-height: 0; height: auto; }
 .job-row { cursor: pointer; }
 /* Looks like the plain name it replaced; it's a button so keyboards and screen readers know the row opens. */
 .name-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }

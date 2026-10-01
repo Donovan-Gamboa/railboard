@@ -41,6 +41,9 @@ for (const [num, name, phone, prod, installBy, noLimit] of demo) {
 }
 await page.reload();
 await page.waitForSelector('tr.job-row');
+// Only the table's rows scroll; the window itself never does.
+const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+if (overflow > 0) throw new Error(`The whole window scrolls by ${overflow}px; only the table should.`);
 
 // --seed: leave the demo jobs in place for manual testing and skip the screenshots.
 if (process.argv.includes('--seed')) {
