@@ -68,7 +68,8 @@ td.done-col { cursor: pointer; }
 .days-num { min-width: 2ch; font-size: 1.5rem; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; }
 .days-label { font-size: 0.95rem; font-weight: 600; }
 .days-pill[data-level='very-late'] { background: var(--rb-very-late); }
-.days-pill[data-level='late'] { background: var(--rb-late); }
+/* Amber needs dark text to stay readable. */
+.days-pill[data-level='late'] { background: var(--rb-late); color: var(--rb-text); }
 .days-pill[data-level='on-track'] { background: var(--rb-on-track); }
 .days-pill[data-level='done'] { background: var(--rb-done); color: #374151; }
 .empty { text-align: center; padding: 2rem; color: var(--rb-muted); }
