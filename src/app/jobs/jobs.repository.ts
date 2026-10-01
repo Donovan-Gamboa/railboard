@@ -1,5 +1,6 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import Database from '@tauri-apps/plugin-sql';
+import { ImportJob } from '../import/old-jobs';
 import { Job, JobDraft } from './job';
 import { DRAFT_COLUMNS, DuplicateJobNumberError, JobDbRow, draftParams, fromDbRow, isUniqueJobNumberError } from './job-db';
 
@@ -17,6 +18,12 @@ export const DB_LOADER = new InjectionToken<() => Promise<SqlDb>>('DB_LOADER', {
 
 const PLACEHOLDERS = DRAFT_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');
 const ASSIGNMENTS = DRAFT_COLUMNS.map((c, i) => `${c} = $${i + 1}`).join(', ');
+
+const IMPORT_COLUMNS = [
+  'job_number', 'name', 'phone', 'address', 'sign_off_date', 'production_date', 'price_cents', 'notes', 'status', 'completed_at',
+] as const;
+/** Rows per INSERT: 2000 × 10 columns stays under SQLite's 32,766 bound values, and one statement is atomic. */
+const IMPORT_CHUNK = 2000;
 
 /** The only place that runs SQL. */
 @Injectable({ providedIn: 'root' })
@@ -50,6 +57,24 @@ export class JobsRepository {
 
   async remove(id: number): Promise<void> {
     await (await this.db()).execute('DELETE FROM jobs WHERE id = $1', [id]);
+  }
+
+  /**
+   * Adds the file's jobs (spec §8). A job number already here is left exactly as it is,
+   * so running the same import again changes nothing.
+   */
+  async importJobs(jobs: readonly ImportJob[], today: string): Promise<void> {
+    const db = await this.db();
+    const width = IMPORT_COLUMNS.length;
+    for (let start = 0; start < jobs.length; start += IMPORT_CHUNK) {
+      const chunk = jobs.slice(start, start + IMPORT_CHUNK);
+      const values = chunk.map((_, r) => `(${IMPORT_COLUMNS.map((_, c) => `$${r * width + c + 1}`).join(', ')})`).join(', ');
+      const params = chunk.flatMap(({ draft: d, done }) => [
+        d.jobNumber, d.name, d.phone, d.address, d.signOffDate, d.productionDate, d.priceCents, d.notes,
+        done ? 'done' : 'open', done ? today : null,
+      ]);
+      await db.execute(`INSERT INTO jobs (${IMPORT_COLUMNS.join(', ')}) VALUES ${values} ON CONFLICT DO NOTHING`, params);
+    }
   }
 
   private db(): Promise<SqlDb> {

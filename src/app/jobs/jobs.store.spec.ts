@@ -11,6 +11,7 @@ class FakeRepo {
     this.jobs.push({ ...d, id: this.jobs.length + 1, status: 'open', completedAt: null });
   });
   update = vi.fn(async () => {});
+  importJobs = vi.fn(async () => {});
   setDone = vi.fn(async (id: number, done: boolean, today: string) => {
     const j = this.jobs.find((x) => x.id === id)!;
     j.status = done ? 'done' : 'open';
@@ -102,5 +103,12 @@ describe('JobsStore', () => {
     vi.setSystemTime(new Date(2026, 9, 1, 7, 0)); // next morning, no focus event
     await store.setDone(store.jobs()[0], true);
     expect(repo.setDone).toHaveBeenCalledWith(1, true, '2026-10-01');
+  });
+
+  it('writes an import with today as the import date, then reloads', async () => {
+    const file = [{ draft: makeJob({ jobNumber: '50001' }), done: true, standIn: false, row: 2 }];
+    await store.importJobs(file);
+    expect(repo.importJobs).toHaveBeenCalledWith(file, store.today());
+    expect(repo.list.mock.invocationCallOrder.at(-1)).toBeGreaterThan(repo.importJobs.mock.invocationCallOrder[0]);
   });
 });

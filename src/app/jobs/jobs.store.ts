@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { todayIso } from './dates';
 import { countByFilter, toRows, visibleRows } from './filters';
+import { ImportJob } from '../import/old-jobs';
 import { Filter, Job, JobDraft } from './job';
 import { JobsRepository } from './jobs.repository';
 
@@ -45,6 +46,12 @@ export class JobsStore {
 
   async remove(job: Job): Promise<void> {
     await this.repo.remove(job.id);
+    await this.load();
+  }
+
+  /** Writes an import, then reloads so the table shows it. */
+  async importJobs(jobs: readonly ImportJob[]): Promise<void> {
+    await this.repo.importJobs(jobs, this.today());
     await this.load();
   }
 }
