@@ -34,4 +34,19 @@ describe('Desktop', () => {
     await expect(new Desktop().backup('railboard-2026-09-30.db')).resolves.toContain('RailBoard Backups');
     expect(asked).toEqual([{ fileName: 'railboard-2026-09-30.db' }]);
   });
+
+  it('writes to the app log', async () => {
+    const lines: unknown[] = [];
+    mockIPC((cmd, args) => void (cmd === 'plugin:log|log' && lines.push((args as { message: string }).message)));
+    new Desktop().log('error', 'Could not load jobs: database is locked');
+    await vi.waitFor(() => expect(lines).toEqual(['Could not load jobs: database is locked']));
+  });
+
+  it('never throws when the log itself is broken', async () => {
+    mockIPC(() => {
+      throw new Error('log plugin missing');
+    });
+    expect(() => new Desktop().log('info', 'x')).not.toThrow();
+    await new Promise((r) => setTimeout(r)); // an unhandled rejection here would fail the run
+  });
 });

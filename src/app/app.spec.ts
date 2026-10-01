@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Desktop } from './desktop';
+import { errorToast } from './toasts';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 
@@ -26,6 +27,7 @@ describe('App', () => {
         canClose = guard;
       }),
       openUrl: vi.fn(),
+      log: vi.fn(),
       backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
     };
     arrange({ desktop, repo });
@@ -44,6 +46,19 @@ describe('App', () => {
   type Mocks = Awaited<ReturnType<typeof render>>;
 
   afterEach(() => vi.useRealTimers());
+
+  it('writes every error message to the app log', async () => {
+    const { desktop } = await render(undefined, ({ repo }) => repo.list.mockRejectedValue(new Error('database is locked')));
+    expect(desktop.log).toHaveBeenCalledWith('error', 'Could not load jobs: Error: database is locked');
+  });
+
+  it('keeps error text that can hold an address or a file name out of the log', async () => {
+    const { fixture, desktop } = await render();
+    // MessageService is provided by App itself, so ask App's injector.
+    fixture.debugElement.injector.get(MessageService).add(errorToast('Could not open Maps', 'no handler for https://maps.example/?q=1+Elm+St', false));
+    expect(desktop.log).toHaveBeenCalledWith('error', 'Could not open Maps');
+    expect(desktop.log.mock.calls.flat().join(' ')).not.toContain('Elm');
+  });
 
   it("backs up the database before loading jobs, named by today's local date", async () => {
     const { desktop, repo } = await render();

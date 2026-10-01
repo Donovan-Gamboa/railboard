@@ -188,6 +188,6 @@ export class JobPanel {
     if (!address) return;
     this.desktop
       .openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`)
-      .catch((e) => this.messages.add(errorToast('Could not open Maps', e)));
+      .catch((e) => this.messages.add(errorToast('Could not open Maps', e, false)));
   }
 }

@@ -201,7 +201,7 @@ describe('JobPanel', () => {
       severity: 'error',
       summary: 'Could not delete the job',
       detail: 'Try again. If it keeps happening, call Donovan.',
-      data: { details: 'Error: database is locked' },
+      data: { details: 'Error: database is locked', logDetails: true },
     }));
     expect(deleted).not.toHaveBeenCalled();
   });

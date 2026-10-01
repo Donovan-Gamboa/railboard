@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService, ToastMessageOptions } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
@@ -62,6 +63,15 @@ export class App implements OnInit {
   protected readonly floating = computed(() => this.narrow() && this.editing() !== null);
 
   constructor() {
+    // Every error message Dad sees is also in the log file, whoever raised it (spec §9).
+    this.messages.messageObserver.pipe(takeUntilDestroyed()).subscribe((shown) => {
+      for (const m of [shown].flat()) {
+        if (m.severity !== 'error') continue;
+        // logDetails false: the error text can hold an address or a file name, which the log never does.
+        const details = m.data?.logDetails === false ? '' : (m.data?.details ?? m.detail ?? '');
+        this.desktop.log('error', details ? `${m.summary}: ${details}` : `${m.summary}`);
+      }
+    });
     const onChange = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
     this.narrowQuery?.addEventListener('change', onChange);
     inject(DestroyRef).onDestroy(() => this.narrowQuery?.removeEventListener('change', onChange));

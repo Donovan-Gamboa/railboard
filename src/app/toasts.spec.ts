@@ -7,7 +7,7 @@ describe('errorToast', () => {
       summary: 'Could not save the job',
       detail: NEXT_STEP,
       sticky: true,
-      data: { details: 'Error: database is locked' },
+      data: { details: 'Error: database is locked', logDetails: true },
     });
   });
 });

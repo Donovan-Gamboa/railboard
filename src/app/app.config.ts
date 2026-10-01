@@ -1,7 +1,8 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideOptimus } from '@openng/optimus-ui/config';
 import { definePreset } from '@openng/optimus-ui-themes';
 import Aura from '@openng/optimus-ui-themes/aura';
+import { LoggingErrorHandler } from './error-logging';
 
 // One accent app-wide: blue, so green only ever means "On track".
 // Shade 700 (= --rb-accent) keeps white button text above 4.5:1; Aura's default 500 doesn't.
@@ -34,6 +35,7 @@ const RailBoardPreset = definePreset(Aura, {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: ErrorHandler, useClass: LoggingErrorHandler },
     provideOptimus({
       // Light only: the dark selector is a class we never add.
       theme: { preset: RailBoardPreset, options: { darkModeSelector: '.rb-dark' } },

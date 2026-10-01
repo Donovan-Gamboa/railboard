@@ -1,7 +1,22 @@
 mod backup;
 
 use tauri::Manager;
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_sql::{Migration, MigrationKind};
+
+fn log_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+  let mut targets = vec![Target::new(TargetKind::LogDir { file_name: Some("railboard".into()) })];
+  if cfg!(debug_assertions) {
+    targets.push(Target::new(TargetKind::Stdout));
+  }
+  tauri_plugin_log::Builder::new()
+    .targets(targets)
+    .level(log::LevelFilter::Info)
+    .max_file_size(1_000_000)
+    .rotation_strategy(RotationStrategy::KeepSome(5))
+    .timezone_strategy(TimezoneStrategy::UseLocal)
+    .build()
+}
 
 fn migrations() -> Vec<Migration> {
   vec![Migration {
@@ -29,6 +44,7 @@ async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Opt
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
+    .plugin(log_plugin())
     .plugin(tauri_plugin_opener::init())
     .plugin(
       tauri_plugin_sql::Builder::default()
@@ -37,13 +53,7 @@ pub fn run() {
     )
     .invoke_handler(tauri::generate_handler![backup_database])
     .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
+      log::info!("RailBoard {} started", app.package_info().version);
       Ok(())
     })
     .run(tauri::generate_context!())

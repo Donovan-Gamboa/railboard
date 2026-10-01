@@ -6,6 +6,6 @@
     "main"
   ],
   "permissions": [
-    "core:default", "core:window:allow-destroy", "sql:default", "sql:allow-execute", "opener:default"
+    "core:default", "core:window:allow-destroy", "sql:default", "sql:allow-execute", "opener:default", "log:default"
   ]
 }
