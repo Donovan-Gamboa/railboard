@@ -43,6 +43,14 @@ describe('JobPanel', () => {
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
 
+  it('tells screen readers which fields are required, and only those', async () => {
+    const { el } = await render();
+    const required = [...el.querySelectorAll<HTMLInputElement>('input, textarea')]
+      .filter((i) => i.required || i.getAttribute('aria-required') === 'true')
+      .map((i) => i.id);
+    expect(required).toEqual(['jobNumber', 'name', 'productionDate']);
+  });
+
   it('lets you leave without asking when nothing changed', async () => {
     const { fixture } = await render();
     const spy = vi.spyOn(confirmation, 'confirm');
