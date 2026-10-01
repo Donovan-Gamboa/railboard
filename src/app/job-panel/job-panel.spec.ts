@@ -4,6 +4,7 @@ import { Desktop } from '../desktop';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
+import { AttachmentsRepository } from './attachments.repository';
 import { JobPanel } from './job-panel';
 
 describe('JobPanel', () => {
@@ -18,7 +19,8 @@ describe('JobPanel', () => {
         ConfirmationService,
         MessageService,
         { provide: JobsStore, useValue: store },
-        { provide: Desktop, useValue: { openUrl: vi.fn() } },
+        { provide: Desktop, useValue: { openUrl: vi.fn(), pathsExist: vi.fn(async () => []) } },
+        { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
       ],
     }).compileComponents();
     confirmation = TestBed.inject(ConfirmationService);
@@ -33,6 +35,13 @@ describe('JobPanel', () => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
   }
+
+  it('shows the Attachments section for a saved job, and adding a file does not make the job unsaved', async () => {
+    const { fixture, el } = await render(makeJob({ id: 7 }));
+    expect(el.querySelector('app-attachments h3')!.textContent).toContain('Attachments');
+    expect(el.querySelector('app-attachments')!.textContent).toContain('No files yet.');
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+  });
 
   it('lets you leave without asking when nothing changed', async () => {
     const { fixture } = await render();

@@ -15,13 +15,14 @@ import { Job } from '../jobs/job';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
+import { Attachments } from './attachments';
 import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
 
 type DateField = 'signOffDate' | 'productionDate';
 
 @Component({
   selector: 'app-job-panel',
-  imports: [ReactiveFormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule],
+  imports: [ReactiveFormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule, Attachments],
   templateUrl: './job-panel.html',
   styleUrl: './job-panel.css',
   host: { '(keydown.escape)': 'onEscape($event)' },

@@ -69,6 +69,8 @@
         <label for="notes">Notes</label>
         <textarea pTextarea id="notes" formControlName="notes" rows="4"></textarea>
       </div>
+
+      <app-attachments class="field" [jobId]="job()?.id ?? null" />
     </div>
 
     <div class="buttons">

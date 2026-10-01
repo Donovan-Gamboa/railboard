@@ -1,0 +1,36 @@
+<section class="attachments" aria-labelledby="attachments-title">
+  <h3 id="attachments-title">Attachments</h3>
+  <p class="hint">Shortcuts to files on this laptop. RailBoard does not copy or move them.</p>
+  @if (jobId() === null) {
+    <p class="hint">Save the job first, then you can add files.</p>
+  } @else {
+    @if (files().length) {
+      <ul>
+        @for (file of files(); track file.id) {
+          <li [class.missing]="!file.found">
+            <div class="file">
+              <span class="name">{{ file.name }}</span>
+              <span class="folder">{{ file.folder }}</span>
+              @if (!file.found) {
+                <span class="not-found"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> File not found</span>
+                <span class="hint">It may have been moved, renamed or deleted.</span>
+              }
+            </div>
+            <div class="actions">
+              @if (file.found) {
+                <p-button type="button" label="Open" icon="pi pi-external-link" size="small" [ariaLabel]="'Open ' + file.name" (onClick)="open(file)" />
+                <p-button type="button" label="Show in folder" icon="pi pi-folder-open" size="small" severity="secondary" [outlined]="true" [ariaLabel]="'Show ' + file.name + ' in its folder'" (onClick)="showInFolder(file)" />
+              } @else {
+                <p-button type="button" label="Find it again…" icon="pi pi-search" size="small" [ariaLabel]="'Find ' + file.name + ' again'" (onClick)="findAgain(file)" />
+              }
+              <p-button type="button" label="Remove" icon="pi pi-times" size="small" severity="danger" [text]="true" [ariaLabel]="'Remove the shortcut to ' + file.name" (onClick)="askRemove(file)" />
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="hint">No files yet.</p>
+    }
+    <p-button type="button" label="Add file…" icon="pi pi-paperclip" severity="secondary" [outlined]="true" (onClick)="add()" />
+  }
+</section>

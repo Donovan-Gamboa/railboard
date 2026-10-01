@@ -4,6 +4,7 @@ import { App } from './app';
 import { Mock } from 'vitest';
 import { DatabaseStatus, Desktop } from './desktop';
 import { errorToast } from './toasts';
+import { AttachmentsRepository } from './job-panel/attachments.repository';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 import { SettingsRepository } from './settings/settings.repository';
@@ -34,6 +35,7 @@ describe('App', () => {
       backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
       databaseStatus: vi.fn(async (): Promise<DatabaseStatus> => ({ state: 'ok', latestBackup: null })),
       restoreLatestBackup: vi.fn(async (_stamp: string) => '2026-09-28'),
+      pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     arrange({ desktop, repo, settingsRepo });
@@ -43,6 +45,7 @@ describe('App', () => {
         { provide: JobsRepository, useValue: repo },
         { provide: Desktop, useValue: desktop },
         { provide: SettingsRepository, useValue: settingsRepo },
+        { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);

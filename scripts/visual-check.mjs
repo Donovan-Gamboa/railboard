@@ -2,6 +2,7 @@
 // Run `npm run tauri dev` with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 first.
 // `node scripts/visual-check.mjs --seed` only adds the demo jobs and leaves them.
 import { existsSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const OUT = 'docs/screenshots';
@@ -43,6 +44,11 @@ for (const [num, name, phone, prod] of demo) {
     'INSERT INTO jobs (job_number, name, phone, address, production_date, price_cents) VALUES ($1,$2,$3,$4,$5,$6)',
     [num, name, phone, '123 Front St, Plainfield, NJ', prod, 250000],
   );
+}
+// M2: two shortcuts on DEMO-1, one to a file that is there and one, with a long path, to a file that isn't.
+const [{ id: demoId }] = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT id FROM jobs WHERE job_number = 'DEMO-1'", values: [] }));
+for (const path of [resolve('scripts/visual-check.mjs'), String.raw`C:\Users\Dad\Documents\Railing Contracts 2026\Plainfield\a-very-long-folder-name-to-check-wrapping\signed-contract-front-porch-railing.pdf`]) {
+  await sql('INSERT INTO attachments (job_id, path) VALUES ($1, $2)', [demoId, path]);
 }
 await page.reload();
 await page.waitForSelector('tr.job-row');
@@ -109,6 +115,19 @@ for (const size of ['normal', 'extra-large']) {
     console.log(`${size} @ ${width}: Days column right edge = ${daysRight}`);
     await page.click('app-job-panel button[aria-label="Close"]');
   }
+  // M2: Attachments under Notes, beside the table and as the narrow drawer.
+  const suffix = size === 'normal' ? '' : '-xl';
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.click('tr.job-row:has-text("DEMO-1") .name-btn');
+  await page.waitForSelector('app-attachments li');
+  await page.locator('app-attachments').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/m2-attachments${suffix}.png` });
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.locator('app-attachments').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/m2-attachments-narrow${suffix}.png` });
+  const wide = await page.evaluate(() => { const f = document.querySelector('app-job-panel .fields'); return f.scrollWidth - f.clientWidth; });
+  console.log(`${size}: attachments push the panel sideways by ${wide}px`);
+  await page.click('app-job-panel button[aria-label="Close"]');
   await page.click('.topbar button:has-text("Settings")');
   await page.waitForSelector('.p-dialog');
   await page.waitForTimeout(400);
