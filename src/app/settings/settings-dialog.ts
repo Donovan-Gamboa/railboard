@@ -1,13 +1,16 @@
-import { Component, inject, model, output, signal } from '@angular/core';
+import { Component, effect, inject, model, output, signal, untracked } from '@angular/core';
 import { MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Desktop } from '../desktop';
 import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJobsFile } from '../import/old-jobs';
 import { todayIso } from '../jobs/dates';
 import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
 import { SettingsStore, TEXT_SIZES, TextSize } from './settings.store';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface Preview extends ImportPreview {
   fileName: string;
@@ -18,7 +21,7 @@ interface Preview extends ImportPreview {
 
 @Component({
   selector: 'app-settings-dialog',
-  imports: [ButtonModule, DialogModule],
+  imports: [ButtonModule, DialogModule, InputTextModule],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.css',
 })
@@ -90,6 +93,36 @@ export class SettingsDialog {
       await this.settings.setTextSize(size);
     } catch (e) {
       this.messages.add(errorToast('Could not save the text size', e));
+    }
+  }
+
+  protected readonly email = signal('');
+  protected readonly emailError = signal(false);
+  protected readonly emailStatus = signal('');
+
+  constructor() {
+    // Opening the dialog starts from what is saved, not from an abandoned edit.
+    effect(() => {
+      if (this.visible()) {
+        // Untracked: saving changes bossEmail, and that must not wipe the "Saved." just shown.
+        this.email.set(untracked(this.settings.bossEmail));
+        this.emailError.set(false);
+        this.emailStatus.set('');
+      }
+    });
+  }
+
+  protected async saveEmail(): Promise<void> {
+    const email = this.email().trim();
+    this.emailStatus.set('');
+    this.emailError.set(email !== '' && !EMAIL.test(email));
+    if (this.emailError()) return;
+    try {
+      await this.settings.setBossEmail(email);
+      this.email.set(email);
+      this.emailStatus.set(email ? 'Saved.' : 'Email removed.');
+    } catch (e) {
+      this.messages.add(errorToast('Could not save the email', e));
     }
   }
 

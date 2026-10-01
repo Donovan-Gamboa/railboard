@@ -83,6 +83,7 @@ await page.setViewportSize({ width: 900, height: 800 });
 await page.waitForSelector('tr.job-row');
 await page.click('.topbar button:has-text("Settings")');
 await page.waitForSelector('.p-dialog');
+await page.waitForTimeout(400); // the dialog fades in
 await page.screenshot({ path: `${OUT}/m2-settings.png` });
 if (existsSync('private/jobs.xlsx')) {
   await page.setInputFiles('.p-dialog input[type="file"]', 'private/jobs.xlsx');
@@ -108,6 +109,12 @@ for (const size of ['normal', 'extra-large']) {
     console.log(`${size} @ ${width}: Days column right edge = ${daysRight}`);
     await page.click('app-job-panel button[aria-label="Close"]');
   }
+  await page.click('.topbar button:has-text("Settings")');
+  await page.waitForSelector('.p-dialog');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/m2-settings-${size}.png` });
+  await page.click('.p-dialog-close-button');
+  await page.waitForSelector('.p-dialog', { state: 'detached' });
 }
 await sql("DELETE FROM settings WHERE key = 'textSize'");
 if (saved.length) await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1)", [saved[0].value]);

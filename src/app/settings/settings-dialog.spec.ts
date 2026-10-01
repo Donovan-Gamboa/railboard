@@ -8,6 +8,7 @@ import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
 import { SettingsDialog } from './settings-dialog';
 import { SettingsRepository } from './settings.repository';
+import { SettingsStore } from './settings.store';
 
 const HEAD = ['Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status'];
 const GOOD = [
@@ -25,7 +26,7 @@ function xlsx(rows: unknown[][], name = 'jobs.xlsx'): File {
 }
 
 describe('SettingsDialog', () => {
-  async function render(arrange: (m: { desktop: Mocks['desktop']; repo: Mocks['repo'] }) => void = () => {}) {
+  async function render(arrange: (m: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo'] }) => void = () => {}) {
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 21, 0)); // 9 pm local: still the 30th
@@ -33,7 +34,7 @@ describe('SettingsDialog', () => {
     const j1 = makeJob({ id: 1, jobNumber: 'j1', name: 'Bo Diaz', phone: '', address: '', signOffDate: null, productionDate: '2026-09-11', priceCents: 90000 });
     const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[], _today: string) => {}) };
     const desktop = { backup: vi.fn(async (_name: string): Promise<string | null> => 'C:\\backups\\x.db'), log: vi.fn() };
-    arrange({ desktop, repo });
+    arrange({ desktop, repo, settingsRepo });
     await TestBed.configureTestingModule({
       imports: [SettingsDialog],
       providers: [MessageService, { provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: desktop }, { provide: SettingsRepository, useValue: settingsRepo }],
@@ -41,6 +42,7 @@ describe('SettingsDialog', () => {
     const fixture = TestBed.createComponent(SettingsDialog);
     fixture.componentRef.setInput('visible', true);
     await TestBed.inject(JobsStore).load();
+    await TestBed.inject(SettingsStore).load();
     await fixture.whenStable();
     const add = vi.spyOn(TestBed.inject(MessageService), 'add');
     const body = () => document.querySelector('.p-dialog')!.textContent!.replace(/\s+/g, ' ');
@@ -188,5 +190,45 @@ describe('SettingsDialog', () => {
     await choose(xlsx([HEAD]));
     expect(body()).toContain('There are no jobs to import in this file.');
     expect([...document.querySelectorAll('.p-dialog button')].some((b) => b.textContent!.includes('Import 0'))).toBe(false);
+  });
+
+  describe("boss's email", () => {
+    const field = () => document.querySelector<HTMLInputElement>('.p-dialog #boss-email')!;
+    const type = (value: string) => {
+      field().value = value;
+      field().dispatchEvent(new Event('input'));
+    };
+
+    it('shows the saved address', async () => {
+      await render(({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ bossEmail: 'boss@example.com' }));
+      expect(field().value).toBe('boss@example.com');
+      expect(field().labels![0].textContent).toContain("Boss's email");
+    });
+
+    it('saves a trimmed address and says so', async () => {
+      const { click, settingsRepo, body } = await render();
+      type('  boss@example.com ');
+      await click('Save email');
+      expect(settingsRepo.set).toHaveBeenCalledWith('bossEmail', 'boss@example.com');
+      expect(body()).toContain('Saved.');
+    });
+
+    it.each(['boss', 'boss@', 'boss@example', 'a b@example.com'])('explains what is wrong with "%s" beside the field and saves nothing', async (typed) => {
+      const { click, settingsRepo } = await render();
+      type(typed);
+      await click('Save email');
+      const error = document.getElementById(field().getAttribute('aria-describedby')!.split(' ').at(-1)!)!;
+      expect(error.textContent).toContain('name@example.com');
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect(settingsRepo.set).not.toHaveBeenCalled();
+    });
+
+    it('lets the address be removed', async () => {
+      const { click, settingsRepo, body } = await render(({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ bossEmail: 'boss@example.com' }));
+      type('');
+      await click('Save email');
+      expect(settingsRepo.set).toHaveBeenCalledWith('bossEmail', '');
+      expect(body()).toContain('Email removed.');
+    });
   });
 });

@@ -65,6 +65,28 @@
         }
       </fieldset>
     </section>
+    <section>
+      <label class="field-label" for="boss-email">Boss's email</label>
+      <p class="hint" id="boss-email-hint">The weekly report is addressed to this email.</p>
+      <div class="email-row">
+        <input
+          pInputText
+          id="boss-email"
+          type="email"
+          autocomplete="off"
+          [value]="email()"
+          (input)="email.set($any($event.target).value)"
+          (keydown.enter)="saveEmail()"
+          [attr.aria-invalid]="emailError() ? 'true' : null"
+          [attr.aria-describedby]="emailError() ? 'boss-email-hint boss-email-error' : 'boss-email-hint'"
+        />
+        <p-button label="Save email" icon="pi pi-save" [outlined]="true" (onClick)="saveEmail()" />
+      </div>
+      @if (emailError()) {
+        <p class="field-error" id="boss-email-error"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> That doesn't look like an email address. It should look like name&#64;example.com.</p>
+      }
+      <p class="field-status" role="status">{{ emailStatus() }}</p>
+    </section>
     <section aria-labelledby="backups-title">
       <h3 id="backups-title">Backups</h3>
       <p>RailBoard backs up your jobs every time it opens, into Documents\RailBoard Backups. Each backup comes with a copy you can open in Excel.</p>
