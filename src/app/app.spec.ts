@@ -368,6 +368,37 @@ describe('App', () => {
     expect(document.querySelector('.p-dialog')?.textContent ?? '').not.toContain('Bring in jobs');
   });
 
+  describe('Ctrl+F while the panel floats over the table', () => {
+    const narrow = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const ctrlF = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, cancelable: true }));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('closes the drawer and puts the cursor in search', async () => {
+      narrow();
+      const { fixture, el } = await render();
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      ctrlF();
+      await vi.waitFor(() => expect(el.querySelector('app-job-panel')).toBeNull());
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('input[type="search"]')));
+    });
+
+    it('asks first when the job has unsaved changes, and stays put on Keep editing', async () => {
+      narrow();
+      const { fixture, el } = await render();
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      const name = el.querySelector('#name') as HTMLInputElement;
+      name.value = 'Changed';
+      name.dispatchEvent(new Event('input'));
+      ctrlF();
+      await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-reject-button')).not.toBeNull());
+      (document.querySelector('.p-confirmdialog-reject-button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+    });
+  });
+
   describe("when the jobs file won't open", () => {
     const damaged = ({ desktop }: { desktop: { databaseStatus: Mock } }) =>
       desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' });

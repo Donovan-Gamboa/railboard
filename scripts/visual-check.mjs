@@ -120,6 +120,34 @@ await sql("DELETE FROM settings WHERE key = 'textSize'");
 if (saved.length) await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1)", [saved[0].value]);
 await page.reload();
 
+// M2 / P3-a: every focusable control shows a 3px ring.
+async function ring(selector, label) {
+  await page.keyboard.press('Shift'); // after a mouse click, focus() alone is not :focus-visible
+  const width = await page.evaluate((s) => {
+    const el = document.querySelector(s);
+    el.focus({ focusVisible: true });
+    const cs = getComputedStyle(el);
+    return cs.outlineStyle === 'none' ? '0px' : cs.outlineWidth;
+  }, selector);
+  console.log(`focus ring ${width === '3px' ? 'OK  ' : 'FAIL'} ${width}  ${label}`);
+}
+await page.setViewportSize({ width: 1400, height: 900 });
+await page.waitForSelector('tr.job-row');
+await ring('.topbar button', 'Add Job (Optimus button)');
+await page.screenshot({ path: `${OUT}/m2-focus-ring.png`, clip: { x: 1000, y: 0, width: 400, height: 80 } });
+await ring('.chip', 'filter chip');
+await ring('tr.job-row .name-btn', 'job name');
+await page.click('tr.job-row .name-btn');
+await page.waitForSelector('app-job-panel');
+await ring('#panel-title', 'panel title');
+await ring('app-job-panel button[aria-label="Close"]', 'panel Close');
+await page.click('app-job-panel button[aria-label="Close"]');
+await page.click('tr.job-row:has-text("DEMO-1") td.done-col');
+await page.waitForSelector('.p-toast-message');
+await ring('.p-toast-close-button', 'toast X');
+await page.click('.p-toast-message button:has-text("Undo")');
+await page.waitForTimeout(500);
+
 await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
 // setViewportSize outlives the CDP connection. A plain clear from a new session is a no-op,
 // so take the override over (0 = native size) and then clear it to refill the real window.

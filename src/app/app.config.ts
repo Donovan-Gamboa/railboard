@@ -9,6 +9,8 @@ import { LoggingErrorHandler } from './error-logging';
 // The same reason moves danger buttons and success toast text to shade 700.
 const RailBoardPreset = definePreset(Aura, {
   semantic: {
+    // Same ring as our own controls (.chip, .name-btn): 3px, --rb-focus. Aura's default is a 1px ring.
+    focusRing: { width: '3px', style: 'solid', color: '#2563eb', offset: '2px', shadow: 'none' },
     primary: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((n) => [n, `{blue.${n}}`])),
     colorScheme: {
       light: { primary: { color: '{blue.700}', contrastColor: '#ffffff', hoverColor: '{blue.800}', activeColor: '{blue.900}' } },

@@ -141,9 +141,16 @@ export class App implements OnInit {
     return this.run('Could not save that', () => this.settings.setRestoredFrom(''));
   }
 
-  protected focusSearch(event: Event): void {
-    event.preventDefault();
+  protected async focusSearch(event: Event): Promise<void> {
+    event.preventDefault(); // before any await, or the webview's own Find opens
     if (this.dbProblem()) return;
+    if (this.floating()) {
+      // The drawer makes the toolbar inert, so leave the drawer first (asking about unsaved changes).
+      if (!(await this.canLeavePanel())) return;
+      this.editing.set(null);
+      afterNextRender(() => focusAfterDialog(() => this.searchBox().nativeElement.focus()), { injector: this.injector });
+      return;
+    }
     this.searchBox().nativeElement.focus();
   }
 
