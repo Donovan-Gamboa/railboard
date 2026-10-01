@@ -239,7 +239,8 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
 3. **Report**: summary builder, PDF, Email Report.
 4. **Flexibility**: custom fields; column show/hide/reorder persisted.
 5. **Shipping**:
-   - F&C branding, About, Report a problem
+   - F&C branding
+   - a Help button next to Settings, opening one page (added 2026-10-01): how to add, change, find and finish a job and undo; what the colours mean; where the backups are and how to get one back; Report a problem; About
    - updater signing keys (kept out of git) and the GitHub Releases pipeline
    - NSIS installer
    - first real install with dad
