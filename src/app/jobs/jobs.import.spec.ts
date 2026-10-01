@@ -38,38 +38,38 @@ describe('JobsRepository.importJobs', () => {
     repo = TestBed.inject(JobsRepository);
   });
 
-  it('adds new jobs, stamping done ones with the import date', async () => {
-    await repo.importJobs([job('50001'), job('50002', {}, { done: true })], '2026-09-30');
+  it('adds new jobs; done ones get no finish date, because the old file does not have one', async () => {
+    await repo.importJobs([job('50001'), job('50002', {}, { done: true })]);
     expect(await find('50001')).toMatchObject({ status: 'open', completedAt: null, priceCents: 240000 });
-    expect(await find('50002')).toMatchObject({ status: 'done', completedAt: '2026-09-30' });
+    expect(await find('50002')).toMatchObject({ status: 'done', completedAt: null });
   });
 
   it('never changes a job that is already in RailBoard, whatever the case of its number', async () => {
     await repo.create(job('a50').draft);
     const before = await repo.list();
-    await repo.importJobs([job('A50', { name: 'Someone Else', priceCents: 1, notes: 'from the file' }, { done: true })], '2026-09-30');
+    await repo.importJobs([job('A50', { name: 'Someone Else', priceCents: 1, notes: 'from the file' }, { done: true })]);
     expect(await repo.list()).toEqual(before);
   });
 
   it('adds only the missing jobs when the same file is imported again', async () => {
     const file = [job('50001'), job('50002', {}, { done: true }), job('OLD-4', {}, { standIn: true })];
-    await repo.importJobs(file.slice(0, 2), '2026-09-30');
+    await repo.importJobs(file.slice(0, 2));
     const first = await repo.list();
-    await repo.importJobs(file, '2026-10-05');
+    await repo.importJobs(file);
     const second = await repo.list();
     expect(second).toHaveLength(3);
     expect(second.filter((j) => j.jobNumber !== 'OLD-4')).toEqual(first.filter((j) => j.jobNumber !== 'OLD-4'));
-    await repo.importJobs(file, '2026-10-06');
+    await repo.importJobs(file);
     expect(await repo.list()).toEqual(second);
   });
 
   it('imports more rows than fit in one statement', async () => {
-    await repo.importJobs(Array.from({ length: 2001 }, (_, i) => job(`N${i}`)), '2026-09-30');
+    await repo.importJobs(Array.from({ length: 2001 }, (_, i) => job(`N${i}`)));
     expect(await repo.list()).toHaveLength(2001);
   });
 
   it('does nothing for an empty file', async () => {
-    await repo.importJobs([], '2026-09-30');
+    await repo.importJobs([]);
     expect(await repo.list()).toEqual([]);
   });
 });

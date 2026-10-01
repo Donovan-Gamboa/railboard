@@ -105,10 +105,10 @@ describe('JobsStore', () => {
     expect(repo.setDone).toHaveBeenCalledWith(1, true, '2026-10-01');
   });
 
-  it('writes an import with today as the import date, then reloads', async () => {
+  it('writes an import, then reloads', async () => {
     const file = [{ draft: makeJob({ jobNumber: '50001' }), done: true, standIn: false, row: 2 }];
     await store.importJobs(file);
-    expect(repo.importJobs).toHaveBeenCalledWith(file, store.today());
+    expect(repo.importJobs).toHaveBeenCalledWith(file);
     expect(repo.list.mock.invocationCallOrder.at(-1)).toBeGreaterThan(repo.importJobs.mock.invocationCallOrder[0]);
   });
 });

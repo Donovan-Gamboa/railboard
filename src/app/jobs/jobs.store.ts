@@ -51,7 +51,7 @@ export class JobsStore {
 
   /** Writes an import, then reloads so the table shows it. */
   async importJobs(jobs: readonly ImportJob[]): Promise<void> {
-    await this.repo.importJobs(jobs, this.today());
+    await this.repo.importJobs(jobs);
     await this.load();
   }
 }

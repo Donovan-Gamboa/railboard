@@ -4,15 +4,19 @@ import { makeJob } from '../jobs/testing';
 import { JobTable } from './job-table';
 
 describe('JobTable', () => {
-  async function render() {
+  async function render(jobs = [makeJob({ id: 2, jobNumber: 'J2', productionDate: '2026-09-01' })]) {
     const fixture = TestBed.createComponent(JobTable);
-    fixture.componentRef.setInput(
-      'rows',
-      toRows([makeJob({ id: 2, jobNumber: 'J2', productionDate: '2026-09-01' })], '2026-09-30'),
-    );
+    fixture.componentRef.setInput('rows', toRows(jobs, '2026-09-30'));
     await fixture.whenStable();
     return fixture;
   }
+
+  it('shows Done without a number when the finish date is not known', async () => {
+    const el: HTMLElement = (await render([makeJob({ id: 3, jobNumber: 'J3', productionDate: '2023-11-17', status: 'done', completedAt: null })])).nativeElement;
+    const pill = el.querySelector('tr.job-row .days-pill')!;
+    expect(pill.querySelector('.days-num')).toBeNull();
+    expect(pill.textContent!.trim()).toBe('Done');
+  });
 
   it('shows days as a big number with its level label', async () => {
     const el: HTMLElement = (await render()).nativeElement;

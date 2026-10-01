@@ -10,17 +10,18 @@ export const LEVEL_LABEL: Record<Level, string> = {
   'on-track': 'On track',
 };
 
+/** null for a done job with no finish date (imported from the old file, which has none): any number would be made up. */
 export function daysInShop(
   job: Pick<Job, 'status' | 'completedAt' | 'productionDate'>,
   today: string,
-): number {
-  const end = job.status === 'done' && job.completedAt ? job.completedAt : today;
-  return Math.max(0, daysBetween(job.productionDate, end));
+): number | null {
+  const end = job.status === 'done' ? job.completedAt : today;
+  return end ? Math.max(0, daysBetween(job.productionDate, end)) : null;
 }
 
 export function levelOf(job: Job, today: string): Level | null {
   if (job.status === 'done') return null;
-  const days = daysInShop(job, today);
+  const days = daysBetween(job.productionDate, today);
   if (days >= VERY_LATE_AFTER_DAYS) return 'very-late';
   return days >= LATE_AFTER_DAYS ? 'late' : 'on-track';
 }

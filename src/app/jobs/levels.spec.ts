@@ -13,6 +13,12 @@ describe('daysInShop', () => {
     expect(daysInShop(job, '2026-12-01')).toBe(10);
   });
 
+  // Jobs imported as done: the old Excel file has no finish date, so any number would be made up.
+  it('has no number for a done job whose finish date is not known', () => {
+    const job = makeJob({ productionDate: '2023-11-17', status: 'done', completedAt: null });
+    expect(daysInShop(job, TODAY)).toBeNull();
+  });
+
   it('is never negative for a production date in the future', () => {
     expect(daysInShop(makeJob({ productionDate: '2026-10-05' }), TODAY)).toBe(0);
   });

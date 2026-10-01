@@ -22,7 +22,8 @@ export type JobDraft = Omit<Job, 'id' | 'status' | 'completedAt'>;
 export type Level = 'very-late' | 'late' | 'on-track';
 
 export interface JobRow extends Job {
-  days: number;
+  /** null for a done job whose finish date is not known. */
+  days: number | null;
   /** null for done jobs. */
   level: Level | null;
 }

@@ -287,6 +287,11 @@ describe('JobPanel', () => {
     expect(el.querySelector('.done-note')!.textContent).toContain('Done on 09/20/2026');
   });
 
+  it('says a done job has no finish date on record instead of showing an empty date', async () => {
+    const { el } = await render(makeJob({ status: 'done', completedAt: null }));
+    expect(el.querySelector('.done-note')!.textContent!.trim()).toBe('Done (finish date not recorded)');
+  });
+
   it('shows no done line for an open job', async () => {
     const { el } = await render();
     expect(el.querySelector('.done-note')).toBeNull();

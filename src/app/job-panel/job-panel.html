@@ -4,7 +4,7 @@
     <p-button icon="pi pi-times" [text]="true" [rounded]="true" ariaLabel="Close" (onClick)="cancel()" />
   </header>
   @if (job()?.status === 'done') {
-    <p class="done-note"><i class="pi pi-check-circle" aria-hidden="true"></i> Done on {{ formatDate(job()!.completedAt) }}</p>
+    <p class="done-note"><i class="pi pi-check-circle" aria-hidden="true"></i> Done{{ job()!.completedAt ? ' on ' + formatDate(job()!.completedAt) : ' (finish date not recorded)' }}</p>
   }
 
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="form">

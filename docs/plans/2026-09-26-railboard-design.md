@@ -70,7 +70,7 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 **attachments**: `id, job_id (deleted with its job), path, added_at`.
 An attachment is a **shortcut**: RailBoard remembers where the file is and never copies, moves or deletes it. The file stays wherever Dad keeps it (Documents, Desktop, a USB scan folder).
 
-**Days in Shop** = (`completed_at` or today) − `production_date`. It freezes when the job is done.
+**Days in Shop** = (`completed_at` or today) − `production_date`. It freezes when the job is done. A done job with no `completed_at` (imported as Done) shows "Done" with no number.
 
 **Levels** apply to open jobs only and are identical on screen, in the email, and in the PDF. When more than one matches, the highest level wins:
 
@@ -189,7 +189,7 @@ Location → address, Production Date, Price, Notes, Job Number, Status).
 - **Phone** is optional. A clean 10-digit number (a leading `1` dropped) is stored as digits. A phone that is just the row's job number becomes blank. Anything else is kept as typed, trimmed.
 - **Location**: the placeholder `Enter location here` becomes blank.
 - Notes are kept as typed (they mix Spanish and English).
-- For jobs already Done, `completed_at` is unknown and set to the import date (the Days in Shop number for old Done jobs is approximate).
+- For jobs already Done, `completed_at` is unknown and stays empty: the table shows "Done" with no Days in Shop number, and the panel says the finish date was not recorded. (Changed 2026-10-01: stamping the import date showed made-up numbers like 1049.)
 - `install_by` starts blank and `no_limit` starts off. Donovan and his dad tick "No 3-week limit" on builder jobs after the import.
 - Tests use made-up rows that copy each of these patterns. The real file is never committed (customer data).
 

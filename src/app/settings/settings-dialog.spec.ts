@@ -32,7 +32,7 @@ describe('SettingsDialog', () => {
     vi.setSystemTime(new Date(2026, 8, 30, 21, 0)); // 9 pm local: still the 30th
     // Already in RailBoard: the file's J1, the same except that the file says Done.
     const j1 = makeJob({ id: 1, jobNumber: 'j1', name: 'Bo Diaz', phone: '', address: '', signOffDate: null, productionDate: '2026-09-11', priceCents: 90000 });
-    const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[], _today: string) => {}) };
+    const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[]) => {}) };
     const desktop = { backup: vi.fn(async (_name: string): Promise<string | null> => 'C:\\backups\\x.db'), log: vi.fn() };
     arrange({ desktop, repo, settingsRepo });
     await TestBed.configureTestingModule({

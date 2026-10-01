@@ -67,7 +67,9 @@
       <td class="col-price num">{{ formatPrice(row.priceCents) }}</td>
       <td>
         <span class="days-pill" [attr.data-level]="row.level ?? 'done'">
-          <strong class="days-num">{{ row.days }}</strong>
+          @if (row.days !== null) {
+            <strong class="days-num">{{ row.days }}</strong>
+          }
           <span class="days-label">{{ levelText(row) }}</span>
         </span>
       </td>
