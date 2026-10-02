@@ -565,6 +565,13 @@ describe('App', () => {
       expect(desktop.log).toHaveBeenCalledWith('info', 'report: 2 open, 0 very late, 1 late');
     });
 
+    it('keeps the next step on screen until Dad closes it: the email and the folder open on top of it', async () => {
+      const { fixture, el } = await render();
+      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      await clickReport(fixture, el);
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Report ready', sticky: true }));
+    });
+
     it('still makes the report with no boss email saved, and says where to add it', async () => {
       const { fixture, el, desktop } = await render();
       await clickReport(fixture, el);

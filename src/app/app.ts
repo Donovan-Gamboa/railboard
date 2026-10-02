@@ -253,7 +253,7 @@ export class App implements OnInit {
         severity: 'success',
         summary: 'Report ready',
         detail: `Drag the selected PDF into the email, then press Send.${this.settings.bossEmail() ? '' : " Add the boss's email in Settings to fill in the address next time."}`,
-        life: 20000,
+        sticky: true, // the email and the folder open on top of the app: the next step must still be here when Dad comes back
       });
     } catch (e) {
       // false: the error can carry the email link, which holds customer names.
