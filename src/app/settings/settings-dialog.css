@@ -16,3 +16,13 @@ p { margin: 0 0 0.75rem; }
 .email-row input { flex: 1 1 16rem; }
 .field-error { color: var(--rb-error); font-weight: 600; margin-top: 0.5rem; }
 .field-status { min-height: 1.5rem; margin: 0.5rem 0 0; }
+/* One row per column: name on the left, its buttons on the right; the buttons drop under the name when there is no room. */
+.columns { list-style: none; margin: 0 0 1rem; padding: 0; }
+.columns li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rb-border); }
+.column-name { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; flex: 1 1 12rem; cursor: pointer; }
+.column-name input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--rb-accent); }
+.column-name input:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; }
+.column-label { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.column-note { display: block; color: var(--rb-muted); font-size: 0.95rem; }
+.column-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.actions { flex-wrap: wrap; }

@@ -146,6 +146,21 @@ for (const size of ['normal', 'extra-large']) {
   await page.waitForSelector('.p-dialog');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/m2-settings-${size}.png` });
+  // M4: Columns and fields fits the dialog, and the Reset question opens above it.
+  await page.click('.p-dialog button:has-text("Change columns")');
+  await page.waitForSelector('#columns-title');
+  const dialogWide = await page.evaluate(() => { const c = document.querySelector('.p-dialog-content'); return c.scrollWidth - c.clientWidth; });
+  if (dialogWide > 1) throw new Error(`Columns and fields scrolls sideways at ${size}`);
+  await page.screenshot({ path: `${OUT}/m4-columns-${size}.png` });
+  await page.click('.p-dialog button:has-text("Reset to the usual layout")');
+  await page.waitForSelector('.p-confirmdialog');
+  await page.waitForTimeout(400);
+  const onTop = await page.evaluate(() => { const b = [...document.querySelectorAll('.p-confirmdialog button')].find((x) => x.textContent.includes('Keep my layout')); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+  if (!onTop) throw new Error(`The Reset question is behind the Settings dialog at ${size}`);
+  await page.screenshot({ path: `${OUT}/m4-columns-reset-${size}.png` });
+  await page.click('.p-confirmdialog button:has-text("Keep my layout")');
+  await page.waitForSelector('.p-confirmdialog', { state: 'detached' });
+  await page.click('.p-dialog button:has-text("Back to Settings")');
   await page.click('.p-dialog-close-button');
   await page.waitForSelector('.p-dialog', { state: 'detached' });
   // M4: many columns ticked. The table may scroll sideways now; Days in shop must stay in view.

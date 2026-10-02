@@ -53,6 +53,37 @@
         <p-button label="Cancel" [outlined]="true" [disabled]="importing()" (onClick)="cancelPreview()" />
       </div>
     </section>
+  } @else if (columnsView()) {
+    <section aria-labelledby="columns-title">
+      <h3 id="columns-title" tabindex="-1">Columns and fields</h3>
+      <p class="hint">Tick what the table shows. Move up puts a column further left. Changes are saved as you make them.</p>
+      <ul class="columns">
+        @for (c of fields.columns(); track c.key) {
+          <li [attr.data-column]="c.key">
+            <label class="column-name">
+              <input type="checkbox" [checked]="c.shown" [disabled]="c.locked" (change)="setShown(c.key, $any($event.target).checked)" />
+              <span>
+                <span class="column-label">{{ c.label }}</span>
+                @if (c.locked) {
+                  <span class="column-note">Always shown</span>
+                } @else if (c.field; as f) {
+                  <span class="column-note">Your field: {{ fieldTypes[f.type] }}</span>
+                }
+              </span>
+            </label>
+            <span class="column-actions">
+              <p-button class="move-up" label="Move up" icon="pi pi-arrow-up" [outlined]="true" [disabled]="$first" [ariaLabel]="'Move up, ' + c.label" (onClick)="move(c, -1)" />
+              <p-button class="move-down" label="Move down" icon="pi pi-arrow-down" [outlined]="true" [disabled]="$last" [ariaLabel]="'Move down, ' + c.label" (onClick)="move(c, 1)" />
+            </span>
+          </li>
+        }
+      </ul>
+      <p class="sr-only" role="status">{{ announce() }}</p>
+      <div class="actions">
+        <p-button label="Back to Settings" icon="pi pi-arrow-left" (onClick)="backToSettings()" />
+        <p-button label="Reset to the usual layout" icon="pi pi-refresh" [outlined]="true" (onClick)="askReset()" />
+      </div>
+    </section>
   } @else {
     <section>
       <fieldset class="sizes">
@@ -86,6 +117,11 @@
         <p class="field-error" id="boss-email-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> That doesn't look like an email address. It should look like name&#64;example.com.</p>
       }
       <p class="field-status" role="status">{{ emailStatus() }}</p>
+    </section>
+    <section aria-labelledby="columns-section-title">
+      <h3 id="columns-section-title">Columns and fields</h3>
+      <p>Choose what the table shows and in what order, and add your own fields to a job.</p>
+      <p-button #columnsButton label="Change columns…" icon="pi pi-table" [outlined]="true" (onClick)="openColumns()" />
     </section>
     <section aria-labelledby="backups-title">
       <h3 id="backups-title">Backups</h3>

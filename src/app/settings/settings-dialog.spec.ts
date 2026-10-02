@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import * as XLSX from 'xlsx';
 import { Desktop } from '../desktop';
 import { ImportJob } from '../import/old-jobs';
+import { ColumnChoice } from '../jobs/columns';
+import { CustomField, FieldType } from '../jobs/custom-fields';
+import { CustomFieldsRepository } from '../jobs/custom-fields.repository';
+import { FieldsStore } from '../jobs/fields.store';
 import { JobsRepository } from '../jobs/jobs.repository';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
@@ -26,7 +30,7 @@ function xlsx(rows: unknown[][], name = 'jobs.xlsx'): File {
 }
 
 describe('SettingsDialog', () => {
-  async function render(arrange: (m: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo'] }) => void = () => {}) {
+  async function render(arrange: (m: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo'] }) => void = () => {}) {
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 21, 0)); // 9 pm local: still the 30th
@@ -34,15 +38,23 @@ describe('SettingsDialog', () => {
     const j1 = makeJob({ id: 1, jobNumber: 'j1', name: 'Bo Diaz', phone: '', address: '', signOffDate: null, productionDate: '2026-09-11', priceCents: 90000 });
     const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[]) => {}) };
     const desktop = { backup: vi.fn(async (_name: string): Promise<string | null> => 'C:\\backups\\x.db'), log: vi.fn() };
-    arrange({ desktop, repo, settingsRepo });
+    const fieldsRepo = {
+      list: vi.fn(async (): Promise<CustomField[]> => [{ id: 1, label: 'Colour', type: 'text' }]),
+      add: vi.fn(async (_label: string, _type: FieldType) => {}),
+      rename: vi.fn(async (_id: number, _label: string) => {}),
+      countUsed: vi.fn(async (_id: number) => 0),
+      remove: vi.fn(async (_id: number) => {}),
+    };
+    arrange({ desktop, repo, settingsRepo, fieldsRepo });
     await TestBed.configureTestingModule({
       imports: [SettingsDialog],
-      providers: [MessageService, { provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: desktop }, { provide: SettingsRepository, useValue: settingsRepo }],
+      providers: [MessageService, ConfirmationService, { provide: CustomFieldsRepository, useValue: fieldsRepo }, { provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: desktop }, { provide: SettingsRepository, useValue: settingsRepo }],
     }).compileComponents();
     const fixture = TestBed.createComponent(SettingsDialog);
     fixture.componentRef.setInput('visible', true);
     await TestBed.inject(JobsStore).load();
     await TestBed.inject(SettingsStore).load();
+    await TestBed.inject(FieldsStore).load();
     await fixture.whenStable();
     const add = vi.spyOn(TestBed.inject(MessageService), 'add');
     const body = () => document.querySelector('.p-dialog')!.textContent!.replace(/\s+/g, ' ');
@@ -61,7 +73,7 @@ describe('SettingsDialog', () => {
       });
       await fixture.whenStable();
     };
-    return { fixture, repo, desktop, settingsRepo, add, body, click, choose };
+    return { fixture, repo, desktop, settingsRepo, fieldsRepo, add, body, click, choose };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
@@ -247,6 +259,108 @@ describe('SettingsDialog', () => {
       await click('Save email');
       expect(settingsRepo.set).toHaveBeenCalledWith('bossEmail', '');
       expect(body()).toContain('Email removed.');
+    });
+  });
+
+  const rowOf = (key: string) => document.querySelector<HTMLElement>(`.p-dialog li[data-column="${key}"]`)!;
+  const rowButton = (key: string, label: string) => [...rowOf(key).querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes(label))!;
+  const order = () => [...document.querySelectorAll<HTMLElement>('.p-dialog li[data-column]')].map((li) => li.dataset['column']);
+  const savedColumns = (settingsRepo: Mocks['settingsRepo']) => JSON.parse(settingsRepo.set.mock.calls.filter((c) => c[0] === 'columns').at(-1)![1]) as ColumnChoice[];
+
+  describe('Columns and fields', () => {
+    it('opens from Settings with the cursor on its heading, and goes back to the button that opened it', async () => {
+      const { click, body } = await render();
+      await click('Change columns');
+      expect(body()).toContain('Columns and fields');
+      expect(body()).not.toContain('Text size');
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
+      await click('Back to Settings');
+      expect(body()).toContain('Text size');
+      await vi.waitFor(() => expect(document.activeElement!.textContent).toContain('Change columns'));
+    });
+
+    it('lists every column in order, says which are always shown, and names the kind of a custom field', async () => {
+      const { click } = await render();
+      await click('Change columns');
+      expect(order()).toEqual(['done', 'jobNumber', 'name', 'phone', 'address', 'productionDate', 'priceCents', 'signOffDate', 'notes', 'custom:1', 'days']);
+      const name = rowOf('name');
+      expect(name.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+      expect(name.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled).toBe(true);
+      expect(name.textContent).toContain('Always shown');
+      expect(rowOf('custom:1').textContent).toContain('Your field: Text');
+      expect(rowOf('custom:1').querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+      expect(rowButton('done', 'Move up').disabled).toBe(true);
+      expect(rowButton('days', 'Move down').disabled).toBe(true);
+      expect(rowButton('phone', 'Move up').getAttribute('aria-label')).toBe('Move up, Phone');
+    });
+
+    it('saves a tick at once', async () => {
+      const { click, fixture, settingsRepo } = await render();
+      await click('Change columns');
+      const box = rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      expect(savedColumns(settingsRepo).find((c) => c.key === 'notes')).toEqual({ key: 'notes', shown: true });
+    });
+
+    it('moves a column, keeps the cursor on the button, and says where the column is now', async () => {
+      const { click, fixture, settingsRepo } = await render();
+      await click('Change columns');
+      rowButton('phone', 'Move up').click();
+      await fixture.whenStable();
+      expect(order().slice(2, 4)).toEqual(['phone', 'name']);
+      expect(savedColumns(settingsRepo).map((c) => c.key).slice(2, 4)).toEqual(['phone', 'name']);
+      expect(document.querySelector('.p-dialog [role="status"].sr-only')!.textContent).toContain('Phone moved up. 3 of 11.');
+      await vi.waitFor(() => expect(document.activeElement).toBe(rowButton('phone', 'Move up')));
+    });
+
+    it('moves the cursor to the other button when a column reaches the top', async () => {
+      const { click, fixture } = await render();
+      await click('Change columns');
+      rowButton('jobNumber', 'Move up').click();
+      await fixture.whenStable();
+      expect(rowButton('jobNumber', 'Move up').disabled).toBe(true);
+      await vi.waitFor(() => expect(document.activeElement).toBe(rowButton('jobNumber', 'Move down')));
+    });
+
+    it('goes back to the usual layout only after a yes, and keeps the fields', async () => {
+      const { click, fixture, settingsRepo, fieldsRepo } = await render(({ settingsRepo }) => {
+        settingsRepo.all.mockResolvedValue({ columns: '[{"key":"days","shown":true},{"key":"phone","shown":false}]' });
+      });
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      await click('Change columns');
+      expect(order().slice(-2)).toEqual(['days', 'phone']);
+      confirm.mockImplementationOnce(() => TestBed.inject(ConfirmationService));
+      await click('Reset to the usual layout');
+      expect(settingsRepo.set).not.toHaveBeenCalledWith('columns', expect.anything());
+      expect(confirm.mock.calls[0][0].message).toContain('Your own fields and everything typed in them stay.');
+      confirm.mockImplementationOnce((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
+      await click('Reset to the usual layout');
+      await fixture.whenStable();
+      expect(settingsRepo.set).toHaveBeenCalledWith('columns', '[]');
+      expect(order().at(-1)).toBe('days');
+      expect(order()).toContain('custom:1');
+      expect(fieldsRepo.remove).not.toHaveBeenCalled();
+    });
+
+    it('says so, and leaves the list alone, when a change cannot be saved', async () => {
+      const { click, fixture, add } = await render(({ settingsRepo }) => {
+        settingsRepo.set.mockRejectedValue('disk full');
+      });
+      await click('Change columns');
+      rowButton('phone', 'Move up').click();
+      await fixture.whenStable();
+      expect(order().slice(2, 4)).toEqual(['name', 'phone']);
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not save the columns' }));
+    });
+
+    it('opens on the Settings page the next time, not on the columns', async () => {
+      const { click, fixture, body } = await render();
+      await click('Change columns');
+      fixture.componentInstance['onHide']();
+      await fixture.whenStable();
+      expect(body()).toContain('Text size');
     });
   });
 });

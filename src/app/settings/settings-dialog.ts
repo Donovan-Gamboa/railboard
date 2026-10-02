@@ -1,11 +1,14 @@
 import { Component, ElementRef, Injector, afterNextRender, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Desktop } from '../desktop';
 import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJobsFile } from '../import/old-jobs';
+import { Column, moveColumn, toChoices } from '../jobs/columns';
+import { FIELD_TYPES } from '../jobs/custom-fields';
 import { todayIso } from '../jobs/dates';
+import { FieldsStore } from '../jobs/fields.store';
 import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
 import { SettingsStore, TEXT_SIZES, TextSize } from './settings.store';
@@ -161,7 +164,77 @@ export class SettingsDialog {
     }
   }
 
+  protected readonly fields = inject(FieldsStore);
+  private readonly confirmation = inject(ConfirmationService);
+  protected readonly fieldTypes = FIELD_TYPES;
+
+  /** True = the dialog shows Columns and fields instead of the Settings page. */
+  protected readonly columnsView = signal(false);
+  /** Read out politely after a change that the eye can see but a screen reader cannot. */
+  protected readonly announce = signal('');
+  private readonly columnsButton = viewChild('columnsButton', { read: ElementRef<HTMLElement> });
+
+  protected openColumns(): void {
+    this.announce.set('');
+    this.columnsView.set(true);
+    afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+  }
+
+  /** Back to Settings, with the keyboard on the button that opened the screen. */
+  protected backToSettings(): void {
+    this.columnsView.set(false);
+    afterNextRender(() => this.columnsButton()?.nativeElement.querySelector('button')?.focus(), { injector: this.injector });
+  }
+
+  /** Changes are saved as they are made; false = it could not be saved and nothing changed. */
+  private async saveColumns(columns: Column[]): Promise<boolean> {
+    try {
+      await this.settings.setColumns(toChoices(columns));
+      return true;
+    } catch (e) {
+      this.messages.add(errorToast('Could not save the columns', e));
+      return false;
+    }
+  }
+
+  protected async setShown(key: string, shown: boolean): Promise<void> {
+    await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c)));
+  }
+
+  protected async move(column: Column, by: -1 | 1): Promise<void> {
+    const moved = moveColumn(this.fields.columns(), column.key, by);
+    if (!(await this.saveColumns(moved))) return;
+    const at = moved.findIndex((c) => c.key === column.key);
+    this.announce.set(`${column.label} moved ${by < 0 ? 'up' : 'down'}. ${at + 1} of ${moved.length}.`);
+    // The cursor stays on the button that was pressed; at either end that button is off, so it goes to the other one.
+    afterNextRender(
+      () => {
+        const row = document.querySelector(`li[data-column="${column.key}"]`);
+        const pressed = row?.querySelector<HTMLButtonElement>(by < 0 ? '.move-up button' : '.move-down button');
+        const other = row?.querySelector<HTMLButtonElement>(by < 0 ? '.move-down button' : '.move-up button');
+        (pressed && !pressed.disabled ? pressed : other)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected askReset(): void {
+    this.confirmation.confirm({
+      header: 'Reset to the usual layout?',
+      message: 'The table goes back to the usual columns in the usual order. Your own fields and everything typed in them stay.',
+      icon: 'pi pi-refresh',
+      acceptButtonProps: { label: 'Reset the layout' },
+      rejectButtonProps: { label: 'Keep my layout', severity: 'secondary', outlined: true },
+      accept: async () => {
+        if (!(await this.saveColumns([]))) return;
+        this.announce.set('The table is back to the usual layout.');
+        afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+      },
+    });
+  }
+
   protected onHide(): void {
+    this.columnsView.set(false);
     this.preview.set(null);
     this.closed.emit();
   }
