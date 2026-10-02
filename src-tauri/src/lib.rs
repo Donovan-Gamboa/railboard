@@ -106,7 +106,7 @@ fn is_report_name(name: &str) -> bool {
 
 fn write_report(dir: &std::path::Path, file_name: &str, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
   if !is_report_name(file_name) {
-    return Err(format!("not a report file name: {file_name}"));
+    return Err("not a report file name".into());
   }
   if !bytes.starts_with(b"%PDF") {
     return Err("not a PDF".into());
@@ -179,7 +179,8 @@ mod tests {
   fn refuses_a_name_or_content_that_is_not_a_report() {
     let dir = reports_dir("report-bad");
     for name in ["..\\..\\evil.pdf", "Job status 2026-10-01 1432.exe", "Job status ..\\x 1432.pdf", "report.pdf", "Job status 2026-10-01 1432.pdf\\x.pdf"] {
-      assert!(write_report(&dir, name, b"%PDF-1.3").is_err(), "{name}");
+      // The error goes to the log: it must not carry whatever the window sent as a name.
+      assert_eq!(write_report(&dir, name, b"%PDF-1.3").unwrap_err(), "not a report file name", "{name}");
     }
     assert!(write_report(&dir, "Job status 2026-10-01 1432.pdf", b"MZ not a pdf").is_err());
     assert!(!dir.exists()); // nothing was written, not even the folder
