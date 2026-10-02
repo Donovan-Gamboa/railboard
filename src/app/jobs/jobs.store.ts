@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { todayIso } from './dates';
+import { FieldsStore } from './fields.store';
 import { countByFilter, toRows, visibleRows } from './filters';
 import { ImportJob } from '../import/old-jobs';
 import { Filter, Job, JobDraft } from './job';
@@ -8,6 +9,7 @@ import { JobsRepository } from './jobs.repository';
 @Injectable({ providedIn: 'root' })
 export class JobsStore {
   private readonly repo = inject(JobsRepository);
+  private readonly fields = inject(FieldsStore);
 
   readonly jobs = signal<Job[]>([]);
   readonly filter = signal<Filter>('open');
@@ -15,11 +17,11 @@ export class JobsStore {
   readonly today = signal(todayIso());
 
   readonly rows = computed(() => toRows(this.jobs(), this.today()));
-  readonly visible = computed(() => visibleRows(this.rows(), this.filter(), this.search()));
+  readonly visible = computed(() => visibleRows(this.rows(), this.filter(), this.search(), this.fields.fields()));
   readonly searching = computed(() => this.search().trim() !== '');
   /** Search matches the chip hides, so an empty list never reads as "the job is gone". */
   readonly hiddenMatches = computed(() =>
-    this.searching() ? visibleRows(this.rows(), 'all', this.search()).length - this.visible().length : 0,
+    this.searching() ? visibleRows(this.rows(), 'all', this.search(), this.fields.fields()).length - this.visible().length : 0,
   );
   readonly counts = computed(() => countByFilter(this.rows()));
 

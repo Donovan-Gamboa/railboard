@@ -1,3 +1,4 @@
+import { CustomField, customText } from './custom-fields';
 import { digitsOnly, formatPhone } from './format';
 import { Filter, Job, JobRow } from './job';
 import { LEVEL_LABEL, daysInShop, levelOf } from './levels';
@@ -26,17 +27,19 @@ export function matchesFilter(row: JobRow, filter: Filter): boolean {
   }
 }
 
-export function matchesSearch(row: JobRow, query: string): boolean {
+export function matchesSearch(row: JobRow, query: string, fields: CustomField[] = []): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const text = [row.jobNumber, row.name, row.address, row.notes, formatPhone(row.phone)].join(' ').toLowerCase();
+  // Yes or No is left out: typing "no" would match almost every job.
+  const custom = fields.filter((f) => f.type !== 'yesno').map((f) => customText(f, row.custom[f.id]));
+  const text = [row.jobNumber, row.name, row.address, row.notes, formatPhone(row.phone), ...custom].join(' ').toLowerCase();
   if (text.includes(q)) return true;
   const qDigits = digitsOnly(q);
   return qDigits.length >= 3 && row.phone.includes(qDigits);
 }
 
-export function visibleRows(rows: JobRow[], filter: Filter, query: string): JobRow[] {
-  return rows.filter((r) => matchesFilter(r, filter) && matchesSearch(r, query));
+export function visibleRows(rows: JobRow[], filter: Filter, query: string, fields: CustomField[] = []): JobRow[] {
+  return rows.filter((r) => matchesFilter(r, filter) && matchesSearch(r, query, fields));
 }
 
 export function countByFilter(rows: JobRow[]): Record<Filter, number> {

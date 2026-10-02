@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { FieldsStore } from './fields.store';
 import { Job, JobDraft } from './job';
 import { JobsRepository } from './jobs.repository';
 import { JobsStore } from './jobs.store';
@@ -117,5 +118,15 @@ describe('JobsStore', () => {
     await store.importJobs(file);
     expect(repo.importJobs).toHaveBeenCalledWith(file);
     expect(repo.list.mock.invocationCallOrder.at(-1)).toBeGreaterThan(repo.importJobs.mock.invocationCallOrder[0]);
+  });
+
+  it('searches in the custom fields that exist', async () => {
+    repo.jobs = [makeJob({ custom: { '1': 'Bronze' } })];
+    TestBed.inject(FieldsStore).fields.set([{ id: 1, label: 'Colour', type: 'text' }]);
+    await store.load();
+    store.search.set('bronze');
+    expect(store.visible().length).toBe(1);
+    TestBed.inject(FieldsStore).fields.set([]);
+    expect(store.visible().length).toBe(0);
   });
 });

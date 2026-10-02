@@ -1,3 +1,4 @@
+import { CustomField } from './custom-fields';
 import { countByFilter, matchesSearch, toRows, visibleRows } from './filters';
 import { makeJob } from './testing';
 
@@ -51,5 +52,28 @@ describe('filters', () => {
   it('ignores surrounding spaces and empty searches', () => {
     expect(ids('all', '  bob ')).toEqual([2]);
     expect(ids('all', '   ')).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  describe('custom fields', () => {
+    const fields: CustomField[] = [
+      { id: 1, label: 'Colour', type: 'text' },
+      { id: 2, label: 'Posts', type: 'number' },
+      { id: 3, label: 'Inspection', type: 'date' },
+      { id: 4, label: 'Gate', type: 'yesno' },
+    ];
+    const row = toRows([makeJob({ custom: { '1': 'Bronze', '2': 14, '3': '2026-09-20', '4': true, '77': 'orphan' } })], '2026-09-30')[0];
+
+    it('finds a job by its custom text, number or date', () => {
+      expect(matchesSearch(row, 'bronze', fields)).toBe(true);
+      expect(matchesSearch(row, '14', fields)).toBe(true);
+      expect(matchesSearch(row, '09/20/2026', fields)).toBe(true);
+      expect(matchesSearch(row, 'silver', fields)).toBe(false);
+    });
+
+    it('does not look in Yes or No fields, or in values whose field is gone', () => {
+      expect(matchesSearch(row, 'yes', fields)).toBe(false);
+      expect(matchesSearch(row, 'orphan', fields)).toBe(false);
+      expect(matchesSearch(row, 'bronze')).toBe(false);
+    });
   });
 });
