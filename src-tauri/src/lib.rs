@@ -92,6 +92,43 @@ fn paths_exist(paths: Vec<String>) -> Vec<bool> {
   paths.iter().map(|p| std::path::Path::new(p).is_file()).collect()
 }
 
+/// `Job status YYYY-MM-DD HHMM.pdf` and nothing else: the name comes from the window and becomes a file in Documents.
+fn is_report_name(name: &str) -> bool {
+  name.strip_prefix("Job status ").and_then(|rest| rest.strip_suffix(".pdf")).is_some_and(|stamp| {
+    stamp.len() == 15
+      && stamp.bytes().enumerate().all(|(i, b)| match i {
+        4 | 7 => b == b'-',
+        10 => b == b' ',
+        _ => b.is_ascii_digit(),
+      })
+  })
+}
+
+fn write_report(dir: &std::path::Path, file_name: &str, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
+  if !is_report_name(file_name) {
+    return Err(format!("not a report file name: {file_name}"));
+  }
+  if !bytes.starts_with(b"%PDF") {
+    return Err("not a PDF".into());
+  }
+  std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+  let path = dir.join(file_name);
+  std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+  Ok(path)
+}
+
+/// Writes the report to Documents\RailBoard Reports and gives its full path (spec §6).
+#[tauri::command]
+async fn save_report(app: tauri::AppHandle, file_name: String, bytes: Vec<u8>) -> Result<String, String> {
+  let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("RailBoard Reports");
+  let result = write_report(&dir, &file_name, &bytes);
+  match &result {
+    Ok(_) => log::info!("report saved: {file_name}"),
+    Err(e) => log::error!("report not saved: {e}"),
+  }
+  result.map(|path| path.display().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -110,7 +147,7 @@ pub fn run() {
         .add_migrations("sqlite:railboard.db", migrations())
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![backup_database, database_status, restore_latest_backup, paths_exist])
+    .invoke_handler(tauri::generate_handler![backup_database, database_status, restore_latest_backup, paths_exist, save_report])
     .setup(|app| {
       log::info!("RailBoard {} started", app.package_info().version);
       Ok(())
@@ -121,8 +158,39 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-  use super::paths_exist;
+  use super::{paths_exist, write_report};
   use sqlx::{Connection, SqliteConnection};
+
+  fn reports_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("railboard-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+  }
+
+  #[test]
+  fn saves_a_report_and_makes_the_folder() {
+    let dir = reports_dir("report");
+    let path = write_report(&dir, "Job status 2026-10-01 1432.pdf", b"%PDF-1.3 made up").unwrap();
+    assert_eq!(path, dir.join("Job status 2026-10-01 1432.pdf"));
+    assert_eq!(std::fs::read(path).unwrap(), b"%PDF-1.3 made up");
+  }
+
+  #[test]
+  fn refuses_a_name_or_content_that_is_not_a_report() {
+    let dir = reports_dir("report-bad");
+    for name in ["..\\..\\evil.pdf", "Job status 2026-10-01 1432.exe", "Job status ..\\x 1432.pdf", "report.pdf", "Job status 2026-10-01 1432.pdf\\x.pdf"] {
+      assert!(write_report(&dir, name, b"%PDF-1.3").is_err(), "{name}");
+    }
+    assert!(write_report(&dir, "Job status 2026-10-01 1432.pdf", b"MZ not a pdf").is_err());
+    assert!(!dir.exists()); // nothing was written, not even the folder
+  }
+
+  #[test]
+  fn says_so_when_the_file_cannot_be_written() {
+    let dir = reports_dir("report-locked");
+    std::fs::create_dir_all(dir.join("Job status 2026-10-01 1432.pdf")).unwrap(); // stands in for a file another program holds
+    assert!(write_report(&dir, "Job status 2026-10-01 1432.pdf", b"%PDF-1.3").is_err());
+  }
 
   #[test]
   fn tells_which_files_are_still_there() {

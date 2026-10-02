@@ -69,4 +69,9 @@ export class Desktop {
   pathsExist(paths: string[]): Promise<boolean[]> {
     return invoke<boolean[]>('paths_exist', { paths });
   }
+
+  /** Writes the report PDF to Documents\RailBoard Reports and gives its full path. */
+  saveReport(fileName: string, pdf: Uint8Array): Promise<string> {
+    return invoke<string>('save_report', { fileName, bytes: Array.from(pdf) });
+  }
 }
