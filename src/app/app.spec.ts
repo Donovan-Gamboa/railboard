@@ -7,6 +7,7 @@ import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
+import { ReportPdf } from './report/report-pdf';
 import { SettingsRepository } from './settings/settings.repository';
 
 describe('App', () => {
@@ -36,8 +37,11 @@ describe('App', () => {
       databaseStatus: vi.fn(async (): Promise<DatabaseStatus> => ({ state: 'ok', latestBackup: null })),
       restoreLatestBackup: vi.fn(async (_stamp: string) => '2026-09-28'),
       pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
+      saveReport: vi.fn(async (fileName: string, _pdf: Uint8Array) => `C:\\Users\\Dad\\Documents\\RailBoard Reports\\${fileName}`),
+      showInFolder: vi.fn(async (_path: string) => {}),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
+    const pdf = { render: vi.fn(async (_doc: Record<string, unknown>) => new Uint8Array([0x25, 0x50, 0x44, 0x46])) };
     arrange({ desktop, repo, settingsRepo });
     await TestBed.configureTestingModule({
       imports: [App],
@@ -46,11 +50,12 @@ describe('App', () => {
         { provide: Desktop, useValue: desktop },
         { provide: SettingsRepository, useValue: settingsRepo },
         { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
+        { provide: ReportPdf, useValue: pdf },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, canClose: () => canClose() };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, pdf, canClose: () => canClose() };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
@@ -531,6 +536,74 @@ describe('App', () => {
       const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockRejectedValue('no such command'));
       expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
       await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not check the jobs file'));
+    });
+  });
+
+  describe('Email Report', () => {
+    const clickReport = async (fixture: Mocks['fixture'], el: HTMLElement) => {
+      [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!.click();
+      await fixture.whenStable();
+    };
+    const summaries = (el: HTMLElement) => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+
+    it('sits between Add Job and Settings', async () => {
+      const { el } = await render();
+      expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Add Job', 'Email Report', 'Settings']);
+    });
+
+    it('saves the PDF, opens an email to the boss, shows the file, and says what to do next', async () => {
+      const { fixture, el, desktop, pdf } = await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ bossEmail: 'boss@example.com' }));
+      await clickReport(fixture, el);
+      expect(pdf.render).toHaveBeenCalledWith(expect.objectContaining({ pageOrientation: 'landscape' }));
+      expect(desktop.saveReport).toHaveBeenCalledWith('Job status 2026-09-30 0900.pdf', expect.any(Uint8Array));
+      const url = desktop.openUrl.mock.calls[0][0] as string;
+      expect(url.startsWith('mailto:boss@example.com?subject=Job%20status%20%E2%80%93%2009%2F30%2F2026&body=2%20open%20jobs')).toBe(true);
+      expect(desktop.showInFolder).toHaveBeenCalledWith('C:\\Users\\Dad\\Documents\\RailBoard Reports\\Job status 2026-09-30 0900.pdf');
+      await vi.waitFor(() => expect(summaries(el)).toEqual(['Report ready']));
+      expect(el.querySelector('.p-toast-detail')!.textContent).toContain('Drag the selected PDF into the email, then press Send.');
+      // Counts only in the log: no names.
+      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 2 open, 0 very late, 1 late');
+    });
+
+    it('still makes the report with no boss email saved, and says where to add it', async () => {
+      const { fixture, el, desktop } = await render();
+      await clickReport(fixture, el);
+      expect((desktop.openUrl.mock.calls[0][0] as string).startsWith('mailto:?subject=')).toBe(true);
+      await vi.waitFor(() => expect(el.querySelector('.p-toast-detail')!.textContent).toContain("Add the boss's email in Settings"));
+    });
+
+    it('opens no email when the PDF cannot be saved, and says so', async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) => desktop.saveReport.mockRejectedValue('Access is denied.'));
+      await clickReport(fixture, el);
+      expect(desktop.openUrl).not.toHaveBeenCalled();
+      expect(desktop.showInFolder).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(summaries(el)).toEqual(['Could not make the report']));
+    });
+
+    it('keeps customer names out of the log when the email cannot be opened', async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) =>
+        desktop.openUrl.mockImplementation(async (url: string) => {
+          throw new Error(`cannot open ${url}`);
+        }),
+      );
+      await clickReport(fixture, el);
+      await vi.waitFor(() => expect(summaries(el)).toEqual(['Could not make the report']));
+      expect(desktop.log).toHaveBeenCalledWith('error', 'Could not make the report');
+      expect(desktop.log.mock.calls.flat().join(' ')).not.toContain('Bob');
+    });
+
+    it('makes one report when the button is clicked twice', async () => {
+      const { fixture, el, desktop } = await render();
+      const button = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!;
+      button.click();
+      button.click();
+      await fixture.whenStable();
+      expect(desktop.saveReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not offered while the jobs cannot be opened', async () => {
+      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: null }));
+      expect(el.querySelector('.topbar')!.textContent).not.toContain('Email Report');
     });
   });
 });

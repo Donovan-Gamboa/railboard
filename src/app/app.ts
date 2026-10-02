@@ -16,6 +16,8 @@ import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { formatDate } from './jobs/format';
 import { Job } from './jobs/job';
 import { JobsStore } from './jobs/jobs.store';
+import { buildReport, reportFileName, reportMailto } from './report/report';
+import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
 import { errorToast } from './toasts';
@@ -44,6 +46,7 @@ export class App implements OnInit {
   private readonly desktop = inject(Desktop);
   protected readonly settings = inject(SettingsStore);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly reportPdf = inject(ReportPdf);
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
@@ -231,6 +234,33 @@ export class App implements OnInit {
   protected onSettingsClosed(): void {
     const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.topbar button')].at(-1);
     afterNextRender(() => focusAfterDialog(() => button?.focus()), { injector: this.injector });
+  }
+
+  protected readonly reporting = signal(false);
+
+  /** Spec §6: the PDF first (no email without its attachment), then the email, then the folder with the PDF selected. */
+  protected async emailReport(): Promise<void> {
+    if (this.reporting()) return;
+    this.reporting.set(true);
+    try {
+      this.store.refreshToday(); // the window may have kept focus overnight
+      const report = buildReport(this.store.rows(), this.store.today());
+      const path = await this.desktop.saveReport(reportFileName(new Date()), await this.reportPdf.render(reportDocument(report)));
+      await this.desktop.openUrl(reportMailto(this.settings.bossEmail(), report));
+      await this.desktop.showInFolder(path);
+      this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late`);
+      this.messages.add({
+        severity: 'success',
+        summary: 'Report ready',
+        detail: `Drag the selected PDF into the email, then press Send.${this.settings.bossEmail() ? '' : " Add the boss's email in Settings to fill in the address next time."}`,
+        life: 20000,
+      });
+    } catch (e) {
+      // false: the error can carry the email link, which holds customer names.
+      this.messages.add(errorToast('Could not make the report', e, false));
+    } finally {
+      this.reporting.set(false);
+    }
   }
 
   protected canLeavePanel(): Promise<boolean> {
