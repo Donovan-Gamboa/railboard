@@ -4,7 +4,7 @@
       <h3 id="import-preview-title" tabindex="-1">Import from {{ p.fileName }}</h3>
       @if (p.toAdd.length) {
         <p>
-          {{ p.toAdd.length }} jobs to add.
+          {{ jobsWord(p.toAdd.length) }} to add.
           @if (p.alreadyHere) {
             {{ p.alreadyHere }} already in RailBoard (they will not be changed).
           }
@@ -48,9 +48,9 @@
       }
       <div class="actions">
         @if (p.toAdd.length) {
-          <p-button [label]="'Import ' + p.toAdd.length + ' jobs'" icon="pi pi-check" [loading]="importing()" (onClick)="runImport()" />
+          <p-button [label]="'Import ' + jobsWord(p.toAdd.length)" icon="pi pi-check" [loading]="importing()" (onClick)="runImport()" />
         }
-        <p-button label="Cancel" [outlined]="true" [disabled]="importing()" (onClick)="preview.set(null)" />
+        <p-button label="Cancel" [outlined]="true" [disabled]="importing()" (onClick)="cancelPreview()" />
       </div>
     </section>
   } @else {
@@ -67,7 +67,7 @@
     </section>
     <section>
       <label class="field-label" for="boss-email">Boss's email</label>
-      <p class="hint" id="boss-email-hint">The weekly report is addressed to this email.</p>
+      <p class="hint" id="boss-email-hint">Email Report is addressed to this email, for example name&#64;example.com.</p>
       <div class="email-row">
         <input
           pInputText
@@ -96,7 +96,7 @@
       <h3 id="import-title">Bring in jobs from the old app</h3>
       <p>Pick the jobs.xlsx file from the old app. You'll see what will happen before anything changes.</p>
       <input #file type="file" accept=".xlsx,.xls" hidden (change)="fileChosen(file)" />
-      <p-button label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" (onClick)="file.click()" />
+      <p-button #importButton label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" (onClick)="file.click()" />
     </section>
   }
 </p-dialog>

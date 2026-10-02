@@ -1,4 +1,4 @@
-import { Component, Injector, afterNextRender, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
 import { MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
@@ -58,6 +58,19 @@ export class SettingsDialog {
     }
   }
 
+  private readonly importButton = viewChild('importButton', { read: ElementRef<HTMLElement> });
+
+  /** Back to Settings, with the keyboard on the button that opened the preview. */
+  protected cancelPreview(): void {
+    this.preview.set(null);
+    afterNextRender(() => this.importButton()?.nativeElement.querySelector('button')?.focus(), { injector: this.injector });
+  }
+
+  /** "1 job", "2 jobs". */
+  protected jobsWord(n: number): string {
+    return n === 1 ? '1 job' : `${n} jobs`;
+  }
+
   protected async runImport(): Promise<void> {
     const p = this.preview();
     if (!p || !p.toAdd.length || this.importing()) return;
@@ -80,7 +93,7 @@ export class SettingsDialog {
       }
       // Counts only: the log never holds customer data.
       this.desktop.log('info', `import: ${p.toAdd.length} added, ${p.alreadyHere} already here (${p.differences.length} differences), ${p.attention.length} to check, ${p.plan.skipped.length} skipped, ${p.plan.merged} merged`);
-      this.messages.add({ severity: 'success', summary: `Imported ${p.toAdd.length} jobs` });
+      this.messages.add({ severity: 'success', summary: `Imported ${this.jobsWord(p.toAdd.length)}` });
       this.preview.set(null);
       this.visible.set(false);
     } finally {

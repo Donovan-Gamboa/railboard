@@ -39,7 +39,10 @@ pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Resu
     let _ = std::fs::remove_file(&tmp);
     return Err(e.to_string());
   }
-  std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+  if let Err(e) = std::fs::rename(&tmp, &target) {
+    let _ = std::fs::remove_file(&tmp);
+    return Err(e.to_string());
+  }
   // The Excel copy is a convenience: if it can't be written (it is open in Excel), the backup itself still stands.
   if let Err(e) = write_csv(&target, &target.with_extension("csv")).await {
     log::warn!("backup csv not written: {e}");
@@ -60,6 +63,14 @@ fn prune(dir: &Path, keep: usize) -> std::io::Result<()> {
   for old in names.iter().skip(keep) {
     std::fs::remove_file(dir.join(old))?;
     let _ = std::fs::remove_file(dir.join(old).with_extension("csv")); // its Excel copy, if it has one
+  }
+  // An Excel copy whose backup is gone (its own delete failed earlier) goes too. Other .csv files are not ours.
+  for path in std::fs::read_dir(dir)?.filter_map(|e| Some(e.ok()?.path())) {
+    let db = path.with_extension("db");
+    let ours = path.extension().is_some_and(|e| e == "csv") && db.file_name().and_then(|n| n.to_str()).is_some_and(is_backup_name);
+    if ours && !db.exists() {
+      let _ = std::fs::remove_file(&path);
+    }
   }
   Ok(())
 }
@@ -440,6 +451,31 @@ mod tests {
     add_row(&db).await;
     std::fs::create_dir_all(out.join("railboard-2026-01-01.db")).unwrap(); // a folder cannot be deleted as a file
     assert_eq!(backup(&db, &out, "railboard-2026-09-30.db", 1).await, Ok(Some(out.join("railboard-2026-09-30.db"))));
+  }
+
+  #[tokio::test]
+  async fn a_backup_that_cannot_take_its_place_leaves_no_temp_file() {
+    let dir = temp_dir("rename-fails");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    add_row(&db).await;
+    std::fs::create_dir_all(out.join("railboard-2026-09-30.db")).unwrap(); // a folder sits where the backup goes
+    assert!(backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.is_err());
+    assert!(!out.join("railboard-2026-09-30.db.tmp").exists());
+  }
+
+  #[tokio::test]
+  async fn an_excel_copy_whose_backup_is_gone_is_cleared_and_other_csv_files_stay() {
+    let dir = temp_dir("csv-orphan");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    std::fs::create_dir_all(&out).unwrap();
+    for name in ["railboard-2026-08-01.csv", "prices.csv"] {
+      std::fs::write(out.join(name), "x").unwrap();
+    }
+    backup(&db, &out, "railboard-2026-09-03.db", KEEP).await.unwrap();
+    assert_eq!(names(&out), ["prices.csv", "railboard-2026-09-03.csv", "railboard-2026-09-03.db"]);
   }
 
   #[tokio::test]

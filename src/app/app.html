@@ -3,6 +3,7 @@
   @if (!dbProblem()) {
     <div class="topbar-actions">
       <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
+      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting()" (onClick)="emailReport()" />
       <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
     </div>
   }
