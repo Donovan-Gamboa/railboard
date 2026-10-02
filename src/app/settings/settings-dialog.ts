@@ -58,6 +58,11 @@ export class SettingsDialog {
     }
   }
 
+  /** "1 job", "2 jobs". */
+  protected jobsWord(n: number): string {
+    return n === 1 ? '1 job' : `${n} jobs`;
+  }
+
   protected async runImport(): Promise<void> {
     const p = this.preview();
     if (!p || !p.toAdd.length || this.importing()) return;
@@ -80,7 +85,7 @@ export class SettingsDialog {
       }
       // Counts only: the log never holds customer data.
       this.desktop.log('info', `import: ${p.toAdd.length} added, ${p.alreadyHere} already here (${p.differences.length} differences), ${p.attention.length} to check, ${p.plan.skipped.length} skipped, ${p.plan.merged} merged`);
-      this.messages.add({ severity: 'success', summary: `Imported ${p.toAdd.length} jobs` });
+      this.messages.add({ severity: 'success', summary: `Imported ${this.jobsWord(p.toAdd.length)}` });
       this.preview.set(null);
       this.visible.set(false);
     } finally {

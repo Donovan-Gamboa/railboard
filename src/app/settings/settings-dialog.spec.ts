@@ -154,6 +154,20 @@ describe('SettingsDialog', () => {
     expect(desktop.backup).not.toHaveBeenCalled();
   });
 
+  it('says "1 job" when the file adds exactly one', async () => {
+    const { click, choose, body, add } = await render();
+    await choose(xlsx([HEAD, GOOD[1]]));
+    expect(body()).toContain('1 job to add.');
+    await click('Import 1 job');
+    await vi.waitFor(() => expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'Imported 1 job' })));
+  });
+
+  it('shows what an email address looks like, and does not call the report weekly', async () => {
+    const { body } = await render();
+    expect(body()).toContain('Email Report is addressed to this email, for example name@example.com.');
+    expect(body()).not.toContain('weekly');
+  });
+
   it('goes back to Settings on Cancel without importing', async () => {
     const { click, choose, repo, body } = await render();
     await choose(xlsx(GOOD));
