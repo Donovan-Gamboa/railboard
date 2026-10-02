@@ -43,6 +43,7 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | PDF | pdfmake (declarative tables, runs in the UI) |
 | Excel import | SheetJS Community Edition, installed from cdn.sheetjs.com (its npm copy is outdated) |
 | Problem-report zip | small Rust command using the `zip` crate |
+| One window only | `tauri-plugin-single-instance` |
 | Tests | Vitest (logic), Playwright over CDP (visual) |
 
 ## 3. Data
@@ -88,7 +89,7 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │ [F&C logo] RailBoard           [+ Add Job] [✉ Email Report] [⚙] │
-│ [Open 23] [Late 6] [Very late 3] [Due soon 2] [Done] [All]    🔍 │
+│ [Open 23] [Late 6] [Very late 3] [Done] [All]                  🔍 │
 ├───────────────────────────────────────────────┬──────────────────┤
 │ Job #  Name   Phone  Address  Prod.  Days  ✓  │  Job J0042       │
 │ ...table, newest production date first...    │  (side panel,    │
@@ -137,7 +138,7 @@ The email body is capped (about 1,500 characters; mailto URLs have length limits
 - **Very late** and **Late** sections, each worst first
 - **On track**, as a compact table
 
-No table shows the price (Donovan, 2026-10-01: the boss doesn't need it on the PDF). Tables have grid lines, and the levels are coloured and labelled: green under 21 days, amber from 21, red from 90. The layout should look polished for the boss; the design is settled in the M3 plan.
+No table shows the price (Donovan, 2026-10-01: the boss doesn't need it on the PDF). Tables have grid lines, and the levels are coloured and labelled: green under 21 days, amber from 21, red from 90. The layout should look polished for the boss; the design is settled in the M3 plan. Settled in the M3 plan (2026-10-01): counts are by level (Late = 21 to 89 days); the 1,500 cap is measured on the encoded body; the file is `Job status <date> <time>.pdf` and reports are kept; the logo comes with M5 branding.
 
 ## 7. Backups
 
@@ -155,7 +156,7 @@ Everything goes to `Documents\RailBoard Backups\`. If Documents syncs to OneDriv
 
 **If the database can't be opened** (damaged, or missing while backups exist)
 - The app says so in plain words instead of showing an empty table, and offers **Restore the latest backup**, naming its date.
-- Restore uses the database copy, never the CSV: the copy holds everything exactly (install-by dates, settings, attachment shortcuts). The app never runs from the CSV.
+- Restore uses the database copy, never the CSV: the copy holds everything exactly (settings, attachment shortcuts). The app never runs from the CSV.
 - The damaged file is set aside (`railboard-damaged-<date and time>.db`), not deleted, so Donovan can still look at it.
 - If the newest backup can't be opened either, the next newest is tried.
 - Afterwards a banner stays at the top until dismissed: "Restored from the backup of <date>. Anything entered after that needs to be entered again."
@@ -190,7 +191,6 @@ Location → address, Production Date, Price, Notes, Job Number, Status).
 - **Location**: the placeholder `Enter location here` becomes blank.
 - Notes are kept as typed (they mix Spanish and English).
 - For jobs already Done, `completed_at` is unknown and stays empty: the table shows "Done" with no Days in Shop number, and the panel says the finish date was not recorded. (Changed 2026-10-01: stamping the import date showed made-up numbers like 1049.)
-- `install_by` starts blank and `no_limit` starts off. Donovan and his dad tick "No 3-week limit" on builder jobs after the import.
 - Tests use made-up rows that copy each of these patterns. The real file is never committed (customer data).
 
 ## 9. Remote support
@@ -214,11 +214,11 @@ From the [questionnaire](https://claude.ai/code/artifact/36f7e00e-c1aa-4f1e-94e7
 | Topic | Answer → spec |
 | --- | --- |
 | Required fields | Skipped. Default: job number, name, production date |
-| Missing fields | Skipped. `install_by` added (§3); anything else he adds as a custom field |
+| Missing fields | Skipped. Not built: `install_by` was dropped (migration 0002). Anything else he adds as a custom field |
 | Sign Off Date | Skipped. Unchanged from the old app |
 | Job number | From the layout paperwork, unique, typed by him |
 | Stages | Done / Not done is good. No stages |
-| Promised date | Only some customers (inspections). Optional `install_by` |
+| Promised date | Only some customers (inspections). Not built: `install_by` was dropped (migration 0002) |
 | Late | 21+ days in shop | red |
 | Boss email | Entered in Settings on install day. Kept out of the repo because it's public |
 | Pet peeve | Can't find a customer fast. Always-visible search (§4) |
@@ -245,4 +245,4 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
    - NSIS installer
    - first real install with dad
 
-**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table, including `no_limit` and `install_by` edge days), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, and attachments (add, open, remove, and a file that is no longer where it was). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.
+**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, and attachments (add, open, remove, and a file that is no longer where it was). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.

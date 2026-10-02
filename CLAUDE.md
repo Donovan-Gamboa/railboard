@@ -2,7 +2,7 @@
 
 ## What this is
 RailBoard: a Windows desktop job tracker for Donovan's dad at F&C Professional (railings). It replaces FC_Helper_V2.0 (Tkinter).
-Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-09-30-railboard-m2-data-in-and-safe.md (Donovan approved it and chose Native execution).
+Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-10-01-railboard-m3-report.md (Donovan approved it and chose Native execution).
 
 ## Commands
 - Build: npx ng build · npm run tauri build
