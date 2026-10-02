@@ -7,8 +7,8 @@ import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
 /** The only place that talks to Tauri window/OS APIs, so components stay testable without Tauri. */
 export interface DatabaseStatus {
-  /** new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. */
-  state: 'ok' | 'new' | 'missing' | 'damaged';
+  /** new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. busy = it is there but can't be read right now. */
+  state: 'ok' | 'new' | 'missing' | 'damaged' | 'busy';
   /** Date (YYYY-MM-DD) of the newest backup that opens, when the jobs file doesn't. */
   latestBackup: string | null;
 }

@@ -23,8 +23,17 @@ export class JobsStore {
   );
   readonly counts = computed(() => countByFilter(this.rows()));
 
+  /** True when the last load failed: an empty table must not then read as "no jobs yet". */
+  readonly loadFailed = signal(false);
+
   async load(): Promise<void> {
-    this.jobs.set(await this.repo.list());
+    try {
+      this.jobs.set(await this.repo.list());
+      this.loadFailed.set(false);
+    } catch (e) {
+      this.loadFailed.set(true);
+      throw e;
+    }
   }
 
   /** Call when the window regains focus so an app left open overnight stays correct. */

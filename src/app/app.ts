@@ -49,7 +49,9 @@ export class App implements OnInit {
   protected readonly filterLabel = FILTER_LABEL;
   protected readonly emptyText = computed(() =>
     this.store.jobs().length === 0
-      ? 'No jobs yet. Click Add Job to add your first one.'
+      ? this.store.loadFailed()
+        ? 'Your jobs could not be loaded. Close RailBoard and open it again. If it happens again, call Donovan.'
+        : 'No jobs yet. Click Add Job to add your first one.'
       : this.store.hiddenMatches()
         ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
         : this.store.searching()
@@ -104,7 +106,7 @@ export class App implements OnInit {
       // Before anything opens the database: opening a missing one would quietly create an empty one.
       try {
         const status = await this.desktop.databaseStatus();
-        if (status.state === 'missing' || status.state === 'damaged') {
+        if (status.state !== 'ok' && status.state !== 'new') {
           this.dbProblem.set(status);
           return;
         }

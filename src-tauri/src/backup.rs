@@ -44,7 +44,10 @@ pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Resu
   if let Err(e) = write_csv(&target, &target.with_extension("csv")).await {
     log::warn!("backup csv not written: {e}");
   }
-  prune(dir, keep).map_err(|e| e.to_string())?;
+  // Today's copy is written: an old one that will not delete is not a failed backup.
+  if let Err(e) = prune(dir, keep) {
+    log::warn!("old backups not cleared: {e}");
+  }
   Ok(Some(target))
 }
 
@@ -117,21 +120,33 @@ pub async fn write_csv(db: &Path, csv: &Path) -> Result<bool, String> {
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-  /// "ok", "new" (no database and no backups: first launch), "missing" (no database, but backups exist) or "damaged".
+  /// "ok", "new" (no database and no backups: first launch), "missing" (no database, but backups exist), "damaged",
+  /// or "busy" (the file is there but can't be read right now: another program has it, or Windows refuses).
   pub state: &'static str,
   /// Date (YYYY-MM-DD) of the newest backup that opens, when the database does not.
   pub latest_backup: Option<String>,
 }
 
-/// True when SQLite can read the whole file. Not read-only: a database left mid-write must be allowed to recover.
-async fn opens(db: &Path) -> bool {
+/// "ok" when SQLite can read the whole file, "damaged" when SQLite says it is not a sound database, "busy" for any
+/// other failure (locked, no permission). Not read-only: a database left mid-write must be allowed to recover.
+async fn health(db: &Path) -> &'static str {
   let check = async {
     let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db)).await?;
     let result: String = sqlx::query_scalar("PRAGMA quick_check").fetch_one(&mut conn).await?;
     conn.close().await?;
     Ok::<_, sqlx::Error>(result == "ok")
   };
-  check.await.unwrap_or(false)
+  match check.await {
+    Ok(true) => "ok",
+    Ok(false) => "damaged",
+    // SQLITE_CORRUPT (11) and SQLITE_NOTADB (26); the low byte of an extended code is its primary code.
+    Err(sqlx::Error::Database(e)) if e.code().and_then(|c| c.parse::<i32>().ok()).is_some_and(|c| matches!(c & 0xff, 11 | 26)) => "damaged",
+    Err(_) => "busy",
+  }
+}
+
+async fn opens(db: &Path) -> bool {
+  health(db).await == "ok"
 }
 
 /// The date in a backup's name: `railboard-YYYY-MM-DD…`.
@@ -169,8 +184,11 @@ async fn latest_good_backup(dir: &Path) -> Option<PathBuf> {
 /// Checked at launch, before anything opens the database (spec §7).
 pub async fn status(db: &Path, dir: &Path) -> Status {
   let present = std::fs::metadata(db).map(|m| m.len() > 0).unwrap_or(false);
-  if present && opens(db).await {
-    return Status { state: "ok", latest_backup: None };
+  if present {
+    // Busy offers no backup: restoring would set a good file aside and lose what was entered since.
+    if let state @ ("ok" | "busy") = health(db).await {
+      return Status { state, latest_backup: None };
+    }
   }
   if !present && backups_newest_first(dir).is_empty() {
     return Status { state: "new", latest_backup: None };
@@ -400,6 +418,28 @@ mod tests {
     std::fs::remove_file(&db).unwrap();
     add_row(&db).await;
     assert_eq!(status(&db, &out).await, status_of("ok", None));
+  }
+
+  #[tokio::test]
+  async fn a_database_another_program_is_using_is_busy_not_damaged() {
+    let dir = temp_dir("status-busy");
+    let db = dir.join("railboard.db");
+    add_row(&db).await;
+    good_backup(&dir.join("backups").join("railboard-2026-09-28.db"), 1).await;
+    let mut other = open(&db).await;
+    sqlx::query("BEGIN EXCLUSIVE").execute(&mut other).await.unwrap();
+    // No backup is offered: restoring would throw away a good file.
+    assert_eq!(status(&db, &dir.join("backups")).await, status_of("busy", None));
+  }
+
+  #[tokio::test]
+  async fn the_backup_stands_when_an_old_one_cannot_be_cleared() {
+    let dir = temp_dir("prune-fails");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    add_row(&db).await;
+    std::fs::create_dir_all(out.join("railboard-2026-01-01.db")).unwrap(); // a folder cannot be deleted as a file
+    assert_eq!(backup(&db, &out, "railboard-2026-09-30.db", 1).await, Ok(Some(out.join("railboard-2026-09-30.db"))));
   }
 
   #[tokio::test]

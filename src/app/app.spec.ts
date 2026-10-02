@@ -97,6 +97,12 @@ describe('App', () => {
     expect(desktop.backup.mock.invocationCallOrder[0]).toBeLessThan(repo.list.mock.invocationCallOrder[0]);
   });
 
+  it('does not call the table empty when the jobs could not be loaded', async () => {
+    const { el } = await render(undefined, ({ repo }) => repo.list.mockRejectedValue('database is locked'));
+    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded. Close RailBoard and open it again. If it happens again, call Donovan.');
+    expect(el.querySelector('.empty')!.textContent).not.toContain('No jobs yet');
+  });
+
   it('still shows the jobs when the backup fails, and says so', async () => {
     const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
     expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
@@ -494,6 +500,16 @@ describe('App', () => {
       expect(text(el)).toContain('The jobs file on this laptop is missing.');
       expect(text(el)).toContain('There is no backup to restore. Call Donovan before doing anything else.');
       expect(restoreButton(el)).toBeUndefined();
+    });
+
+    it('offers no restore when the file is only busy, and opens nothing', async () => {
+      const { el, repo, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'busy', latestBackup: null }));
+      expect(text(el)).toContain("The jobs file is there, but RailBoard can't read it right now. Another program may be using it.");
+      expect(text(el)).toContain("Close RailBoard, wait a minute, then open it again. If it still won't open, call Donovan.");
+      expect(text(el)).not.toContain('backup');
+      expect(restoreButton(el)).toBeUndefined();
+      expect(repo.list).not.toHaveBeenCalled();
+      expect(desktop.backup).not.toHaveBeenCalled();
     });
 
     it('stays on the restore screen when restoring fails', async () => {
