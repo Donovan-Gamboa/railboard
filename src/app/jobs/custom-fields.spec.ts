@@ -1,3 +1,4 @@
+import { BUILT_IN_COLUMNS } from './columns';
 import { CustomField, customText, labelProblem } from './custom-fields';
 
 const colour: CustomField = { id: 1, label: 'Colour', type: 'text' };
@@ -10,6 +11,12 @@ describe('custom fields', () => {
     expect(labelProblem('Gate code', [colour])).toBeNull();
     // Renaming a field to its own name (or only changing its capitals) is fine.
     expect(labelProblem('COLOUR', [colour], 1)).toBeNull();
+  });
+
+  it('refuses the name of every built-in column', () => {
+    for (const c of BUILT_IN_COLUMNS) {
+      expect(labelProblem(c.label.toUpperCase(), []), c.label).toContain('RailBoard already has a field called');
+    }
   });
 
   it('shows each kind of value in words', () => {

@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { SettingsRepository } from '../settings/settings.repository';
+import { SettingsStore } from '../settings/settings.store';
 import { CustomFieldsRepository } from './custom-fields.repository';
 import { FieldsStore } from './fields.store';
 
@@ -11,9 +13,22 @@ describe('FieldsStore', () => {
       countUsed: vi.fn(async () => 2),
       remove: vi.fn(async () => {}),
     };
-    TestBed.configureTestingModule({ providers: [{ provide: CustomFieldsRepository, useValue: repo }] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CustomFieldsRepository, useValue: repo },
+        { provide: SettingsRepository, useValue: { all: vi.fn(async () => ({})), set: vi.fn(async () => {}) } },
+      ],
+    });
     return { repo, store: TestBed.inject(FieldsStore) };
   }
+
+  it('lists the columns from the saved layout and the fields', async () => {
+    const { store } = setup();
+    await store.load();
+    await TestBed.inject(SettingsStore).setColumns([{ key: 'custom:1', shown: true }]);
+    expect(store.columns()[0]).toMatchObject({ key: 'custom:1', label: 'Colour', shown: true });
+    expect(store.columns().at(-1)!.key).toBe('days');
+  });
 
   it('loads the fields, and reloads after adding or renaming one', async () => {
     const { repo, store } = setup();

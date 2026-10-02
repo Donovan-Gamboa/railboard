@@ -1,4 +1,6 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { SettingsStore } from '../settings/settings.store';
+import { resolveColumns } from './columns';
 import { CustomField, FieldType } from './custom-fields';
 import { CustomFieldsRepository } from './custom-fields.repository';
 
@@ -7,7 +9,11 @@ import { CustomFieldsRepository } from './custom-fields.repository';
 export class FieldsStore {
   private readonly repo = inject(CustomFieldsRepository);
 
+  private readonly settings = inject(SettingsStore);
+
   readonly fields = signal<CustomField[]>([]);
+  /** Every column there is, in Dad's order, ticked or not. */
+  readonly columns = computed(() => resolveColumns(this.settings.columns(), this.fields()));
 
   async load(): Promise<void> {
     this.fields.set(await this.repo.list());

@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { ColumnChoice, parseColumns } from '../jobs/columns';
 import { SettingsRepository } from './settings.repository';
 
 export type TextSize = 'normal' | 'large' | 'extra-large';
@@ -21,6 +22,8 @@ export class SettingsStore {
   readonly bossEmail = signal('');
   /** Date of the backup the jobs were restored from; '' once dismissed. */
   readonly restoredFrom = signal('');
+  /** The saved column layout; empty = the usual one. */
+  readonly columns = signal<ColumnChoice[]>([]);
 
   /** Shown first, then saved: the banner must appear (and go away) even if saving fails. */
   async setRestoredFrom(date: string): Promise<void> {
@@ -34,6 +37,13 @@ export class SettingsStore {
     this.apply(size !== undefined && Object.hasOwn(TEXT_SIZES, size) ? (size as TextSize) : 'normal');
     this.bossEmail.set(saved['bossEmail'] ?? '');
     this.restoredFrom.set(saved['restoredFrom'] ?? '');
+    this.columns.set(parseColumns(saved['columns']));
+  }
+
+  /** Saved first, then shown: a failed save must not leave the table showing a layout that is gone on the next launch. */
+  async setColumns(choices: ColumnChoice[]): Promise<void> {
+    await this.repo.set('columns', JSON.stringify(choices));
+    this.columns.set(choices);
   }
 
   /** Shows the new size first, so the click always does something, then saves it. */

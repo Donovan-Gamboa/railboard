@@ -48,4 +48,21 @@ describe('SettingsStore', () => {
     expect(store.restoredFrom()).toBe('');
     expect(repo.set).toHaveBeenCalledWith('restoredFrom', '');
   });
+
+  it('reads the saved columns, and none when they are damaged', async () => {
+    const a = setup({ columns: '[{"key":"phone","shown":false}]' });
+    await a.store.load();
+    expect(a.store.columns()).toEqual([{ key: 'phone', shown: false }]);
+    TestBed.resetTestingModule();
+    const b = setup({ columns: '{{{' });
+    await b.store.load();
+    expect(b.store.columns()).toEqual([]);
+  });
+
+  it('saves the columns as one setting', async () => {
+    const { store, repo } = setup({});
+    await store.setColumns([{ key: 'days', shown: true }]);
+    expect(store.columns()).toEqual([{ key: 'days', shown: true }]);
+    expect(repo.set).toHaveBeenCalledWith('columns', '[{"key":"days","shown":true}]');
+  });
 });
