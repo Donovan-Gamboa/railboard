@@ -7,13 +7,26 @@ use sqlx::{Connection, Row};
 
 pub const KEEP: usize = 30;
 
-/// `railboard-YYYY-MM-DD.db` or `railboard-YYYY-MM-DD-before-import.db`. Rotation only ever touches these.
+/// `railboard-YYYY-MM-DD.db`, or the same with `-before-import` or `-before-update`. Rotation only ever touches these.
 pub fn is_backup_name(name: &str) -> bool {
   let Some(rest) = name.strip_prefix("railboard-").and_then(|r| r.strip_suffix(".db")) else {
     return false;
   };
-  let date = rest.strip_suffix("-before-import").unwrap_or(rest);
+  let date = rest.strip_suffix("-before-import").or_else(|| rest.strip_suffix("-before-update")).unwrap_or(rest);
   date.len() == 10 && date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
+}
+
+/// True when the database file exists and has fewer migrations applied than this build ships.
+pub async fn behind(db: &Path, latest: i64) -> bool {
+  if !db.exists() {
+    return false;
+  }
+  let Ok(mut conn) = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db).read_only(true)).await else {
+    return false;
+  };
+  // No migrations table yet reads as 0 applied.
+  let applied: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations").fetch_one(&mut conn).await.unwrap_or(0);
+  applied < latest
 }
 
 /// Copies `db` to `dir/file_name` and keeps the newest `keep` backups. `None` = no database yet.
@@ -261,9 +274,33 @@ mod tests {
   fn only_railboard_backup_names_count() {
     assert!(is_backup_name("railboard-2026-09-30.db"));
     assert!(is_backup_name("railboard-2026-09-30-before-import.db"));
-    for other in ["railboard.db", "notes.txt", "railboard-2026-9-30.db", "railboard-2026-09-30.db.tmp", "../railboard-2026-09-30.db", "railboard-2026-09-30.db\\..\\x.db"] {
+    assert!(is_backup_name("railboard-2026-09-30-before-update.db"));
+    for other in ["railboard.db", "notes.txt", "railboard-2026-9-30.db", "railboard-2026-09-30.db.tmp", "../railboard-2026-09-30.db", "railboard-2026-09-30.db\\..\\x.db", "railboard-2026-09-30-before-updates.db"] {
       assert!(!is_backup_name(other), "{other}");
     }
+  }
+
+  #[tokio::test]
+  async fn a_database_is_behind_until_every_migration_is_applied() {
+    let dir = temp_dir("behind");
+    let db = dir.join("railboard.db");
+    assert!(!behind(&db, 5).await, "no database yet: nothing to copy");
+    let mut conn = open(&db).await;
+    sqlx::raw_sql("CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY); INSERT INTO _sqlx_migrations VALUES (1), (2), (3), (4)")
+      .execute(&mut conn)
+      .await
+      .unwrap();
+    conn.close().await.unwrap();
+    assert!(behind(&db, 5).await);
+    assert!(!behind(&db, 4).await);
+  }
+
+  #[tokio::test]
+  async fn a_database_never_migrated_is_behind() {
+    let dir = temp_dir("behind-none");
+    let db = dir.join("railboard.db");
+    add_row(&db).await;
+    assert!(behind(&db, 1).await);
   }
 
   #[tokio::test]

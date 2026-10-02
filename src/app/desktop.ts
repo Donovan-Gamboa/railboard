@@ -40,6 +40,11 @@ export class Desktop {
     return invoke<string | null>('backup_database', { fileName });
   }
 
+  /** Copies the jobs before an update changes the database. null = no update is waiting. */
+  backupBeforeUpdate(fileName: string): Promise<string | null> {
+    return invoke<string | null>('backup_before_update', { fileName });
+  }
+
   /** Must be asked before anything opens the database: opening a missing one creates an empty one. */
   databaseStatus(): Promise<DatabaseStatus> {
     return invoke<DatabaseStatus>('database_status');

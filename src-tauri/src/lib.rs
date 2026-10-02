@@ -86,6 +86,22 @@ async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Opt
   result.map(|path| path.map(|p| p.display().to_string()))
 }
 
+/// A copy taken at launch only when an update is about to change the database (spec §7). `None` = nothing to do.
+#[tauri::command]
+async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
+  let db = db_path(&app)?;
+  let latest = migrations().iter().map(|m| m.version).max().unwrap_or(0);
+  if !backup::behind(&db, latest).await {
+    return Ok(None);
+  }
+  let result = backup::backup(&db, &backups_dir(&app)?, &file_name, backup::KEEP).await;
+  match &result {
+    Ok(_) => log::info!("backup written: {file_name}"),
+    Err(e) => log::error!("backup before update failed: {e}"),
+  }
+  result.map(|path| path.map(|p| p.display().to_string()))
+}
+
 /// Which of these attachment paths are still files. A folder, or a path that can't be read, is "not there".
 #[tauri::command]
 fn paths_exist(paths: Vec<String>) -> Vec<bool> {
@@ -147,7 +163,7 @@ pub fn run() {
         .add_migrations("sqlite:railboard.db", migrations())
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![backup_database, database_status, restore_latest_backup, paths_exist, save_report])
+    .invoke_handler(tauri::generate_handler![backup_database, backup_before_update, database_status, restore_latest_backup, paths_exist, save_report])
     .setup(|app| {
       log::info!("RailBoard {} started", app.package_info().version);
       Ok(())

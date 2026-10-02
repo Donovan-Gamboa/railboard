@@ -120,10 +120,14 @@ export class App implements OnInit {
     });
   }
 
-  /** Everything that opens the database: settings, the launch backup, the jobs. */
+  /** The backups first: the first thing that opens the database also updates it. Then settings and jobs. */
   private async start(): Promise<void> {
+    const today = todayIso();
+    await this.run('Could not back up the jobs', async () => {
+      await this.desktop.backupBeforeUpdate(`railboard-${today}-before-update.db`);
+      await this.desktop.backup(`railboard-${today}.db`);
+    });
     await this.run('Could not load your settings', () => this.settings.load());
-    await this.run('Could not back up the jobs', async () => void (await this.desktop.backup(`railboard-${todayIso()}.db`)));
     await this.run('Could not load jobs', () => this.store.load());
   }
 

@@ -35,6 +35,17 @@ describe('Desktop', () => {
     expect(asked).toEqual([{ fileName: 'railboard-2026-09-30.db' }]);
   });
 
+  it('asks for a copy before an update and gives back where it went', async () => {
+    const seen: unknown[] = [];
+    mockIPC((cmd, args) => {
+      if (cmd !== 'backup_before_update') return null;
+      seen.push(args);
+      return 'C:\\Users\\x\\Documents\\RailBoard Backups\\railboard-2026-09-30-before-update.db';
+    });
+    await expect(new Desktop().backupBeforeUpdate('railboard-2026-09-30-before-update.db')).resolves.toContain('before-update');
+    expect(seen).toEqual([{ fileName: 'railboard-2026-09-30-before-update.db' }]);
+  });
+
   it('asks whether the jobs file opens, and restores the latest backup under a time stamp', async () => {
     const asked: [string, unknown][] = [];
     mockIPC((cmd, args) => {

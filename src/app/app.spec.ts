@@ -34,6 +34,7 @@ describe('App', () => {
       openUrl: vi.fn(),
       log: vi.fn(),
       backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
+      backupBeforeUpdate: vi.fn(async (_fileName: string): Promise<string | null> => null),
       databaseStatus: vi.fn(async (): Promise<DatabaseStatus> => ({ state: 'ok', latestBackup: null })),
       restoreLatestBackup: vi.fn(async (_stamp: string) => '2026-09-28'),
       pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
@@ -110,6 +111,20 @@ describe('App', () => {
 
   it('still shows the jobs when the backup fails, and says so', async () => {
     const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
+    expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+    await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not back up the jobs'));
+  });
+
+  it('backs up before anything opens the database', async () => {
+    const { desktop, repo, settingsRepo } = await render();
+    expect(desktop.backupBeforeUpdate).toHaveBeenCalledWith('railboard-2026-09-30-before-update.db');
+    const firstRead = Math.min(settingsRepo.all.mock.invocationCallOrder[0], repo.list.mock.invocationCallOrder[0]);
+    expect(desktop.backupBeforeUpdate.mock.invocationCallOrder[0]).toBeLessThan(desktop.backup.mock.invocationCallOrder[0]);
+    expect(desktop.backup.mock.invocationCallOrder[0]).toBeLessThan(firstRead);
+  });
+
+  it('still shows the jobs when the copy before an update fails, and says so', async () => {
+    const { el } = await render(undefined, ({ desktop }) => desktop.backupBeforeUpdate.mockRejectedValue('disk full'));
     expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not back up the jobs'));
   });
