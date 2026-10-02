@@ -63,7 +63,7 @@ export function reportMailto(to: string, r: Report): string {
   return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-/** Job status 2026-10-01 1432.pdf: date and time, so an earlier report (perhaps still open) is never overwritten. */
+/** Job status 2026-10-01 1432.pdf: date and time, so a report from an earlier minute (perhaps still open) is kept. A second one in the same minute replaces the first. */
 export function reportFileName(now: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `Job status ${toIso(now)} ${p(now.getHours())}${p(now.getMinutes())}.pdf`;
