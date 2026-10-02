@@ -1,5 +1,5 @@
-import { Component, ElementRef, effect, inject, input, output, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, ElementRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { AbstractControl, FormControl, FormGroup, FormRecord, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { CheckboxModule } from '@openng/optimus-ui/checkbox';
@@ -9,14 +9,16 @@ import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { Desktop } from '../desktop';
 import { focusAfterDialog } from '../dialog-focus';
+import { CustomField } from '../jobs/custom-fields';
 import { parseUsDate } from '../jobs/dates';
+import { FieldsStore } from '../jobs/fields.store';
 import { formatDate } from '../jobs/format';
 import { Job } from '../jobs/job';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { errorToast } from '../toasts';
 import { Attachments } from './attachments';
-import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
+import { CustomFormValue, emptyFormValue, fromCustomForm, notBlank, realDate, toCustomForm, toDraft, toFormValue } from './job-form';
 
 type DateField = 'signOffDate' | 'productionDate';
 
@@ -41,6 +43,10 @@ export class JobPanel {
 
   protected readonly saving = signal(false);
   protected readonly formatDate = formatDate;
+  private readonly fields = inject(FieldsStore);
+  /** The fields the template shows; set only after their controls exist. */
+  protected readonly customFields = signal<CustomField[]>([]);
+  protected readonly custom = new FormRecord<FormControl<CustomFormValue>>({});
   protected readonly form = new FormGroup({
     jobNumber: new FormControl('', { nonNullable: true, validators: notBlank }),
     name: new FormControl('', { nonNullable: true, validators: notBlank }),
@@ -50,12 +56,28 @@ export class JobPanel {
     productionDate: new FormControl<Date | null>(null, [Validators.required, realDate]),
     price: new FormControl<number | null>(null, Validators.min(0)),
     notes: new FormControl('', { nonNullable: true }),
+    custom: this.custom,
   });
 
   constructor() {
+    // Fields first: the reset below needs a control for every field.
+    effect(() => {
+      const fields = this.fields.fields();
+      const stored = untracked(this.job)?.custom ?? {};
+      for (const key of Object.keys(this.custom.controls)) {
+        if (!fields.some((f) => String(f.id) === key)) this.custom.removeControl(key, { emitEvent: false });
+      }
+      for (const f of fields) {
+        const key = String(f.id);
+        if (this.custom.contains(key)) continue;
+        const control = new FormControl<CustomFormValue>(toCustomForm([f], stored)[key], f.type === 'date' ? realDate : null);
+        this.custom.addControl(key, control, { emitEvent: false });
+      }
+      this.customFields.set(fields);
+    });
     effect(() => {
       const job = this.job();
-      this.form.reset(job ? toFormValue(job) : emptyFormValue());
+      this.form.reset({ ...(job ? toFormValue(job) : emptyFormValue()), custom: toCustomForm(untracked(this.fields.fields), job?.custom ?? {}) });
     });
   }
 
@@ -98,11 +120,19 @@ export class JobPanel {
 
   /** Runs before the datepicker would blank text it can't parse (it needs a 4-digit year). */
   protected readDate(name: DateField, event: Event): void {
-    this.applyDate(name, (event.target as HTMLInputElement).value);
+    this.applyDate(this.form.controls[name], (event.target as HTMLInputElement).value);
   }
 
-  private applyDate(name: DateField, text: string): void {
-    const control = this.form.controls[name];
+  protected readCustomDate(id: number, event: Event): void {
+    this.applyDate(this.custom.controls[id], (event.target as HTMLInputElement).value);
+  }
+
+  protected customDateError(id: number): string | null {
+    const c = this.custom.controls[id];
+    return c?.touched && c.hasError('date') ? 'Type the date like 09/20/2026.' : null;
+  }
+
+  private applyDate(control: AbstractControl, text: string): void {
     const parsed = parseUsDate(text);
     if (parsed === 'invalid') control.setErrors({ date: true });
     else control.setValue(parsed);
@@ -120,17 +150,24 @@ export class JobPanel {
     // Enter submits without a blur, so read what's typed in each date field here too.
     for (const name of ['signOffDate', 'productionDate'] as const) {
       const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#${name}`);
-      if (input) this.applyDate(name, input.value);
+      if (input) this.applyDate(this.form.controls[name], input.value);
+    }
+    for (const f of this.customFields().filter((f) => f.type === 'date')) {
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#custom-${f.id}`);
+      if (input) this.applyDate(this.custom.controls[f.id], input.value);
     }
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       const first = (['jobNumber', 'name', 'signOffDate', 'productionDate', 'price'] as const).find((n) => this.form.controls[n].invalid);
+      const badCustom = this.customFields().find((f) => this.custom.controls[f.id]?.invalid);
       if (first) this.focusField(first);
+      else if (badCustom) this.focusField(`custom-${badCustom.id}`);
       return; // the submit event itself re-renders the error messages
     }
     this.saving.set(true); // signal writes re-render after the await (zoneless)
     try {
-      const draft = toDraft(this.form.getRawValue(), this.job()?.custom ?? {});
+      const { custom, ...value } = this.form.getRawValue();
+      const draft = toDraft(value, fromCustomForm(this.customFields(), custom));
       await this.store.save(draft, this.job()?.id ?? null);
       this.form.markAsPristine();
       this.saved.emit(draft.jobNumber);

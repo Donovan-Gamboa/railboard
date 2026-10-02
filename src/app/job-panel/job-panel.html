@@ -70,6 +70,35 @@
         <textarea pTextarea id="notes" formControlName="notes" rows="4"></textarea>
       </div>
 
+      <ng-container formGroupName="custom">
+        @for (f of customFields(); track f.id) {
+          <div class="field">
+            @switch (f.type) {
+              @case ('yesno') {
+                <label class="check"><input type="checkbox" [id]="'custom-' + f.id" [formControlName]="'' + f.id" /> {{ f.label }}</label>
+              }
+              @case ('number') {
+                <label [for]="'custom-' + f.id">{{ f.label }}</label>
+                <p-inputnumber [inputId]="'custom-' + f.id" [formControlName]="'' + f.id" mode="decimal" [maxFractionDigits]="2" [fluid]="true" />
+              }
+              @case ('date') {
+                <label [for]="'custom-' + f.id" [id]="'custom-' + f.id + '-label'">{{ f.label }}</label>
+                <p-datepicker [inputId]="'custom-' + f.id" [formControlName]="'' + f.id" dateFormat="mm/dd/yy" placeholder="MM/DD/YYYY" [showIcon]="true" [showButtonBar]="true" appendTo="body"
+                  [keepInvalid]="true" [showOnFocus]="false" (onBlur)="readCustomDate(f.id, $event)"
+                  [invalid]="!!customDateError(f.id)" [ariaLabelledBy]="'custom-' + f.id + '-label custom-' + f.id + '-error'" />
+                @if (customDateError(f.id); as msg) {
+                  <small class="error" [id]="'custom-' + f.id + '-error'">{{ msg }}</small>
+                }
+              }
+              @default {
+                <label [for]="'custom-' + f.id">{{ f.label }}</label>
+                <input pInputText [id]="'custom-' + f.id" [formControlName]="'' + f.id" autocomplete="off" />
+              }
+            }
+          </div>
+        }
+      </ng-container>
+
       <app-attachments class="field" [jobId]="job()?.id ?? null" />
     </div>
 

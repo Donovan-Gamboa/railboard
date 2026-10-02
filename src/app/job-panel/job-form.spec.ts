@@ -1,6 +1,7 @@
 import { FormControl } from '@angular/forms';
+import { CustomField } from '../jobs/custom-fields';
 import { makeJob } from '../jobs/testing';
-import { emptyFormValue, notBlank, realDate, toDraft, toFormValue } from './job-form';
+import { emptyFormValue, fromCustomForm, notBlank, realDate, toCustomForm, toDraft, toFormValue } from './job-form';
 
 describe('job-form', () => {
   it('round-trips a job through the form', () => {
@@ -12,6 +13,25 @@ describe('job-form', () => {
   it('passes the custom values through', () => {
     const job = makeJob({ custom: { '1': 'Black' } });
     expect(toDraft(toFormValue(job), job.custom).custom).toEqual({ '1': 'Black' });
+  });
+
+  const fields: CustomField[] = [
+    { id: 1, label: 'Colour', type: 'text' },
+    { id: 2, label: 'Posts', type: 'number' },
+    { id: 3, label: 'Inspection', type: 'date' },
+    { id: 4, label: 'Gate', type: 'yesno' },
+  ];
+
+  it('fills the form from the stored values, and blanks for what is missing or the wrong shape', () => {
+    const form = toCustomForm(fields, { '1': 'Black', '2': 12, '3': '2026-09-20', '4': true });
+    expect(form).toEqual({ '1': 'Black', '2': 12, '3': new Date(2026, 8, 20), '4': true });
+    expect(toCustomForm(fields, { '2': 'twelve', '3': 'soon', '4': 'yes' })).toEqual({ '1': '', '2': null, '3': null, '4': false });
+  });
+
+  it('stores only what was filled in, and nothing for a field that is gone', () => {
+    const form = { '1': '  Black ', '2': 12.5, '3': new Date(2026, 8, 20), '4': true, '99': 'left over' };
+    expect(fromCustomForm(fields, form)).toEqual({ '1': 'Black', '2': 12.5, '3': '2026-09-20', '4': true });
+    expect(fromCustomForm(fields, { '1': '   ', '2': null, '3': null, '4': false })).toEqual({});
   });
 
   it('shows phone formatted and price in dollars', () => {

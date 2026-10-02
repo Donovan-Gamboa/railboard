@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Desktop } from '../desktop';
+import { CustomField } from '../jobs/custom-fields';
+import { FieldsStore } from '../jobs/fields.store';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
@@ -11,7 +13,7 @@ describe('JobPanel', () => {
   let store: { save: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
   let confirmation: ConfirmationService;
 
-  async function render(job = makeJob()) {
+  async function render(job = makeJob(), fields: CustomField[] = []) {
     store = { save: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
     await TestBed.configureTestingModule({
       imports: [JobPanel],
@@ -24,6 +26,7 @@ describe('JobPanel', () => {
       ],
     }).compileComponents();
     confirmation = TestBed.inject(ConfirmationService);
+    TestBed.inject(FieldsStore).fields.set(fields);
     const fixture = TestBed.createComponent(JobPanel);
     fixture.componentRef.setInput('job', job);
     await fixture.whenStable();
@@ -175,10 +178,65 @@ describe('JobPanel', () => {
   });
 
   it("keeps a job's custom values when it is saved", async () => {
-    const { fixture, el } = await render(makeJob({ custom: { '5': 'Black' } }));
+    const { fixture, el } = await render(makeJob({ custom: { '5': 'Black' } }), [{ id: 5, label: 'Colour', type: 'text' }]);
     submit(el);
     await fixture.whenStable();
     expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ custom: { '5': 'Black' } }), 1);
+  });
+
+  const FIELDS: CustomField[] = [
+    { id: 1, label: 'Colour', type: 'text' },
+    { id: 3, label: 'Inspection', type: 'date' },
+    { id: 4, label: 'Gate', type: 'yesno' },
+  ];
+
+  it('shows the custom fields after Notes, each with its own label, and none of them required', async () => {
+    const { el } = await render(makeJob({ custom: { '1': 'Black', '4': true } }), FIELDS);
+    const ids = [...el.querySelectorAll<HTMLElement>('.fields input, .fields textarea')].map((i) => i.id);
+    expect(ids.slice(ids.indexOf('notes'))).toEqual(['notes', 'custom-1', 'custom-3', 'custom-4']);
+    expect(el.querySelector('label[for="custom-1"]')!.textContent).toContain('Colour');
+    expect((el.querySelector('#custom-1') as HTMLInputElement).value).toBe('Black');
+    expect((el.querySelector('#custom-4') as HTMLInputElement).checked).toBe(true);
+    expect(el.querySelector('#custom-4')!.closest('label')!.textContent).toContain('Gate');
+    const required = [...el.querySelectorAll<HTMLInputElement>('input, textarea')].filter((i) => i.required || i.getAttribute('aria-required') === 'true').map((i) => i.id);
+    expect(required).toEqual(['jobNumber', 'name', 'productionDate']);
+  });
+
+  it('saves what is typed in the custom fields', async () => {
+    const { fixture, el } = await render(makeJob(), FIELDS);
+    type(el, 'custom-1', ' Bronze ');
+    type(el, 'custom-3', '9/20/26');
+    const gate = el.querySelector('#custom-4') as HTMLInputElement;
+    gate.checked = true;
+    gate.dispatchEvent(new Event('change'));
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ custom: { '1': 'Bronze', '3': '2026-09-20', '4': true } }), 1);
+  });
+
+  it('keeps a custom date it cannot read and says how to type it', async () => {
+    const { fixture, el } = await render(makeJob(), FIELDS);
+    type(el, 'custom-3', '31/12/2026');
+    leave(el, 'custom-3');
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).not.toHaveBeenCalled();
+    expect((el.querySelector('#custom-3') as HTMLInputElement).value).toBe('31/12/2026');
+    expect(el.querySelector('#custom-3-error')!.textContent).toContain('Type the date like 09/20/2026.');
+    expect(el.querySelector('#custom-3')!.getAttribute('aria-labelledby')!.split(' ')).toContain('custom-3-error');
+  });
+
+  it('drops a value whose field is gone when the job is saved', async () => {
+    const { fixture, el } = await render(makeJob({ custom: { '1': 'Black', '77': 'left over' } }), FIELDS);
+    expect(el.textContent).not.toContain('left over');
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ custom: { '1': 'Black' } }), 1);
+  });
+
+  it('does not ask about unsaved changes just because the job has custom fields', async () => {
+    const { fixture } = await render(makeJob({ custom: { '1': 'Black' } }), FIELDS);
+    await expect(fixture.componentInstance.canLeave()).resolves.toBe(true);
   });
 
   it('saves the trimmed draft for an existing job', async () => {

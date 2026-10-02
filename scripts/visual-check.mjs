@@ -99,6 +99,12 @@ if (existsSync('private/jobs.xlsx')) {
 }
 await page.click('.p-dialog-close-button');
 
+// M4: one custom field of each type, filled in on DEMO-1. Removed again at the end.
+await sql("INSERT OR IGNORE INTO custom_fields (label, type) VALUES ('Check colour', 'text'), ('Check posts', 'number'), ('Check inspection', 'date'), ('Check gate', 'yesno')");
+const checkFields = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT id, type FROM custom_fields WHERE label LIKE 'Check %'", values: [] }));
+const checkValues = { text: 'Matte black', number: 12, date: iso(3), yesno: true };
+await sql("UPDATE jobs SET custom = $1 WHERE job_number = 'DEMO-1'", [JSON.stringify(Object.fromEntries(checkFields.map((f) => [f.id, checkValues[f.type]])))]);
+
 // M2: every text size, at the default window and at a 1366px laptop. Restores the saved size afterwards.
 const saved = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT value FROM settings WHERE key = 'textSize'", values: [] }));
 for (const size of ['normal', 'extra-large']) {
@@ -122,6 +128,11 @@ for (const size of ['normal', 'extra-large']) {
   await page.waitForSelector('app-attachments li');
   await page.locator('app-attachments').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/m2-attachments${suffix}.png` });
+  // M4: the custom fields sit between Notes and Attachments and never push the panel sideways.
+  await page.locator('app-job-panel .check').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/panel-custom-${size}.png` });
+  const fits = await page.evaluate(() => { const p = document.querySelector('app-job-panel .fields'); return p.scrollWidth <= p.clientWidth; });
+  if (!fits) throw new Error(`${size}: the custom fields make the panel scroll sideways.`);
   await page.setViewportSize({ width: 900, height: 800 });
   await page.locator('app-attachments').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/m2-attachments-narrow${suffix}.png` });
@@ -168,6 +179,7 @@ await page.click('.p-toast-message button:has-text("Undo")');
 await page.waitForTimeout(500);
 
 await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
+await sql("DELETE FROM custom_fields WHERE label LIKE 'Check %'");
 // setViewportSize outlives the CDP connection. A plain clear from a new session is a no-op,
 // so take the override over (0 = native size) and then clear it to refill the real window.
 const cdp = await page.context().newCDPSession(page);

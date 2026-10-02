@@ -20,7 +20,9 @@
 .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 .field input, .field textarea, .field p-datepicker, .field p-inputnumber { width: 100%; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+/* A Yes or No field: the box and its words on one line, the box big enough to hit. */
 .check { display: flex; align-items: center; gap: 0.5rem; }
+.check input { width: 1.25rem; height: 1.25rem; flex: none; }
 label { font-weight: 600; }
 .req { color: var(--rb-error); }
 .error { color: var(--rb-error); font-weight: 600; }
