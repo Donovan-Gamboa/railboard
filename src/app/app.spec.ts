@@ -573,6 +573,13 @@ describe('App', () => {
       expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Report ready', sticky: true }));
     });
 
+    it("dates the report today when the app was left open overnight", async () => {
+      const { fixture, el, desktop } = await render();
+      vi.setSystemTime(new Date(2026, 9, 1, 8, 0));
+      await clickReport(fixture, el);
+      expect(desktop.openUrl.mock.calls[0][0]).toContain(encodeURIComponent('10/01/2026'));
+    });
+
     it('still makes the report with no boss email saved, and says where to add it', async () => {
       const { fixture, el, desktop } = await render();
       await clickReport(fixture, el);

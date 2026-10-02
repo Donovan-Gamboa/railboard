@@ -12,7 +12,7 @@ const jobs = [
 const doc = (list = jobs) => reportDocument(buildReport(toRows(list, TODAY), TODAY));
 /** Every piece of text in the document, in reading order. */
 function texts(node: unknown): string[] {
-  if (typeof node === 'string') return [node];
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)]; // a price would arrive as a number
   if (Array.isArray(node)) return node.flatMap(texts);
   if (node && typeof node === 'object') return Object.entries(node).flatMap(([k, v]) => (['text', 'stack', 'columns', 'table', 'body', 'content'].includes(k) ? texts(v) : []));
   return [];
@@ -40,7 +40,14 @@ describe('reportDocument', () => {
     const all = texts(doc()['content']);
     expect(all).toEqual(expect.arrayContaining(['9 Oak Ave', 'waiting on glass', '09/01/2026']));
     expect(all).not.toContain('paint'); // On track is the compact table: no Notes
-    expect(all.join(' ')).not.toMatch(/\$|1,250|Price/);
+    expect(all.join(' ')).not.toMatch(/\$|1,?250|price/i); // makeJob's price is 125000 cents
+  });
+
+  it('has these columns and no others', () => {
+    const tables = doc()['content'] as { table?: { headerRows?: number; body: { text: string }[][] } }[];
+    const titles = tables.filter((n) => n.table?.headerRows).map((n) => n.table!.body[0].map((cell) => cell.text));
+    const full = ['Job #', 'Customer', 'Address', 'Production date', 'Days in shop', 'Notes'];
+    expect(titles).toEqual([full, full, full.slice(0, 5)]);
   });
 
   it('says None. for a level with no jobs', () => {

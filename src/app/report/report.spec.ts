@@ -88,4 +88,8 @@ describe('reportFileName', () => {
   it('carries the local date and time', () => {
     expect(reportFileName(new Date(2026, 9, 1, 9, 5))).toBe('Job status 2026-10-01 0905.pdf');
   });
+
+  it('keeps the local date late in the evening, when UTC is already on the next day', () => {
+    expect(reportFileName(new Date(2026, 9, 1, 23, 30))).toBe('Job status 2026-10-01 2330.pdf');
+  });
 });
