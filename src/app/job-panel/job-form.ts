@@ -1,6 +1,7 @@
 import { ValidatorFn } from '@angular/forms';
 import { fromIso, toIso } from '../jobs/dates';
 import { digitsOnly, formatPhone } from '../jobs/format';
+import { CustomValue } from '../jobs/custom-fields';
 import { Job, JobDraft } from '../jobs/job';
 
 export interface JobFormValue {
@@ -42,7 +43,7 @@ export function toFormValue(job: Job): JobFormValue {
   };
 }
 
-export function toDraft(v: JobFormValue): JobDraft {
+export function toDraft(v: JobFormValue, custom: Record<string, CustomValue>): JobDraft {
   if (!v.productionDate) throw new Error('Production date is required');
   return {
     jobNumber: v.jobNumber.trim(),
@@ -53,5 +54,6 @@ export function toDraft(v: JobFormValue): JobDraft {
     productionDate: toIso(v.productionDate),
     priceCents: v.price === null ? null : Math.round(v.price * 100),
     notes: v.notes.trim(),
+    custom,
   };
 }

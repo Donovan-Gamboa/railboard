@@ -130,7 +130,7 @@ export class JobPanel {
     }
     this.saving.set(true); // signal writes re-render after the await (zoneless)
     try {
-      const draft = toDraft(this.form.getRawValue());
+      const draft = toDraft(this.form.getRawValue(), this.job()?.custom ?? {});
       await this.store.save(draft, this.job()?.id ?? null);
       this.form.markAsPristine();
       this.saved.emit(draft.jobNumber);

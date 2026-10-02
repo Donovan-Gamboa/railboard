@@ -22,7 +22,7 @@ function job(jobNumber: string, over: Partial<ImportJob['draft']> = {}, flags: P
   return {
     draft: {
       jobNumber, name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: null, productionDate: '2026-09-10',
-      priceCents: 240000, notes: '', ...over,
+      priceCents: 240000, notes: '', custom: {}, ...over,
     },
     done: false, standIn: false, row: 2, ...flags,
   };

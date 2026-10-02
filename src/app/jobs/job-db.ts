@@ -1,3 +1,4 @@
+import { CustomValue } from './custom-fields';
 import { Job, JobDraft, JobStatus } from './job';
 
 export interface JobDbRow {
@@ -12,12 +13,13 @@ export interface JobDbRow {
   notes: string;
   status: JobStatus;
   completed_at: string | null;
+  custom: string;
 }
 
 /** Column order used by INSERT/UPDATE; must match draftParams(). */
 export const DRAFT_COLUMNS = [
   'job_number', 'name', 'phone', 'address', 'sign_off_date',
-  'production_date', 'price_cents', 'notes',
+  'production_date', 'price_cents', 'notes', 'custom',
 ] as const;
 
 export function fromDbRow(r: JobDbRow): Job {
@@ -33,13 +35,24 @@ export function fromDbRow(r: JobDbRow): Job {
     notes: r.notes,
     status: r.status,
     completedAt: r.completed_at,
+    custom: parseCustom(r.custom),
   };
+}
+
+/** A damaged value must not stop the jobs from loading: it reads as "no custom values". */
+function parseCustom(text: string): Record<string, CustomValue> {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, CustomValue>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export function draftParams(d: JobDraft): unknown[] {
   return [
     d.jobNumber, d.name, d.phone, d.address, d.signOffDate,
-    d.productionDate, d.priceCents, d.notes,
+    d.productionDate, d.priceCents, d.notes, JSON.stringify(d.custom),
   ];
 }
 

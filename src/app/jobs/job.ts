@@ -1,3 +1,5 @@
+import { CustomValue } from './custom-fields';
+
 export type JobStatus = 'open' | 'done';
 
 export interface Job {
@@ -14,6 +16,8 @@ export interface Job {
   notes: string;
   status: JobStatus;
   completedAt: string | null;
+  /** Dad's own fields, keyed by field id. An empty value has no key. */
+  custom: Record<string, CustomValue>;
 }
 
 /** What the edit form produces; status is changed separately via the Done checkbox. */

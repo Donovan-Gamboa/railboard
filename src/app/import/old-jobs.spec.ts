@@ -30,7 +30,7 @@ describe('parseOldJobs', () => {
         {
           draft: {
             jobNumber: '50001', name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: '2026-08-01',
-            productionDate: '2026-09-10', priceCents: 240000, notes: '',
+            productionDate: '2026-09-10', priceCents: 240000, notes: '', custom: {},
           },
           done: false, standIn: false, row: 2,
         },
@@ -216,7 +216,7 @@ describe('importPreview', () => {
   const file = (jobNumber: string, over: Partial<ImportJob['draft']> = {}, flags: Partial<ImportJob> = {}): ImportJob => ({
     draft: {
       jobNumber, name: 'Ann Lee', phone: '9085551234', address: '1 Elm St', signOffDate: null, productionDate: '2026-09-10',
-      priceCents: 240000, notes: '', ...over,
+      priceCents: 240000, notes: '', custom: {}, ...over,
     },
     done: false, standIn: false, row: 2, ...flags,
   });

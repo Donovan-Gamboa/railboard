@@ -147,7 +147,7 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
         note(plan.attention, `job number ${number} is already used by another row; imported as ${jobNumber}`, jobNumber);
       }
       byNumber.set(jobNumber.toLowerCase(), holds);
-      plan.jobs.push({ draft: { jobNumber, ...base, priceCents }, done, standIn, row });
+      plan.jobs.push({ draft: { jobNumber, ...base, priceCents, custom: {} }, done, standIn, row });
       added = true;
     }
     if (!added) return;

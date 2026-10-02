@@ -4,7 +4,7 @@ import { DuplicateJobNumberError } from './job-db';
 
 const draft = {
   jobNumber: 'J0042', name: 'Ann', phone: '', address: '', signOffDate: null, productionDate: '2026-09-01',
-  priceCents: null, notes: '',
+  priceCents: null, notes: '', custom: {},
 };
 
 describe('JobsRepository', () => {
@@ -22,7 +22,7 @@ describe('JobsRepository', () => {
   it('inserts drafts with bound parameters', async () => {
     await repo.create(draft);
     const [sql, params] = db.execute.mock.calls[0];
-    expect(sql).toMatch(/^INSERT INTO jobs \(job_number, name, .*notes\) VALUES \(\$1, .*\$8\)$/);
+    expect(sql).toMatch(/^INSERT INTO jobs \(job_number, name, .*notes, custom\) VALUES \(\$1, .*\$9\)$/);
     expect(params[0]).toBe('J0042');
   });
 

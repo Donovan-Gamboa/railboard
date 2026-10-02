@@ -174,6 +174,13 @@ describe('JobPanel', () => {
     expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ signOffDate: null }), 1);
   });
 
+  it("keeps a job's custom values when it is saved", async () => {
+    const { fixture, el } = await render(makeJob({ custom: { '5': 'Black' } }));
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ custom: { '5': 'Black' } }), 1);
+  });
+
   it('saves the trimmed draft for an existing job', async () => {
     const { fixture, el } = await render();
     type(el, 'jobNumber', '  J0009 ');
