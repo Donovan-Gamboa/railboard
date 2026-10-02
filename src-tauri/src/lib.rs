@@ -79,7 +79,7 @@ async fn restore_latest_backup(app: tauri::AppHandle, stamp: String) -> Result<S
 async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
   let result = backup::backup(&db_path(&app)?, &backups_dir(&app)?, &file_name, backup::KEEP).await;
   match &result {
-    Ok(Some(path)) => log::info!("backup written: {}", path.display()),
+    Ok(Some(_)) => log::info!("backup written: {file_name}"),
     Ok(None) => log::info!("backup skipped: no database yet"),
     Err(e) => log::error!("backup failed: {e}"),
   }
