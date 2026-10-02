@@ -50,7 +50,7 @@
         @if (p.toAdd.length) {
           <p-button [label]="'Import ' + jobsWord(p.toAdd.length)" icon="pi pi-check" [loading]="importing()" (onClick)="runImport()" />
         }
-        <p-button label="Cancel" [outlined]="true" [disabled]="importing()" (onClick)="preview.set(null)" />
+        <p-button label="Cancel" [outlined]="true" [disabled]="importing()" (onClick)="cancelPreview()" />
       </div>
     </section>
   } @else {
@@ -96,7 +96,7 @@
       <h3 id="import-title">Bring in jobs from the old app</h3>
       <p>Pick the jobs.xlsx file from the old app. You'll see what will happen before anything changes.</p>
       <input #file type="file" accept=".xlsx,.xls" hidden (change)="fileChosen(file)" />
-      <p-button label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" (onClick)="file.click()" />
+      <p-button #importButton label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" (onClick)="file.click()" />
     </section>
   }
 </p-dialog>

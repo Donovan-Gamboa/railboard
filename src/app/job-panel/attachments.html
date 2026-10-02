@@ -20,9 +20,9 @@
             <div class="actions">
               @if (file.found) {
                 <p-button type="button" label="Open" icon="pi pi-external-link" size="small" [ariaLabel]="'Open ' + file.name" (onClick)="open(file)" />
-                <p-button type="button" label="Show in folder" icon="pi pi-folder-open" size="small" severity="secondary" [outlined]="true" [ariaLabel]="'Show ' + file.name + ' in its folder'" (onClick)="showInFolder(file)" />
+                <p-button type="button" label="Show in folder" icon="pi pi-folder-open" size="small" severity="secondary" [outlined]="true" [ariaLabel]="'Show in folder: ' + file.name" (onClick)="showInFolder(file)" />
               } @else {
-                <p-button type="button" label="Find it again…" icon="pi pi-search" size="small" [ariaLabel]="'Find ' + file.name + ' again'" (onClick)="findAgain(file)" />
+                <p-button type="button" label="Find it again…" icon="pi pi-search" size="small" [ariaLabel]="'Find it again… ' + file.name" (onClick)="findAgain(file)" />
               }
               <p-button type="button" label="Remove" icon="pi pi-times" size="small" severity="danger" [text]="true" [ariaLabel]="'Remove the shortcut to ' + file.name" (onClick)="askRemove(file)" />
             </div>

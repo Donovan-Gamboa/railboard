@@ -1,4 +1,4 @@
-import { Component, Injector, afterNextRender, effect, inject, model, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
 import { MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
@@ -56,6 +56,14 @@ export class SettingsDialog {
           : errorToast('Could not read that file', e),
       );
     }
+  }
+
+  private readonly importButton = viewChild('importButton', { read: ElementRef<HTMLElement> });
+
+  /** Back to Settings, with the keyboard on the button that opened the preview. */
+  protected cancelPreview(): void {
+    this.preview.set(null);
+    afterNextRender(() => this.importButton()?.nativeElement.querySelector('button')?.focus(), { injector: this.injector });
   }
 
   /** "1 job", "2 jobs". */

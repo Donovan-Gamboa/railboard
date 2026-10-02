@@ -74,8 +74,13 @@ describe('Attachments', () => {
   it('names the file on each button for screen readers', async () => {
     const { el } = await render();
     expect([...el.querySelectorAll('li button')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Open contract.pdf', 'Show contract.pdf in its folder', 'Remove the shortcut to contract.pdf',
+      'Open contract.pdf', 'Show in folder: contract.pdf', 'Remove the shortcut to contract.pdf',
     ]);
+  });
+
+  it('names a missing file on its Find it again button', async () => {
+    const { el } = await render(7, [{ id: 1, jobId: 7, path: CONTRACT }], [CONTRACT]);
+    expect(el.querySelector('li button')!.getAttribute('aria-label')).toBe('Find it again… contract.pdf');
   });
 
   it('adds the picked file as a shortcut at once', async () => {

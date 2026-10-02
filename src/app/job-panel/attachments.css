@@ -3,8 +3,8 @@
 .hint { margin: 0; color: var(--rb-muted); font-size: 0.9rem; }
 ul { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 0.5rem; }
 li { padding: 0.6rem 0.75rem; border: 1px solid var(--rb-border); border-radius: 6px; display: flex; flex-direction: column; gap: 0.5rem; }
-/* Missing: a thicker edge AND the words "File not found", never colour alone. */
-li.missing { border-left: 0.4rem solid var(--rb-late); }
+/* Missing: a thicker edge AND the words "File not found", never colour alone. #b45309 is 5:1 on white. */
+li.missing { border-left: 0.4rem solid #b45309; }
 .file { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
 .folder { font-size: 0.85rem; color: var(--rb-muted); overflow-wrap: anywhere; }

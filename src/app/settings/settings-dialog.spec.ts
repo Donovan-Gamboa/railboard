@@ -174,6 +174,7 @@ describe('SettingsDialog', () => {
     await click('Cancel');
     expect(body()).toContain('Pick the jobs.xlsx file');
     expect(repo.importJobs).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement?.closest('button')?.textContent).toContain('Import from Excel'));
   });
 
   describe('Back up now', () => {
