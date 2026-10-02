@@ -95,6 +95,13 @@ fn paths_exist(paths: Vec<String>) -> Vec<bool> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
+    // A second start brings this window forward instead: two windows on one jobs file would show stale lists.
+    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+      if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+      }
+    }))
     .plugin(log_plugin())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_dialog::init())
