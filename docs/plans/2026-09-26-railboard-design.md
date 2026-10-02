@@ -2,6 +2,8 @@
 
 > **Amended 2026-10-01 (Donovan):** `install_by` and `no_limit` were removed everywhere, and with them the Due soon level and chip. Jobs are tracked by days in shop only, as in the old app: Late at 21 days, Very late at 90. Mentions of install-by, "No 3-week limit" or Due soon further down are superseded by this note.
 
+> **Amended 2026-10-02 (Donovan, M4 brainstorm):** custom fields and columns are settled in §3, §4, §5 and §7: four kinds of field, one "Columns and fields" list in Settings with Move up / Move down buttons, four columns that are always shown, a reset to the usual layout, and a copy of the database before a new version changes its tables. Plan: `2026-10-02-railboard-m4-flexibility.md`.
+
 Status: draft, awaiting Donovan's approval · 2026-09-26
 Replaces: [FC_Helper_V2.0](https://github.com/Donovan-Gamboa/FC_Helper_V2.0) (Tkinter + pandas + `jobs.xlsx`)
 
@@ -63,11 +65,11 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | notes | text | multi-line |
 | status | text | `open` / `done` (dad confirmed; no stages) |
 | completed_at | date, null | set when marked done, cleared when reopened |
-| custom | JSON text | `{ "<field id>": value }` for user-added fields |
+| custom | JSON text, default `{}` | `{ "<field id>": value }` for user-added fields. An empty field has no entry. Text and dates (`YYYY-MM-DD`) are strings, numbers are numbers, Yes is `true` (No has no entry) |
 | created_at, updated_at | timestamp | |
 
-**custom_fields**: `id, label, type (text | number | date | yesno), position`.
-**settings**: key/value (text size, column order and visibility, boss email, which backup the database was restored from).
+**custom_fields**: `id, label, type (text | number | date | yesno)`. An id is never reused. Labels are unique ignoring case and cannot repeat a built-in field's name. The kind is fixed once the field exists; the label can be renamed. No custom field is required. (No `position`: the order lives in the `columns` setting.)
+**settings**: key/value (text size, boss email, which backup the database was restored from, and `columns`: the ordered list of `{ key, shown }` for every column, where a custom field's key is `custom:<id>`). A list that is missing, unreadable or out of date falls back to the usual layout for whatever it does not cover.
 **attachments**: `id, job_id (deleted with its job), path, added_at`.
 An attachment is a **shortcut**: RailBoard remembers where the file is and never copies, moves or deletes it. The file stays wherever Dad keeps it (Documents, Desktop, a USB scan folder).
 
@@ -98,10 +100,15 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 ```
 
 - **Quick filters** are chips with live counts. They're mutually exclusive, work together with search, and default to Open (Done jobs hidden).
-- **Search** (Ctrl+F) is always visible and matches every text field, custom fields included. Finding a customer fast was dad's #1 complaint.
-- **Table**: default sort is newest production date first, like the old app. Any column header re-sorts. Columns can be shown, hidden, and reordered, and that is remembered. The Days column shows the big number pill plus the level label.
+- **Search** (Ctrl+F) is always visible and matches every text field, custom fields included (their text, numbers and dates; not Yes/No). Finding a customer fast was dad's #1 complaint.
+- **Table**: default sort is newest production date first, like the old app. Any column header re-sorts. The Days column shows the big number pill plus the level label.
+- **Columns** (amended 2026-10-02): every field can be a column, and Dad decides which and in what order (§5); it is remembered.
+  - The usual layout is Done, Job #, Name, Phone, Address, Production, Price, Days in shop. Sign-off date, Notes (one line) and each custom field are columns too, hidden until ticked. A newly ticked column appears just before Days in shop.
+  - Done, Job #, Name and Days in shop are always shown (they can be moved, not hidden): without them a row can't be recognised, opened or finished.
+  - Phone, Address and Price still fold away when the window is narrow, as before. Any other ticked column never hides on its own: the table scrolls sideways instead, and Days in shop stays in view at the right edge while it is the last column.
+  - A custom Yes/No column reads "Yes" or "No" in words.
 - **Edits made in the table**: only the Done checkbox, which saves immediately.
-- **Side panel** opens on a click or double-click of a row, or on "+ Add Job". It holds every field, custom fields included. Dates use a date picker, phone and price are auto-formatted, and the address has an "Open in Maps" link. **Save / Cancel** are explicit, and a warning appears when leaving with unsaved changes. Validation errors show next to each field.
+- **Side panel** opens on a click or double-click of a row, or on "+ Add Job". It holds every field, custom fields included (after Notes, in the order of the Columns list, whether or not they are shown in the table; a new field appears there at once). Dates use a date picker, phone and price are auto-formatted, and the address has an "Open in Maps" link. **Save / Cancel** are explicit, and a warning appears when leaving with unsaved changes. Validation errors show next to each field.
 - **Attachments** are a section of the side panel, for the contract, drawings, photos or anything else that belongs to the job:
   - a list of the job's files (file name, with the folder shown smaller under it) and a labelled **Add file…** button; any file type;
   - each file has **Open** (its normal Windows app) and **Show in folder**;
@@ -115,7 +122,14 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 ## 5. Settings (gear)
 
 - Text size.
-- Columns: show/hide/reorder, plus add, rename, or remove custom fields. Built-in fields can be hidden but not deleted.
+- **Columns and fields** (amended 2026-10-02): a short section with a **Change columns…** button. It swaps the dialog to one list of every field, with **Back to Settings** (the same pattern as the import preview, so Settings stays short at Extra large text).
+  - Each row: a tick box with the field's name (ticked = shown in the table) and labelled **Move up** / **Move down** buttons. No dragging. Up means further left in the table.
+  - The four always-shown columns have a ticked, greyed box and the words "Always shown".
+  - Dad's own fields say their kind in words (Text, Number, Date, Yes or No) and also have **Rename** and **Remove**. Built-in fields can be hidden but not removed or renamed.
+  - **Add a field of your own**: a name and a kind. The form says the kind cannot be changed later.
+  - **Remove** asks first, naming the field and how many jobs have something in it. If any do, a backup is saved first (if it fails, nothing is removed), then the values are deleted from those jobs.
+  - **Reset to the usual layout** asks first, then puts back the usual eight columns in the usual order. It never changes a job or removes a field.
+  - Every change is saved as it is made; there is no Save button. After a move the keyboard stays on the button that was pressed, and screen readers hear the new place ("Phone moved up. 3 of 11.").
 - Boss's email address.
 - Import from Excel… (§8).
 - Back up now (§7).
@@ -138,6 +152,8 @@ The email body is capped (about 1,500 characters; mailto URLs have length limits
 - **Very late** and **Late** sections, each worst first
 - **On track**, as a compact table
 
+Custom fields are not in the report or the email (2026-10-02): they are Dad's own notes, and the boss's report keeps its fixed columns.
+
 No table shows the price (Donovan, 2026-10-01: the boss doesn't need it on the PDF). Tables have grid lines, and the levels are coloured and labelled: green under 21 days, amber from 21, red from 90. The layout should look polished for the boss; the design is settled in the M3 plan. Settled in the M3 plan (2026-10-01): counts are by level (Late = 21 to 89 days); the 1,500 cap is measured on the encoded body; the file is `Job status <date> <time>.pdf` and reports are kept; the logo comes with M5 branding.
 
 ## 7. Backups
@@ -146,11 +162,13 @@ Everything goes to `Documents\RailBoard Backups\`. If Documents syncs to OneDriv
 
 **What a backup is**
 - An exact copy of the database, made with SQLite `VACUUM INTO`: `railboard-YYYY-MM-DD.db`. One per day (a later backup the same day replaces it); the newest 30 are kept.
-- A readable copy of the jobs beside it, `railboard-YYYY-MM-DD.csv`, kept and rotated with its database copy. Dad can open it in Excel and see his jobs without RailBoard. It has every job column (custom fields included) and nothing else.
+- A readable copy of the jobs beside it, `railboard-YYYY-MM-DD.csv`, kept and rotated with its database copy. Dad can open it in Excel and see his jobs without RailBoard. It has every job column and nothing else. Each custom field is its own column, headed by the field's name (Yes/No fields read "Yes" or "No").
 - Attachments are shortcuts (§3), so a backup holds where each file is, not the file. Keeping the files safe is whatever already protects Dad's Documents (OneDrive).
 
 **When**
-- On every launch, with no UI. If it fails, the jobs still load and a message says the backup did not happen.
+- On every launch, with no UI, **before anything opens the database** (opening it is what lets a new version change the tables). If it fails, the jobs still load and a message says the backup did not happen.
+- When the database is older than the app (a new version is about to change its tables), a second copy is kept as `railboard-YYYY-MM-DD-before-update.db`. The daily copy is replaced by the next launch that day; this one is not.
+- Right before a custom field that has values is removed (§5), under the daily name.
 - **Back up now** in Settings does the same on demand and says where the backup went.
 - Right before an import writes anything (§8), as `railboard-YYYY-MM-DD-before-import.db`.
 
@@ -237,7 +255,9 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
    - 2b: Back up now with the CSV copy, restore when the database can't be opened, text size, boss email
    - 2c: attachments
 3. **Report**: summary builder, PDF, Email Report.
-4. **Flexibility**: custom fields; column show/hide/reorder persisted.
+4. **Flexibility**, in two parts, each reported separately (plan `2026-10-02-railboard-m4-flexibility.md`):
+   - 4a: the launch backup before the tables change, custom fields in the database, the side panel and search
+   - 4b: every field as a column, the Columns and fields list in Settings (show, hide, move, reset; add, rename, remove fields), custom fields in the CSV copy
 5. **Shipping**:
    - F&C branding
    - a Help button next to Settings, opening one page (added 2026-10-01): how to add, change, find and finish a job and undo; what the colours mean; where the backups are and how to get one back; Report a problem; About
@@ -245,4 +265,4 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
    - NSIS installer
    - first real install with dad
 
-**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, and attachments (add, open, remove, and a file that is no longer where it was). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.
+**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, attachments (add, open, remove, and a file that is no longer where it was), custom fields (each kind saved and read back, a removed field's leftovers ignored, unreadable saved values), and the column list (saved order, always-shown columns, a stale or unreadable saved list). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.
