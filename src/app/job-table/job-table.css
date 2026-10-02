@@ -37,6 +37,16 @@ td.done-col { cursor: pointer; }
 }
 .sub { display: none; margin-top: 0.15rem; font-size: 0.95rem; color: var(--rb-muted); white-space: nowrap; }
 .sub-address { white-space: normal; }
+/* Columns Dad ticked himself never fold away; they keep a readable width and the table scrolls sideways. */
+.extra-col { min-width: 8rem; }
+.one-line { -webkit-line-clamp: 1; }
+/* Days in shop stays in view while the table scrolls sideways (only when it is the last column). */
+td.pin-right, th.pin-right { position: sticky; right: 0; }
+th.pin-right { z-index: 2; }
+td.pin-right { background: #fff; }
+.job-row:hover td.pin-right { background: var(--p-datatable-row-hover-background, #f1f5f9); }
+.job-row:has(.name-btn:focus-visible) td.pin-right { background: #eff6ff; }
+.job-row.selected td.pin-right { background: #dbeafe; }
 
 /* Folding order as the table narrows: phone under name, hide price (it's in the panel),
    then address under name. Days in shop never folds, so it must never be pushed off-screen. */

@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { Column, moveColumn, resolveColumns } from '../jobs/columns';
+import { CustomField } from '../jobs/custom-fields';
 import { toRows } from '../jobs/filters';
 import { makeJob } from '../jobs/testing';
 import { JobTable } from './job-table';
@@ -110,7 +112,8 @@ describe('JobTable', () => {
     name.click(); // Enter and Space on a button fire click natively
     expect(open).toHaveBeenCalledTimes(2);
   });
-it('shows the empty message it is given', async () => {
+
+  it('shows the empty message it is given', async () => {
     const fixture = TestBed.createComponent(JobTable);
     fixture.componentRef.setInput('rows', []);
     fixture.componentRef.setInput('emptyText', 'No jobs yet. Click Add Job to add your first one.');
@@ -127,5 +130,84 @@ it('shows the empty message it is given', async () => {
     expect(legend.textContent).toContain('90 days');
     expect(legend.textContent).toContain('Jobs brought in from the old app have no finish date, so they show no number.');
     expect(legend.textContent).not.toContain('Due soon');
+  });
+
+  const FIELDS: CustomField[] = [
+    { id: 1, label: 'Colour', type: 'text' },
+    { id: 2, label: 'Posts', type: 'number' },
+    { id: 4, label: 'Gate', type: 'yesno' },
+  ];
+  const tick = (...ticked: string[]) => resolveColumns([], FIELDS).map((c) => ({ ...c, shown: c.shown || ticked.includes(c.key) }));
+
+  async function renderWith(columns: Column[], jobs = [makeJob()]) {
+    const fixture = TestBed.createComponent(JobTable);
+    fixture.componentRef.setInput('rows', toRows(jobs, '2026-09-30'));
+    fixture.componentRef.setInput('columns', columns);
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    const heads = () => [...el.querySelectorAll('thead th')].map((th) => th.textContent!.trim());
+    const cells = (row = 0) => [...el.querySelectorAll('tr.job-row')[row].querySelectorAll('td')];
+    return { fixture, el, heads, cells };
+  }
+
+  it('shows the usual eight columns when nothing is chosen', async () => {
+    const el: HTMLElement = (await render()).nativeElement;
+    expect([...el.querySelectorAll('thead th')].map((th) => th.textContent!.trim())).toEqual(['Done', 'Job #', 'Name', 'Phone', 'Address', 'Production', 'Price', 'Days in shop']);
+  });
+
+  it('shows the ticked columns in the chosen order', async () => {
+    const columns = moveColumn(tick('signOffDate', 'notes', 'custom:1', 'custom:4'), 'phone', -1);
+    const job = makeJob({ signOffDate: '2026-09-01', notes: 'Call before delivery', custom: { '1': 'Bronze', '4': true } });
+    const { heads, cells } = await renderWith(columns, [job]);
+    expect(heads()).toEqual(['Done', 'Job #', 'Phone', 'Name', 'Address', 'Production', 'Price', 'Sign-off date', 'Notes', 'Colour', 'Gate', 'Days in shop']);
+    const text = cells().map((td) => td.textContent!.trim());
+    expect(text[7]).toBe('09/01/2026');
+    expect(text[8]).toBe('Call before delivery');
+    expect(text[9]).toBe('Bronze');
+    expect(text[10]).toBe('Yes');
+    expect(cells().length).toBe(12);
+  });
+
+  it('leaves out a column that is not ticked, and its small line under the name', async () => {
+    const columns = tick().map((c) => (c.key === 'phone' ? { ...c, shown: false } : c));
+    const { el, heads } = await renderWith(columns);
+    expect(heads()).not.toContain('Phone');
+    expect(el.querySelector('.sub-phone')).toBeNull();
+    expect(el.querySelector('.sub-address')).not.toBeNull();
+    expect(el.textContent).not.toContain('(908) 555-1234');
+  });
+
+  it('sorts a custom number column as numbers', async () => {
+    const jobs = [
+      makeJob({ id: 1, jobNumber: 'TEN', custom: { '2': 10 } }),
+      makeJob({ id: 2, jobNumber: 'NINE', custom: { '2': 9 } }),
+      makeJob({ id: 3, jobNumber: 'NONE' }),
+    ];
+    const { fixture, el } = await renderWith(tick('custom:2'), jobs);
+    const head = [...el.querySelectorAll<HTMLElement>('thead th')].find((th) => th.textContent!.includes('Posts'))!;
+    head.click();
+    await fixture.whenStable();
+    const order = () => [...el.querySelectorAll<HTMLElement>('tr.job-row')].map((r) => r.dataset['job']);
+    expect(order()).toEqual(['NONE', 'NINE', 'TEN']);
+    head.click();
+    await fixture.whenStable();
+    expect(order()).toEqual(['TEN', 'NINE', 'NONE']);
+  });
+
+  it('keeps Days in shop pinned to the right edge only while it is the last column', async () => {
+    const last = await renderWith(tick('custom:1'));
+    expect(last.el.querySelector('thead th:last-child')!.classList).toContain('pin-right');
+    expect(last.cells().at(-1)!.classList).toContain('pin-right');
+    expect(last.cells().at(-1)!.querySelector('.days-num')).not.toBeNull();
+    TestBed.resetTestingModule();
+    // Gate is the column next to Days, so one move puts a shown column after it.
+    const moved = await renderWith(moveColumn(tick('custom:4'), 'days', -1));
+    expect(moved.heads().at(-1)).toBe('Gate');
+    expect(moved.el.querySelector('.pin-right')).toBeNull();
+  });
+
+  it('stretches the empty message across however many columns are shown', async () => {
+    const { el } = await renderWith(tick('notes', 'custom:1'), []);
+    expect(el.querySelector('td.empty')!.getAttribute('colspan')).toBe('10');
   });
 });

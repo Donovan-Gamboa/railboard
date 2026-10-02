@@ -78,6 +78,7 @@
   <app-job-table
     [attr.inert]="floating() ? '' : null"
     [rows]="store.visible()"
+    [columns]="fields.columns()"
     [selectedId]="editing()?.job?.id ?? null"
     [emptyText]="emptyText()"
     (rowOpen)="open($event)"

@@ -21,14 +21,24 @@
 >
   <ng-template #header>
     <tr>
-      <th scope="col" class="done-col">Done</th>
-      <th scope="col" pSortableColumn="jobNumber">Job # <p-sortIcon field="jobNumber" /></th>
-      <th scope="col" pSortableColumn="name" class="name-col">Name <p-sortIcon field="name" /></th>
-      <th scope="col" class="col-phone">Phone</th>
-      <th scope="col" pSortableColumn="address" class="address-col col-address">Address <p-sortIcon field="address" /></th>
-      <th scope="col" pSortableColumn="productionDate">Production <p-sortIcon field="productionDate" /></th>
-      <th scope="col" pSortableColumn="priceCents" class="num col-price">Price <p-sortIcon field="priceCents" /></th>
-      <th scope="col" pSortableColumn="days">Days in shop <p-sortIcon field="days" /></th>
+      @for (c of shown(); track c.key) {
+        @switch (c.key) {
+          @case ('done') { <th scope="col" class="done-col">Done</th> }
+          @case ('jobNumber') { <th scope="col" pSortableColumn="jobNumber">Job # <p-sortIcon field="jobNumber" /></th> }
+          @case ('name') { <th scope="col" pSortableColumn="name" class="name-col">Name <p-sortIcon field="name" /></th> }
+          @case ('phone') { <th scope="col" class="col-phone">Phone</th> }
+          @case ('address') { <th scope="col" pSortableColumn="address" class="address-col col-address">Address <p-sortIcon field="address" /></th> }
+          @case ('productionDate') { <th scope="col" pSortableColumn="productionDate">Production <p-sortIcon field="productionDate" /></th> }
+          @case ('priceCents') { <th scope="col" pSortableColumn="priceCents" class="num col-price">Price <p-sortIcon field="priceCents" /></th> }
+          @case ('signOffDate') { <th scope="col" pSortableColumn="signOffDate">Sign-off date <p-sortIcon field="signOffDate" /></th> }
+          @case ('notes') { <th scope="col" class="extra-col">Notes</th> }
+          @case ('days') { <th scope="col" pSortableColumn="days" [class.pin-right]="$last">Days in shop <p-sortIcon field="days" /></th> }
+          @default {
+            <!-- One of Dad's own fields. The sort field is a path into the row: custom.<id>. -->
+            <th scope="col" class="extra-col" [class.num]="c.field?.type === 'number'" [pSortableColumn]="'custom.' + c.field?.id">{{ c.label }} <p-sortIcon [field]="'custom.' + c.field?.id" /></th>
+          }
+        }
+      }
     </tr>
   </ng-template>
   <ng-template #body let-row>
@@ -39,45 +49,53 @@
       [class.done]="row.status === 'done'"
       (click)="rowOpen.emit(row)"
     >
-      <!-- The cell owns the click, so a near-miss still counts; the checkbox's own click bubbles here. -->
-      <td class="done-col" (click)="toggleDone($event, row)">
-        <input
-          type="checkbox"
-          class="done-box"
-          [checked]="row.status === 'done'"
-          [attr.aria-label]="'Job ' + row.jobNumber + ' done'"
-        />
-      </td>
-      <td class="strong job-num">{{ row.jobNumber }}</td>
-      <td>
-        <!-- The button's click bubbles to the row, which emits once. -->
-        <button type="button" class="name-btn"><span class="clamp strong" [title]="row.name">{{ row.name }}</span></button>
-        @if (row.phone) {
-          <span class="sub sub-phone">{{ formatPhone(row.phone) }}</span>
-        }
-        @if (row.address) {
-          <span class="sub sub-address clamp" [title]="row.address">{{ row.address }}</span>
-        }
-      </td>
-      <td class="col-phone nowrap">{{ formatPhone(row.phone) }}</td>
-      <td class="col-address"><span class="clamp" [title]="row.address">{{ row.address }}</span></td>
-      <td class="nowrap">
-        {{ formatDate(row.productionDate) }}
-      </td>
-      <td class="col-price num">{{ formatPrice(row.priceCents) }}</td>
-      <td>
-        <span class="days-pill" [attr.data-level]="row.level ?? 'done'">
-          @if (row.days !== null) {
-            <strong class="days-num">{{ row.days }}</strong>
+      @for (c of shown(); track c.key) {
+        @switch (c.key) {
+          @case ('done') {
+            <!-- The cell owns the click, so a near-miss still counts; the checkbox's own click bubbles here. -->
+            <td class="done-col" (click)="toggleDone($event, row)">
+              <input type="checkbox" class="done-box" [checked]="row.status === 'done'" [attr.aria-label]="'Job ' + row.jobNumber + ' done'" />
+            </td>
           }
-          <span class="days-label">{{ levelText(row) }}</span>
-        </span>
-      </td>
+          @case ('jobNumber') { <td class="strong job-num">{{ row.jobNumber }}</td> }
+          @case ('name') {
+            <td>
+              <!-- The button's click bubbles to the row, which emits once. -->
+              <button type="button" class="name-btn"><span class="clamp strong" [title]="row.name">{{ row.name }}</span></button>
+              @if (row.phone && shownKeys().has('phone')) {
+                <span class="sub sub-phone">{{ formatPhone(row.phone) }}</span>
+              }
+              @if (row.address && shownKeys().has('address')) {
+                <span class="sub sub-address clamp" [title]="row.address">{{ row.address }}</span>
+              }
+            </td>
+          }
+          @case ('phone') { <td class="col-phone nowrap">{{ formatPhone(row.phone) }}</td> }
+          @case ('address') { <td class="col-address"><span class="clamp" [title]="row.address">{{ row.address }}</span></td> }
+          @case ('productionDate') { <td class="nowrap">{{ formatDate(row.productionDate) }}</td> }
+          @case ('priceCents') { <td class="col-price num">{{ formatPrice(row.priceCents) }}</td> }
+          @case ('signOffDate') { <td class="nowrap">{{ row.signOffDate ? formatDate(row.signOffDate) : '' }}</td> }
+          @case ('notes') { <td class="extra-col"><span class="clamp one-line" [title]="row.notes">{{ row.notes }}</span></td> }
+          @case ('days') {
+            <td [class.pin-right]="$last">
+              <span class="days-pill" [attr.data-level]="row.level ?? 'done'">
+                @if (row.days !== null) {
+                  <strong class="days-num">{{ row.days }}</strong>
+                }
+                <span class="days-label">{{ levelText(row) }}</span>
+              </span>
+            </td>
+          }
+          @default {
+            <td class="extra-col" [class.num]="c.field?.type === 'number'">{{ customText(c.field!, row.custom[c.field!.id]) }}</td>
+          }
+        }
+      }
     </tr>
   </ng-template>
   <ng-template #emptymessage>
     <tr>
-      <td colspan="8" class="empty">{{ emptyText() }}</td>
+      <td [attr.colspan]="shown().length" class="empty">{{ emptyText() }}</td>
     </tr>
   </ng-template>
 </p-table>

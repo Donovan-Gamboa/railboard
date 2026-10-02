@@ -1,5 +1,7 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { TableModule } from '@openng/optimus-ui/table';
+import { Column, resolveColumns } from '../jobs/columns';
+import { customText } from '../jobs/custom-fields';
 import { formatDate, formatPhone, formatPrice } from '../jobs/format';
 import { Job, JobRow } from '../jobs/job';
 import { LATE_AFTER_DAYS, LEVEL_LABEL, VERY_LATE_AFTER_DAYS } from '../jobs/levels';
@@ -14,6 +16,12 @@ export class JobTable {
   readonly rows = input.required<JobRow[]>();
   readonly selectedId = input<number | null>(null);
   readonly emptyText = input('No jobs in this list right now. Pick another list above.');
+  /** Every column in Dad's order; the table shows the ticked ones. Default: the usual layout. */
+  readonly columns = input<Column[]>(resolveColumns([], []));
+  protected readonly shown = computed(() => this.columns().filter((c) => c.shown));
+  /** For the small phone and address lines under the name. */
+  protected readonly shownKeys = computed(() => new Set(this.shown().map((c) => c.key)));
+  protected readonly customText = customText;
   readonly rowOpen = output<Job>();
   readonly doneChange = output<{ job: Job; done: boolean }>();
 

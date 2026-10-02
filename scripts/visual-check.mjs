@@ -107,6 +107,9 @@ await sql("UPDATE jobs SET custom = $1 WHERE job_number = 'DEMO-1'", [JSON.strin
 
 // M2: every text size, at the default window and at a 1366px laptop. Restores the saved size afterwards.
 const saved = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT value FROM settings WHERE key = 'textSize'", values: [] }));
+// M4: the same for a saved column layout; the loop runs with the usual columns except where it sets its own.
+const savedColumns = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT value FROM settings WHERE key = 'columns'", values: [] }));
+await sql("DELETE FROM settings WHERE key = 'columns'");
 for (const size of ['normal', 'extra-large']) {
   await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [size]);
   await page.reload();
@@ -145,7 +148,27 @@ for (const size of ['normal', 'extra-large']) {
   await page.screenshot({ path: `${OUT}/m2-settings-${size}.png` });
   await page.click('.p-dialog-close-button');
   await page.waitForSelector('.p-dialog', { state: 'detached' });
+  // M4: many columns ticked. The table may scroll sideways now; Days in shop must stay in view.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const many = ['done', 'jobNumber', 'name', 'phone', 'address', 'productionDate', 'priceCents', 'signOffDate', 'notes'].map((key) => ({ key, shown: true }));
+  await sql("INSERT INTO settings (key, value) VALUES ('columns', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [JSON.stringify(many)]);
+  await page.reload();
+  await page.waitForSelector('tr.job-row');
+  const pinned = await page.evaluate(() => {
+    const box = document.querySelector('.p-datatable-table-container').getBoundingClientRect();
+    const days = document.querySelector('tr.job-row td.pin-right').getBoundingClientRect();
+    const num = document.querySelector('tr.job-row .days-num');
+    return { inView: days.right <= box.right + 1 && days.left >= box.left, numPx: parseFloat(getComputedStyle(num).fontSize), bodyPx: parseFloat(getComputedStyle(document.body).fontSize) };
+  });
+  if (!pinned.inView) throw new Error(`Days in shop is not in view with many columns at ${size}`);
+  if (pinned.numPx < pinned.bodyPx * 1.4) throw new Error(`The Days number is no longer big at ${size}`);
+  await page.hover('tr.job-row');
+  const hover = await page.evaluate(() => { const tds = document.querySelectorAll('tr.job-row:hover td'); return [getComputedStyle(tds[1]).backgroundColor, getComputedStyle(tds[tds.length - 1]).backgroundColor]; });
+  console.log(`${size}: hovered row cell = ${hover[0]}, pinned Days cell = ${hover[1]}`);
+  await page.screenshot({ path: `${OUT}/m4-many-columns-${size}.png` });
+  await sql("DELETE FROM settings WHERE key = 'columns'");
 }
+if (savedColumns.length) await sql("INSERT INTO settings (key, value) VALUES ('columns', $1)", [savedColumns[0].value]);
 await sql("DELETE FROM settings WHERE key = 'textSize'");
 if (saved.length) await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1)", [saved[0].value]);
 await page.reload();
