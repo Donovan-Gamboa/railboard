@@ -71,13 +71,51 @@
                 }
               </span>
             </label>
+            @if (c.field; as f) {
+              @if (renaming() === f.id) {
+                <span class="rename-row">
+                  <label class="sr-only" [for]="'rename-' + f.id">New name for {{ f.label }}</label>
+                  <input pInputText [id]="'rename-' + f.id" maxlength="40" autocomplete="off" [value]="renameLabel()" (input)="renameLabel.set($any($event.target).value)" (keydown.enter)="saveRename(f)" (keydown.escape)="$event.stopPropagation(); cancelRename(f)"
+                    [attr.aria-invalid]="renameError() ? 'true' : null" [attr.aria-describedby]="renameError() ? 'rename-error-' + f.id : null" />
+                  <p-button label="Save name" icon="pi pi-check" (onClick)="saveRename(f)" />
+                  <p-button label="Cancel" [outlined]="true" (onClick)="cancelRename(f)" />
+                  @if (renameError()) {
+                    <span class="field-error" [id]="'rename-error-' + f.id" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ renameError() }}</span>
+                  }
+                </span>
+              }
+            }
             <span class="column-actions">
               <p-button class="move-up" label="Move up" icon="pi pi-arrow-up" [outlined]="true" [disabled]="$first" [ariaLabel]="'Move up, ' + c.label" (onClick)="move(c, -1)" />
               <p-button class="move-down" label="Move down" icon="pi pi-arrow-down" [outlined]="true" [disabled]="$last" [ariaLabel]="'Move down, ' + c.label" (onClick)="move(c, 1)" />
+              @if (c.field; as f) {
+                <p-button class="rename" label="Rename" icon="pi pi-pencil" [outlined]="true" [ariaLabel]="'Rename field, ' + f.label" (onClick)="startRename(f)" />
+                <p-button class="remove" label="Remove" icon="pi pi-trash" severity="danger" [outlined]="true" [ariaLabel]="'Remove field, ' + f.label" (onClick)="askRemove(f)" />
+              }
             </span>
           </li>
         }
       </ul>
+      <section class="add-field" aria-labelledby="add-field-title">
+        <h4 id="add-field-title">Add your own field</h4>
+        <label class="field-label" for="new-field-name">Name of the new field</label>
+        <input pInputText id="new-field-name" maxlength="40" autocomplete="off" [value]="newLabel()" (input)="newLabel.set($any($event.target).value)" (keydown.enter)="addField()"
+          [attr.aria-invalid]="addError() ? 'true' : null" [attr.aria-describedby]="addError() ? 'new-field-error' : null" />
+        @if (addError()) {
+          <p class="field-error" id="new-field-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ addError() }}</p>
+        }
+        <fieldset class="sizes kinds">
+          <legend>Kind</legend>
+          @for (k of kinds; track k[0]) {
+            <label>
+              <input type="radio" name="field-kind" [value]="k[0]" [checked]="newType() === k[0]" (change)="newType.set(k[0])" />
+              {{ k[1] }}
+            </label>
+          }
+        </fieldset>
+        <p class="hint">The kind cannot be changed later. A new field shows on every job's panel at once; tick it above to see it in the table.</p>
+        <p-button label="Add field" icon="pi pi-plus" [outlined]="true" (onClick)="addField()" />
+      </section>
       <p class="sr-only" role="status">{{ announce() }}</p>
       <div class="actions">
         <p-button label="Back to Settings" icon="pi pi-arrow-left" (onClick)="backToSettings()" />

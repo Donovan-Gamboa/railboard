@@ -26,3 +26,9 @@ p { margin: 0 0 0.75rem; }
 .column-note { display: block; color: var(--rb-muted); font-size: 0.95rem; }
 .column-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .actions { flex-wrap: wrap; }
+.add-field { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rb-border); }
+.add-field input[type='text'], #new-field-name { display: block; width: min(100%, 24rem); }
+.kinds { margin: 0.75rem 0 0.5rem; }
+.kinds legend { font-size: 1rem; }
+.rename-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex: 1 1 100%; }
+.rename-row input { flex: 1 1 12rem; }

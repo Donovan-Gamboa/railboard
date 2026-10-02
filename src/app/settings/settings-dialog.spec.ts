@@ -362,5 +362,133 @@ describe('SettingsDialog', () => {
       await fixture.whenStable();
       expect(body()).toContain('Text size');
     });
+
+    const typeInto = (selector: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(`.p-dialog ${selector}`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const pickKind = (kind: string) => {
+      const radio = document.querySelector<HTMLInputElement>(`.p-dialog input[name="field-kind"][value="${kind}"]`)!;
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change'));
+    };
+    const logged = (desktop: Mocks['desktop']) => desktop.log.mock.calls.map((c) => String(c[1])).join('\n');
+
+    it('adds a field of the chosen kind, and the log holds its kind but not its name', async () => {
+      const { click, fixture, fieldsRepo, desktop, body } = await render();
+      await click('Change columns');
+      expect(body()).toContain('The kind cannot be changed later.');
+      typeInto('#new-field-name', '  Gate code ');
+      pickKind('number');
+      await fixture.whenStable(); // a person's typing is drawn before they reach the button
+      fieldsRepo.list.mockResolvedValue([{ id: 1, label: 'Colour', type: 'text' }, { id: 2, label: 'Gate code', type: 'number' }]);
+      await click('Add field');
+      await fixture.whenStable();
+      expect(fieldsRepo.add).toHaveBeenCalledWith('Gate code', 'number');
+      expect(order().slice(-2)).toEqual(['custom:2', 'days']);
+      expect(document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!.value).toBe('');
+      expect(document.querySelector('.p-dialog [role="status"].sr-only')!.textContent).toContain('Added Gate code.');
+      expect(logged(desktop)).toContain('custom field added: number');
+      expect(logged(desktop)).not.toContain('Gate code');
+    });
+
+    it('refuses a name that is empty, already used or built in, and says why', async () => {
+      const { click, fieldsRepo } = await render();
+      await click('Change columns');
+      const error = () => document.querySelector('.p-dialog #new-field-error')?.textContent ?? '';
+      await click('Add field');
+      expect(error()).toContain('Type a name for the field.');
+      typeInto('#new-field-name', 'colour');
+      await click('Add field');
+      expect(error()).toContain('You already have a field called Colour.');
+      typeInto('#new-field-name', 'Phone');
+      await click('Add field');
+      expect(error()).toContain('RailBoard already has a field called Phone.');
+      expect(fieldsRepo.add).not.toHaveBeenCalled();
+      const input = document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!;
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')).toContain('new-field-error');
+      expect(input.maxLength).toBe(40);
+    });
+
+    it('renames a field in place and puts the cursor back on Rename', async () => {
+      const { fixture, click, fieldsRepo } = await render();
+      await click('Change columns');
+      rowButton('custom:1', 'Rename').click();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('rename-1'));
+      typeInto('#rename-1', 'Days in shop');
+      rowButton('custom:1', 'Save name').click();
+      await fixture.whenStable();
+      expect(rowOf('custom:1').textContent).toContain('RailBoard already has a field called Days in shop.');
+      expect(fieldsRepo.rename).not.toHaveBeenCalled();
+      typeInto('#rename-1', 'Color');
+      fieldsRepo.list.mockResolvedValue([{ id: 1, label: 'Color', type: 'text' }]);
+      rowButton('custom:1', 'Save name').click();
+      await fixture.whenStable();
+      expect(fieldsRepo.rename).toHaveBeenCalledWith(1, 'Color');
+      expect(rowOf('custom:1').textContent).toContain('Color');
+      await vi.waitFor(() => expect(document.activeElement).toBe(rowButton('custom:1', 'Rename')));
+    });
+
+    it('offers Rename and Remove only on your own fields', async () => {
+      const { click } = await render();
+      await click('Change columns');
+      expect(rowButton('phone', 'Rename')).toBeUndefined();
+      expect(rowButton('phone', 'Remove')).toBeUndefined();
+      expect(rowButton('custom:1', 'Remove').getAttribute('aria-label')).toBe('Remove field, Colour');
+    });
+
+    it('asks first when a field is removed, says how many jobs use it, and backs up before deleting', async () => {
+      const { click, fixture, fieldsRepo, desktop, repo } = await render(({ fieldsRepo }) => {
+        fieldsRepo.countUsed.mockResolvedValue(3);
+      });
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      await click('Change columns');
+      confirm.mockImplementationOnce(() => TestBed.inject(ConfirmationService));
+      rowButton('custom:1', 'Remove').click();
+      await fixture.whenStable();
+      expect(confirm.mock.calls[0][0].header).toBe('Remove Colour?');
+      expect(confirm.mock.calls[0][0].message).toBe('3 jobs have something in this field. It will be deleted from all of them. A backup is saved first.');
+      expect(fieldsRepo.remove).not.toHaveBeenCalled();
+
+      confirm.mockImplementationOnce((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
+      fieldsRepo.list.mockResolvedValue([]);
+      rowButton('custom:1', 'Remove').click();
+      await vi.waitFor(() => expect(fieldsRepo.remove).toHaveBeenCalledWith(1));
+      await fixture.whenStable();
+      expect(desktop.backup).toHaveBeenCalledWith('railboard-2026-09-30.db');
+      expect(desktop.backup.mock.invocationCallOrder[0]).toBeLessThan(fieldsRepo.remove.mock.invocationCallOrder[0]);
+      expect(repo.list).toHaveBeenCalledTimes(2); // the jobs are read again: their values are gone
+      expect(order()).not.toContain('custom:1');
+      expect(logged(desktop)).toContain('custom field removed: text, 3 jobs had a value');
+      expect(logged(desktop)).not.toContain('Colour');
+    });
+
+    it('removes nothing when the backup fails', async () => {
+      const { click, fixture, fieldsRepo, add } = await render(({ fieldsRepo, desktop }) => {
+        fieldsRepo.countUsed.mockResolvedValue(1);
+        desktop.backup.mockRejectedValue('disk full');
+      });
+      vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
+      await click('Change columns');
+      rowButton('custom:1', 'Remove').click();
+      await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not make the backup, so nothing was removed' })));
+      await fixture.whenStable();
+      expect(fieldsRepo.remove).not.toHaveBeenCalled();
+      expect(order()).toContain('custom:1');
+    });
+
+    it('skips the backup when no job uses the field, and says so in the question', async () => {
+      const { click, fixture, fieldsRepo, desktop } = await render();
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
+      await click('Change columns');
+      rowButton('custom:1', 'Remove').click();
+      await vi.waitFor(() => expect(fieldsRepo.remove).toHaveBeenCalledWith(1));
+      await fixture.whenStable();
+      expect(confirm.mock.calls[0][0].message).toBe('No job has anything in this field.');
+      expect(desktop.backup).not.toHaveBeenCalled();
+    });
   });
 });

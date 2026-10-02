@@ -5,8 +5,8 @@ import { DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Desktop } from '../desktop';
 import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJobsFile } from '../import/old-jobs';
-import { Column, moveColumn, toChoices } from '../jobs/columns';
-import { FIELD_TYPES } from '../jobs/custom-fields';
+import { Column, customKey, moveColumn, toChoices } from '../jobs/columns';
+import { CustomField, FIELD_TYPES, FieldType, labelProblem } from '../jobs/custom-fields';
 import { todayIso } from '../jobs/dates';
 import { FieldsStore } from '../jobs/fields.store';
 import { JobsStore } from '../jobs/jobs.store';
@@ -233,7 +233,109 @@ export class SettingsDialog {
     });
   }
 
+  protected readonly kinds = Object.entries(FIELD_TYPES) as [FieldType, string][];
+  protected readonly newLabel = signal('');
+  protected readonly newType = signal<FieldType>('text');
+  protected readonly addError = signal('');
+
+  protected async addField(): Promise<void> {
+    const label = this.newLabel().trim();
+    this.addError.set(labelProblem(label, this.fields.fields()) ?? '');
+    if (this.addError()) {
+      document.getElementById('new-field-name')?.focus();
+      return;
+    }
+    const type = this.newType();
+    try {
+      await this.fields.add(label, type);
+    } catch (e) {
+      this.messages.add(errorToast('Could not add the field', e, false));
+      return;
+    }
+    // The kind only: a field's name can be a customer's.
+    this.desktop.log('info', `custom field added: ${type}`);
+    this.newLabel.set('');
+    this.announce.set(`Added ${label}. It is in the list above, not ticked yet.`);
+  }
+
+  /** The field whose name is being changed, by id; null = none. */
+  protected readonly renaming = signal<number | null>(null);
+  protected readonly renameLabel = signal('');
+  protected readonly renameError = signal('');
+
+  protected startRename(field: CustomField): void {
+    this.renameLabel.set(field.label);
+    this.renameError.set('');
+    this.renaming.set(field.id);
+    afterNextRender(() => document.getElementById(`rename-${field.id}`)?.focus(), { injector: this.injector });
+  }
+
+  protected cancelRename(field: CustomField): void {
+    this.renaming.set(null);
+    this.focusRowButton(field, '.rename');
+  }
+
+  protected async saveRename(field: CustomField): Promise<void> {
+    const label = this.renameLabel().trim();
+    this.renameError.set(labelProblem(label, this.fields.fields(), field.id) ?? '');
+    if (this.renameError()) return;
+    try {
+      await this.fields.rename(field.id, label);
+    } catch (e) {
+      this.messages.add(errorToast('Could not rename the field', e, false));
+      return;
+    }
+    this.renaming.set(null);
+    this.announce.set(`Renamed to ${label}.`);
+    this.focusRowButton(field, '.rename');
+  }
+
+  private focusRowButton(field: CustomField, selector: string): void {
+    afterNextRender(() => document.querySelector<HTMLButtonElement>(`li[data-column="${customKey(field.id)}"] ${selector} button`)?.focus(), { injector: this.injector });
+  }
+
+  protected async askRemove(field: CustomField): Promise<void> {
+    let used: number;
+    try {
+      used = await this.fields.countUsed(field.id);
+    } catch (e) {
+      this.messages.add(errorToast('Could not check the field', e, false));
+      return;
+    }
+    this.confirmation.confirm({
+      header: `Remove ${field.label}?`,
+      message: used ? `${this.jobsWord(used)} ${used === 1 ? 'has' : 'have'} something in this field. It will be deleted from all of them. A backup is saved first.` : 'No job has anything in this field.',
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonProps: { label: 'Remove field', severity: 'danger' },
+      rejectButtonProps: { label: 'Keep it', severity: 'secondary', outlined: true },
+      accept: () => this.removeField(field, used),
+    });
+  }
+
+  private async removeField(field: CustomField, used: number): Promise<void> {
+    if (used) {
+      try {
+        await this.desktop.backup(`railboard-${todayIso()}.db`);
+      } catch (e) {
+        this.messages.add(errorToast('Could not make the backup, so nothing was removed', e));
+        return;
+      }
+    }
+    try {
+      await this.fields.remove(field.id);
+      await this.store.load();
+    } catch (e) {
+      this.messages.add(errorToast('Could not remove the field', e, false));
+      return;
+    }
+    this.desktop.log('info', `custom field removed: ${field.type}, ${this.jobsWord(used)} had a value`);
+    this.announce.set(`Removed ${field.label}.`);
+    // Its row is gone: land on the heading rather than nowhere.
+    afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+  }
+
   protected onHide(): void {
+    this.renaming.set(null);
     this.columnsView.set(false);
     this.preview.set(null);
     this.closed.emit();
