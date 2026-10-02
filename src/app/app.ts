@@ -12,6 +12,7 @@ import { focusAfterDialog } from './dialog-focus';
 import { JobPanel } from './job-panel/job-panel';
 import { JobTable } from './job-table/job-table';
 import { todayIso } from './jobs/dates';
+import { FieldsStore } from './jobs/fields.store';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { formatDate } from './jobs/format';
 import { Job } from './jobs/job';
@@ -45,6 +46,7 @@ export class App implements OnInit {
   private readonly messages = inject(MessageService);
   private readonly desktop = inject(Desktop);
   protected readonly settings = inject(SettingsStore);
+  protected readonly fields = inject(FieldsStore);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly reportPdf = inject(ReportPdf);
 
@@ -128,6 +130,7 @@ export class App implements OnInit {
       await this.desktop.backup(`railboard-${today}.db`);
     });
     await this.run('Could not load your settings', () => this.settings.load());
+    await this.run('Could not load your fields', () => this.fields.load());
     await this.run('Could not load jobs', () => this.store.load());
   }
 

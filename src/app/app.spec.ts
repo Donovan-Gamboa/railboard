@@ -5,6 +5,8 @@ import { Mock } from 'vitest';
 import { DatabaseStatus, Desktop } from './desktop';
 import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
+import { CustomField } from './jobs/custom-fields';
+import { CustomFieldsRepository } from './jobs/custom-fields.repository';
 import { JobsRepository } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 import { ReportPdf } from './report/report-pdf';
@@ -16,7 +18,7 @@ describe('App', () => {
       makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
       makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
     ],
-    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo'] }) => void = () => {},
+    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo'] }) => void = () => {},
   ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
@@ -42,21 +44,23 @@ describe('App', () => {
       showInFolder: vi.fn(async (_path: string) => {}),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
+    const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []) };
     const pdf = { render: vi.fn(async (_doc: Record<string, unknown>) => new Uint8Array([0x25, 0x50, 0x44, 0x46])) };
-    arrange({ desktop, repo, settingsRepo });
+    arrange({ desktop, repo, settingsRepo, fieldsRepo });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         { provide: JobsRepository, useValue: repo },
         { provide: Desktop, useValue: desktop },
         { provide: SettingsRepository, useValue: settingsRepo },
+        { provide: CustomFieldsRepository, useValue: fieldsRepo },
         { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
         { provide: ReportPdf, useValue: pdf },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, pdf, canClose: () => canClose() };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, fieldsRepo, pdf, canClose: () => canClose() };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
@@ -127,6 +131,12 @@ describe('App', () => {
     const { el } = await render(undefined, ({ desktop }) => desktop.backupBeforeUpdate.mockRejectedValue('disk full'));
     expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not back up the jobs'));
+  });
+
+  it('still shows the jobs when the fields cannot be loaded, and says so', async () => {
+    const { el } = await render(undefined, ({ fieldsRepo }) => fieldsRepo.list.mockRejectedValue('no such table'));
+    expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+    await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not load your fields'));
   });
 
   it('moves from the search box to the first job with Down arrow', async () => {

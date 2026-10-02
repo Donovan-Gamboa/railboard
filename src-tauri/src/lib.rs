@@ -44,6 +44,12 @@ fn migrations() -> Vec<Migration> {
       sql: include_str!("../migrations/0004_create_attachments.sql"),
       kind: MigrationKind::Up,
     },
+    Migration {
+      version: 5,
+      description: "custom_fields",
+      sql: include_str!("../migrations/0005_custom_fields.sql"),
+      kind: MigrationKind::Up,
+    },
   ]
 }
 
@@ -219,6 +225,41 @@ mod tests {
     // A folder is not a file Dad can open; a missing file is "not found", not an error.
     assert_eq!(paths_exist(vec![text(&file), text(&dir.join("gone.pdf")), text(&dir)]), vec![true, false, false]);
     std::fs::remove_dir_all(&dir).unwrap();
+  }
+
+  #[tokio::test]
+  async fn custom_fields_are_added_without_touching_the_jobs_already_there() {
+    let mut db = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+    let all = super::migrations();
+    for m in all.iter().filter(|m| m.version < 5) {
+      sqlx::raw_sql(m.sql).execute(&mut db).await.unwrap();
+    }
+    sqlx::query("INSERT INTO jobs (job_number, name, production_date) VALUES ('J1', 'Ann', '2026-09-01')").execute(&mut db).await.unwrap();
+    for m in all.iter().filter(|m| m.version == 5) {
+      sqlx::raw_sql(m.sql).execute(&mut db).await.unwrap();
+    }
+    let custom: String = sqlx::query_scalar("SELECT custom FROM jobs").fetch_one(&mut db).await.unwrap();
+    assert_eq!(custom, "{}");
+
+    let add = "INSERT INTO custom_fields (label, type) VALUES ($1, $2)";
+    sqlx::query(add).bind("Colour").bind("text").execute(&mut db).await.unwrap();
+    assert!(sqlx::query(add).bind("colour").bind("text").execute(&mut db).await.is_err(), "same name ignoring case");
+    assert!(sqlx::query(add).bind("Style").bind("list").execute(&mut db).await.is_err(), "not one of the four kinds");
+
+    // The same path text the repository builds.
+    let path = "'$.\"' || $1 || '\"'";
+    sqlx::query("UPDATE jobs SET custom = '{\"1\":\"Black\",\"9\":true}'").execute(&mut db).await.unwrap();
+    let used: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM jobs WHERE json_extract(custom, {path}) IS NOT NULL")).bind("1").fetch_one(&mut db).await.unwrap();
+    assert_eq!(used, 1);
+    sqlx::query(&format!("UPDATE jobs SET custom = json_remove(custom, {path})")).bind("1").execute(&mut db).await.unwrap();
+    let left: String = sqlx::query_scalar("SELECT custom FROM jobs").fetch_one(&mut db).await.unwrap();
+    assert_eq!(left, "{\"9\":true}");
+
+    // An id is never handed out twice, so an old value can never show up under a new field.
+    sqlx::query("DELETE FROM custom_fields").execute(&mut db).await.unwrap();
+    sqlx::query(add).bind("Posts").bind("number").execute(&mut db).await.unwrap();
+    let id: i64 = sqlx::query_scalar("SELECT id FROM custom_fields").fetch_one(&mut db).await.unwrap();
+    assert_eq!(id, 2);
   }
 
   #[tokio::test]
