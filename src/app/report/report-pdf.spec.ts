@@ -1,0 +1,50 @@
+import { toRows } from '../jobs/filters';
+import { makeJob } from '../jobs/testing';
+import { buildReport } from './report';
+import { reportDocument } from './report-pdf';
+
+const TODAY = '2026-10-01';
+const jobs = [
+  makeJob({ id: 1, jobNumber: 'J1', name: 'Alice Smith', productionDate: '2026-09-26', notes: 'paint' }), // 5 days
+  makeJob({ id: 2, jobNumber: 'J2', name: 'Bob Jones', productionDate: '2026-09-01', notes: 'waiting on glass' }), // 30
+  makeJob({ id: 3, jobNumber: 'J3', name: 'Carol White', productionDate: '2026-06-01', address: '9 Oak Ave' }), // 122
+];
+const doc = (list = jobs) => reportDocument(buildReport(toRows(list, TODAY), TODAY));
+/** Every piece of text in the document, in reading order. */
+function texts(node: unknown): string[] {
+  if (typeof node === 'string') return [node];
+  if (Array.isArray(node)) return node.flatMap(texts);
+  if (node && typeof node === 'object') return Object.entries(node).flatMap(([k, v]) => (['text', 'stack', 'columns', 'table', 'body', 'content'].includes(k) ? texts(v) : []));
+  return [];
+}
+
+describe('reportDocument', () => {
+  it('is a landscape Letter page with the title and the long date', () => {
+    const d = doc();
+    expect(d).toMatchObject({ pageSize: 'LETTER', pageOrientation: 'landscape' });
+    expect(texts(d['content'])).toEqual(expect.arrayContaining(['Job status', 'F&C Professional', 'October 1, 2026']));
+  });
+
+  it('shows the three counts, then Very late, Late and On track in that order', () => {
+    const all = texts(doc()['content']);
+    expect(all).toEqual(expect.arrayContaining(['3', 'Open jobs', '1', 'Very late', 'Late']));
+    const bands = all.filter((t) => / · \d+ jobs?$/.test(t));
+    expect(bands).toEqual(['VERY LATE · 90 days or more · 1 job', 'LATE · 21 to 89 days · 1 job', 'ON TRACK · under 21 days · 1 job']);
+  });
+
+  it('pairs every days cell with its level in words', () => {
+    expect(texts(doc()['content'])).toEqual(expect.arrayContaining(['122 days · Very late', '30 days · Late', '5 days · On track']));
+  });
+
+  it('gives late jobs their address and notes, and never a price', () => {
+    const all = texts(doc()['content']);
+    expect(all).toEqual(expect.arrayContaining(['9 Oak Ave', 'waiting on glass', '09/01/2026']));
+    expect(all).not.toContain('paint'); // On track is the compact table: no Notes
+    expect(all.join(' ')).not.toMatch(/\$|1,250|Price/);
+  });
+
+  it('says None. for a level with no jobs', () => {
+    expect(texts(doc([jobs[0]])['content']).filter((t) => t === 'None.')).toHaveLength(2);
+    expect(texts(doc([])['content']).filter((t) => t === 'None.')).toHaveLength(3);
+  });
+});
