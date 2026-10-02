@@ -20,7 +20,7 @@ import { buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
-import { errorToast } from './toasts';
+import { NEXT_STEP, errorToast } from './toasts';
 
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
@@ -246,8 +246,17 @@ export class App implements OnInit {
       this.store.refreshToday(); // the window may have kept focus overnight
       const report = buildReport(this.store.rows(), this.store.today());
       const path = await this.desktop.saveReport(reportFileName(new Date()), await this.reportPdf.render(reportDocument(report)));
-      await this.desktop.openUrl(reportMailto(this.settings.bossEmail(), report));
-      await this.desktop.showInFolder(path);
+      try {
+        await this.desktop.openUrl(reportMailto(this.settings.bossEmail(), report));
+        await this.desktop.showInFolder(path);
+      } catch (e) {
+        // The PDF is on disk: "Could not make the report" would send Dad back to make it again. false: as below.
+        this.messages.add({
+          ...errorToast('The report was saved, but the email or its folder did not open', e, false),
+          detail: `The PDF is in Documents, in the RailBoard Reports folder. ${NEXT_STEP}`,
+        });
+        return;
+      }
       this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late`);
       this.messages.add({
         severity: 'success',

@@ -545,6 +545,7 @@ describe('App', () => {
       await fixture.whenStable();
     };
     const summaries = (el: HTMLElement) => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    const SAVED_NOT_OPENED = 'The report was saved, but the email or its folder did not open';
 
     it('sits between Add Job and Settings', async () => {
       const { el } = await render();
@@ -594,9 +595,17 @@ describe('App', () => {
         }),
       );
       await clickReport(fixture, el);
-      await vi.waitFor(() => expect(summaries(el)).toEqual(['Could not make the report']));
-      expect(desktop.log).toHaveBeenCalledWith('error', 'Could not make the report');
+      await vi.waitFor(() => expect(summaries(el)).toEqual([SAVED_NOT_OPENED]));
+      expect(desktop.log).toHaveBeenCalledWith('error', SAVED_NOT_OPENED);
       expect(desktop.log.mock.calls.flat().join(' ')).not.toContain('Bob');
+    });
+
+    it('says the PDF is saved, and where, when only the folder cannot be opened', async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) => desktop.showInFolder.mockRejectedValue('explorer did not start'));
+      await clickReport(fixture, el);
+      await vi.waitFor(() => expect(summaries(el)).toEqual([SAVED_NOT_OPENED]));
+      expect(el.querySelector('.p-toast-detail')!.textContent).toContain('The PDF is in Documents, in the RailBoard Reports folder.');
+      expect(desktop.saveReport).toHaveBeenCalledTimes(1);
     });
 
     it('makes one report when the button is clicked twice', async () => {
