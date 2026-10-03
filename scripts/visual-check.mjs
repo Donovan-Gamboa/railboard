@@ -58,6 +58,9 @@ if (overflow > 0) throw new Error(`The whole window scrolls by ${overflow}px; on
 // Days in shop is the last column, so the table must never scroll sideways.
 const sideways = await page.evaluate(() => { const c = document.querySelector('.p-datatable-table-container'); return c.scrollWidth - c.clientWidth; });
 if (sideways > 0) throw new Error(`The table scrolls sideways by ${sideways}px, pushing Days in shop off-screen.`);
+// So nothing is under the pinned Days column and it has no shadow: the usual layout looks as it always did.
+const usualShadow = await page.evaluate(() => getComputedStyle(document.querySelector('tr.job-row td:last-child')).boxShadow);
+if (usualShadow !== 'none') throw new Error('Days in shop has a shadow in the usual layout.');
 
 // --seed: leave the demo jobs in place for manual testing and skip the screenshots.
 if (process.argv.includes('--seed')) {
@@ -177,13 +180,26 @@ try {
     await sql("INSERT INTO settings (key, value) VALUES ('columns', $1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [JSON.stringify(many)]);
     await page.reload();
     await page.waitForSelector('tr.job-row');
-    const pinned = await page.evaluate(() => {
+    const pinned = await page.evaluate(async () => {
       const box = document.querySelector('.p-datatable-table-container').getBoundingClientRect();
       const days = document.querySelector('tr.job-row td.pin-right').getBoundingClientRect();
       const num = document.querySelector('tr.job-row .days-num');
-      return { inView: days.right <= box.right + 1 && days.left >= box.left, numPx: parseFloat(getComputedStyle(num).fontSize), bodyPx: parseFloat(getComputedStyle(document.body).fontSize) };
+      const scroller = document.querySelector('.p-datatable-table-container');
+      // 'none', or what a shadow fades to: a see-through one of no size.
+      const shadow = () => getComputedStyle(document.querySelector('tr.job-row td.pin-right')).boxShadow.replace('rgba(0, 0, 0, 0) 0px 0px 0px 0px', 'none');
+      const hidden = scroller.scrollWidth - scroller.clientWidth;
+      const shadowAtStart = shadow();
+      scroller.scrollLeft = scroller.scrollWidth; // as far as it goes
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // the shadow follows the scroll a frame later
+      const shadowAtEnd = shadow();
+      scroller.scrollLeft = 0;
+      return { hidden, shadowAtStart, shadowAtEnd, inView: days.right <= box.right + 1 && days.left >= box.left, numPx: parseFloat(getComputedStyle(num).fontSize), bodyPx: parseFloat(getComputedStyle(document.body).fontSize) };
     });
     if (!pinned.inView) throw new Error(`Days in shop is not in view with many columns at ${size}`);
+    // Columns that do not fit sit under the pinned Days column. A shadow on its left edge says so, until the table is scrolled to the end.
+    console.log(`${size}: ${pinned.hidden}px of columns under Days in shop, shadow = ${pinned.shadowAtStart === 'none' ? 'none' : 'yes'}, at the end = ${pinned.shadowAtEnd === 'none' ? 'none' : 'yes'}`);
+    if (pinned.hidden > 1 && pinned.shadowAtStart === 'none') throw new Error(`Columns are hidden under Days in shop at ${size} and nothing shows it`);
+    if (pinned.shadowAtEnd !== 'none') throw new Error(`Days in shop still has its shadow at ${size} with nothing left under it`);
     if (pinned.numPx < pinned.bodyPx * 1.4) throw new Error(`The Days number is no longer big at ${size}`);
     await page.hover('tr.job-row');
     const hover = await page.evaluate(() => { const tds = document.querySelectorAll('tr.job-row:hover td'); return [getComputedStyle(tds[1]).backgroundColor, getComputedStyle(tds[tds.length - 1]).backgroundColor]; });

@@ -42,6 +42,13 @@ td.done-col { cursor: pointer; }
 .one-line { -webkit-line-clamp: 1; }
 /* Days in shop stays in view while the table scrolls sideways (only when it is the last column). */
 td.pin-right, th.pin-right { position: sticky; right: 0; }
+/* Columns that do not fit sit under it. A shadow on its left edge says there is more, until the table is scrolled
+   to the end. The timeline only runs when the table scrolls sideways, so the usual layout has no shadow. */
+@keyframes more-under-days {
+  0%, 97% { box-shadow: -10px 0 8px -6px rgb(15 23 42 / 0.3); }
+  100% { box-shadow: none; }
+}
+td.pin-right, th.pin-right { animation: more-under-days linear both; animation-timeline: scroll(x nearest); }
 th.pin-right { z-index: 2; }
 td.pin-right { background: #fff; }
 .job-row:hover td.pin-right { background: var(--p-datatable-row-hover-background, #f1f5f9); }
