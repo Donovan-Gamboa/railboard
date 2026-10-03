@@ -352,6 +352,28 @@ describe('SettingsDialog', () => {
       expect(fieldsRepo.remove).not.toHaveBeenCalled();
     });
 
+    it('loads the saved layout first when it could not be read at launch, and stays on Settings if it still cannot', async () => {
+      const { click, body, add, settingsRepo } = await render();
+      TestBed.inject(SettingsStore).loaded.set(false); // as after a launch where the settings could not be read
+      settingsRepo.all.mockRejectedValueOnce('database is locked');
+      await click('Change columns');
+      await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not load your columns' })));
+      expect(body()).toContain('Text size');
+      settingsRepo.all.mockResolvedValue({ columns: '[{"key":"days","shown":true},{"key":"phone","shown":false}]' });
+      await click('Change columns');
+      await vi.waitFor(() => expect(order().slice(-2)).toEqual(['days', 'phone']));
+    });
+
+    it('loads your fields first when they could not be read at launch', async () => {
+      const { click, fieldsRepo } = await render();
+      const fields = TestBed.inject(FieldsStore);
+      fields.fields.set([]);
+      fields.loaded.set(false);
+      await click('Change columns');
+      await vi.waitFor(() => expect(order()).toContain('custom:1'));
+      expect(fieldsRepo.list).toHaveBeenCalledTimes(2);
+    });
+
     it('says so, and leaves the list alone, when a change cannot be saved', async () => {
       const { click, fixture, add } = await render(({ settingsRepo }) => {
         settingsRepo.set.mockRejectedValue('disk full');

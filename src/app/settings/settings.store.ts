@@ -24,6 +24,8 @@ export class SettingsStore {
   readonly restoredFrom = signal('');
   /** The saved column layout; empty = the usual one. */
   readonly columns = signal<ColumnChoice[]>([]);
+  /** False until the settings were read once: the usual layout then means "not known", not "nothing saved". */
+  readonly loaded = signal(false);
 
   /** Shown first, then saved: the banner must appear (and go away) even if saving fails. */
   async setRestoredFrom(date: string): Promise<void> {
@@ -38,6 +40,7 @@ export class SettingsStore {
     this.bossEmail.set(saved['bossEmail'] ?? '');
     this.restoredFrom.set(saved['restoredFrom'] ?? '');
     this.columns.set(parseColumns(saved['columns']));
+    this.loaded.set(true);
   }
 
   /** Saved first, then shown: a failed save must not leave the table showing a layout that is gone on the next launch. */

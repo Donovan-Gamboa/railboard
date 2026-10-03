@@ -174,7 +174,15 @@ export class SettingsDialog {
   protected readonly announce = signal('');
   private readonly columnsButton = viewChild('columnsButton', { read: ElementRef<HTMLElement> });
 
-  protected openColumns(): void {
+  protected async openColumns(): Promise<void> {
+    // The list is drawn from the saved layout and the fields. Drawn without them, the first tick would save the usual layout over Dad's.
+    try {
+      if (!this.settings.loaded()) await this.settings.load();
+      if (!this.fields.loaded()) await this.fields.load();
+    } catch (e) {
+      this.messages.add(errorToast('Could not load your columns', e));
+      return;
+    }
     this.announce.set('');
     this.columnsView.set(true);
     afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
