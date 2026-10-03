@@ -6,6 +6,7 @@ import { FieldsStore } from '../jobs/fields.store';
 import { DuplicateJobNumberError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
+import { SettingsStore } from '../settings/settings.store';
 import { AttachmentsRepository } from './attachments.repository';
 import { JobPanel } from './job-panel';
 
@@ -201,6 +202,14 @@ describe('JobPanel', () => {
     expect(el.querySelector('#custom-4')!.closest('label')!.textContent).toContain('Gate');
     const required = [...el.querySelectorAll<HTMLInputElement>('input, textarea')].filter((i) => i.required || i.getAttribute('aria-required') === 'true').map((i) => i.id);
     expect(required).toEqual(['jobNumber', 'name', 'productionDate']);
+  });
+
+  it('lists the custom fields in the order of the Columns list, ticked or not', async () => {
+    const { fixture, el } = await render(makeJob(), FIELDS);
+    TestBed.inject(SettingsStore).columns.set([{ key: 'custom:4', shown: false }, { key: 'custom:1', shown: true }]);
+    await fixture.whenStable();
+    const ids = [...el.querySelectorAll<HTMLElement>('.fields input, .fields textarea')].map((i) => i.id);
+    expect(ids.slice(ids.indexOf('notes'))).toEqual(['notes', 'custom-4', 'custom-1', 'custom-3']);
   });
 
   it('saves what is typed in the custom fields', async () => {

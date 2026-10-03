@@ -62,7 +62,8 @@ export class JobPanel {
   constructor() {
     // Fields first: the reset below needs a control for every field.
     effect(() => {
-      const fields = this.fields.fields();
+      // In the order of the Columns list, ticked or not (spec §4).
+      const fields = this.fields.columns().flatMap((c) => (c.field ? [c.field] : []));
       const stored = untracked(this.job)?.custom ?? {};
       for (const key of Object.keys(this.custom.controls)) {
         if (!fields.some((f) => String(f.id) === key)) this.custom.removeControl(key, { emitEvent: false });
