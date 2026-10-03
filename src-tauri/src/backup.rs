@@ -94,7 +94,7 @@ fn csv_cell(value: &str) -> String {
   format!("\"{guard}{}\"", value.replace('"', "\"\""))
 }
 
-/// Every jobs column of `db` as a file Excel opens directly (UTF-8 with BOM, CRLF). `false` = no jobs table yet.
+/// Every jobs column of `db`, with one column per custom field, as a file Excel opens directly (UTF-8 with BOM, CRLF). `false` = no jobs table yet.
 pub async fn write_csv(db: &Path, csv: &Path) -> Result<bool, String> {
   let text = async {
     let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db).read_only(true)).await?;
@@ -102,24 +102,44 @@ pub async fn write_csv(db: &Path, csv: &Path) -> Result<bool, String> {
     if columns.is_empty() {
       return Ok(None);
     }
-    let select: Vec<String> = columns
-      .iter()
-      .map(|c| match c.as_str() {
+    // Dad's own fields: one column each, where the stored JSON would be. Not readable = keep the raw column.
+    let fields: Option<Vec<(i64, String, String)>> = if columns.iter().any(|c| c == "custom") {
+      sqlx::query_as("SELECT id, label, type FROM custom_fields ORDER BY id").fetch_all(&mut conn).await.ok()
+    } else {
+      None
+    };
+    let mut header: Vec<String> = Vec::new();
+    let mut select: Vec<String> = Vec::new();
+    for c in &columns {
+      match (c.as_str(), &fields) {
         // Dad reads this in Excel: dollars, not the stored cents.
-        "price_cents" => "CASE WHEN price_cents IS NULL THEN NULL ELSE printf('%.2f', price_cents / 100.0) END".to_string(),
-        c => format!("CAST(\"{}\" AS TEXT)", c.replace('"', "\"\"")),
-      })
-      .collect();
+        ("price_cents", _) => {
+          header.push(csv_cell("price"));
+          select.push("CASE WHEN price_cents IS NULL THEN NULL ELSE printf('%.2f', price_cents / 100.0) END".to_string());
+        }
+        ("custom", Some(fields)) => {
+          for (id, label, kind) in fields {
+            // The id is a number from the database, never text: safe inside the path. A damaged value reads as empty.
+            let value = format!("CASE WHEN json_valid(custom) THEN json_extract(custom, '$.\"{id}\"') END");
+            header.push(csv_cell(label));
+            select.push(if kind == "yesno" { format!("CASE WHEN {value} = 1 THEN 'Yes' ELSE 'No' END") } else { format!("CAST({value} AS TEXT)") });
+          }
+        }
+        (c, _) => {
+          header.push(csv_cell(c));
+          select.push(format!("CAST(\"{}\" AS TEXT)", c.replace('"', "\"\"")));
+        }
+      }
+    }
     let rows = sqlx::query(&format!("SELECT {} FROM jobs ORDER BY id", select.join(", "))).fetch_all(&mut conn).await?;
     conn.close().await?;
 
     let mut out = String::from("\u{feff}");
-    let header: Vec<String> = columns.iter().map(|c| csv_cell(if c == "price_cents" { "price" } else { c })).collect();
     out.push_str(&header.join(","));
     out.push_str("\r\n");
     for row in rows {
-      let mut cells = Vec::with_capacity(columns.len());
-      for i in 0..columns.len() {
+      let mut cells = Vec::with_capacity(header.len());
+      for i in 0..header.len() {
         cells.push(csv_cell(&row.try_get::<Option<String>, _>(i)?.unwrap_or_default()));
       }
       out.push_str(&cells.join(","));
@@ -569,5 +589,47 @@ mod tests {
     good_backup(&dir.join("backups").join("railboard-2026-09-28.db"), 1).await;
     assert!(restore(&db, &dir.join("backups"), "..\\..\\x").await.is_err());
     assert!(db.exists());
+  }
+
+  #[tokio::test]
+  async fn the_csv_has_one_column_for_each_custom_field() {
+    let dir = temp_dir("csv-custom");
+    let db = dir.join("railboard.db");
+    let mut conn = open(&db).await;
+    sqlx::raw_sql(
+      r#"CREATE TABLE jobs (id INTEGER PRIMARY KEY, name TEXT, custom TEXT NOT NULL DEFAULT '{}', notes TEXT);
+         CREATE TABLE custom_fields (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT, type TEXT);
+         INSERT INTO custom_fields VALUES (1, 'Colour', 'text'), (2, '=Posts', 'number'), (3, 'Inspection', 'date'), (4, 'Gate', 'yesno');
+         INSERT INTO jobs VALUES (1, 'Ann', '{"1":"Black","2":12.5,"3":"2026-09-20","4":true,"77":"left over"}', 'n');
+         INSERT INTO jobs VALUES (2, 'Bo', '{}', NULL);
+         INSERT INTO jobs VALUES (3, 'Cy', 'not json', NULL);"#,
+    )
+    .execute(&mut conn)
+    .await
+    .unwrap();
+    conn.close().await.unwrap();
+
+    let csv = dir.join("out.csv");
+    assert!(write_csv(&db, &csv).await.unwrap());
+    assert_eq!(
+      std::fs::read_to_string(&csv).unwrap(),
+      "\u{feff}\"id\",\"name\",\"Colour\",\"'=Posts\",\"Inspection\",\"Gate\",\"notes\"\r\n\
+       \"1\",\"Ann\",\"Black\",\"12.5\",\"2026-09-20\",\"Yes\",\"n\"\r\n\
+       \"2\",\"Bo\",\"\",\"\",\"\",\"No\",\"\"\r\n\
+       \"3\",\"Cy\",\"\",\"\",\"\",\"No\",\"\"\r\n"
+    );
+  }
+
+  #[tokio::test]
+  async fn the_csv_keeps_the_raw_column_when_the_fields_cannot_be_read() {
+    let dir = temp_dir("csv-custom-raw");
+    let db = dir.join("railboard.db");
+    let mut conn = open(&db).await;
+    sqlx::raw_sql("CREATE TABLE jobs (id INTEGER PRIMARY KEY, custom TEXT); INSERT INTO jobs VALUES (1, '{\"1\":\"Black\"}');").execute(&mut conn).await.unwrap();
+    conn.close().await.unwrap();
+
+    let csv = dir.join("out.csv");
+    assert!(write_csv(&db, &csv).await.unwrap());
+    assert_eq!(std::fs::read_to_string(&csv).unwrap(), "\u{feff}\"id\",\"custom\"\r\n\"1\",\"{\"\"1\"\":\"\"Black\"\"}\"\r\n");
   }
 }
