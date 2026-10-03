@@ -61,7 +61,7 @@
         @for (c of fields.columns(); track c.key) {
           <li [attr.data-column]="c.key">
             <label class="column-name">
-              <input type="checkbox" [checked]="c.shown" [disabled]="c.locked" (change)="setShown(c.key, $any($event.target).checked)" />
+              <input type="checkbox" [checked]="c.shown" [disabled]="c.locked" (change)="setShown(c.key, $any($event.target))" />
               <span>
                 <span class="column-label">{{ c.label }}</span>
                 @if (c.locked) {

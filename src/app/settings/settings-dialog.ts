@@ -205,8 +205,10 @@ export class SettingsDialog {
     }
   }
 
-  protected async setShown(key: string, shown: boolean): Promise<void> {
-    await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c)));
+  protected async setShown(key: string, box: HTMLInputElement): Promise<void> {
+    const shown = box.checked;
+    // Not saved: the box goes back, so it never shows a tick the table does not have.
+    if (!(await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c))))) box.checked = !shown;
   }
 
   protected async move(column: Column, by: -1 | 1): Promise<void> {

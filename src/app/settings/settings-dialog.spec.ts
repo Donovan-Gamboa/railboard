@@ -374,6 +374,19 @@ describe('SettingsDialog', () => {
       expect(fieldsRepo.list).toHaveBeenCalledTimes(2);
     });
 
+    it('unticks the box again when the tick could not be saved', async () => {
+      const { click, fixture, add } = await render(({ settingsRepo }) => {
+        settingsRepo.set.mockRejectedValue('disk full');
+      });
+      await click('Change columns');
+      const box = rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not save the columns' })));
+      await fixture.whenStable();
+      expect(rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+    });
+
     it('says so, and leaves the list alone, when a change cannot be saved', async () => {
       const { click, fixture, add } = await render(({ settingsRepo }) => {
         settingsRepo.set.mockRejectedValue('disk full');
