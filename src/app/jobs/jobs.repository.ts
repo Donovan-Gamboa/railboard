@@ -11,12 +11,19 @@ export interface SqlDb {
 
 export const DB_URL = 'sqlite:railboard.db';
 
+/** Keeps a promise once it is made, but forgets it if it fails, so the next call tries again. */
+function keepUnlessFailed<T>(make: () => Promise<T>): () => Promise<T> {
+  let kept: Promise<T> | undefined;
+  return () =>
+    (kept ??= make().catch((e: unknown) => {
+      kept = undefined;
+      throw e;
+    }));
+}
+
 export const DB_LOADER = new InjectionToken<() => Promise<SqlDb>>('DB_LOADER', {
   providedIn: 'root',
-  factory: () => {
-    let db: Promise<SqlDb> | undefined;
-    return () => (db ??= Database.load(DB_URL));
-  },
+  factory: () => keepUnlessFailed(() => Database.load(DB_URL)),
 });
 
 const PLACEHOLDERS = DRAFT_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');
@@ -31,8 +38,7 @@ const IMPORT_CHUNK = 2000;
 /** The only place that runs SQL. */
 @Injectable({ providedIn: 'root' })
 export class JobsRepository {
-  private readonly load = inject(DB_LOADER);
-  private conn?: Promise<SqlDb>;
+  private readonly db = keepUnlessFailed(inject(DB_LOADER));
 
   async list(): Promise<Job[]> {
     const rows = await (await this.db()).select<JobDbRow[]>('SELECT * FROM jobs');
@@ -78,10 +84,6 @@ export class JobsRepository {
       ]);
       await db.execute(`INSERT INTO jobs (${IMPORT_COLUMNS.join(', ')}) VALUES ${values} ON CONFLICT DO NOTHING`, params);
     }
-  }
-
-  private db(): Promise<SqlDb> {
-    return (this.conn ??= this.load());
   }
 
   private async write(d: JobDraft, sql: string, params: unknown[]): Promise<void> {
