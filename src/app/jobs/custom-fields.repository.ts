@@ -21,10 +21,10 @@ export class CustomFieldsRepository {
     await (await this.db()).execute('UPDATE custom_fields SET label = $1 WHERE id = $2', [label, id]);
   }
 
-  /** How many jobs have something in this field. */
+  /** How many jobs have something in this field. A job whose custom values cannot be read counts as not using it. */
   async countUsed(id: number): Promise<number> {
     const rows = await (await this.db()).select<{ n: number }[]>(
-      `SELECT COUNT(*) AS n FROM jobs WHERE json_extract(custom, ${PATH}) IS NOT NULL`,
+      `SELECT COUNT(*) AS n FROM jobs WHERE CASE WHEN json_valid(custom) THEN json_extract(custom, ${PATH}) END IS NOT NULL`,
       [String(id)],
     );
     return rows[0]?.n ?? 0;
@@ -33,7 +33,7 @@ export class CustomFieldsRepository {
   /** Values first: if the second step fails the field is still listed and Remove can be pressed again. */
   async remove(id: number): Promise<void> {
     const db = await this.db();
-    await db.execute(`UPDATE jobs SET custom = json_remove(custom, ${PATH})`, [String(id)]);
+    await db.execute(`UPDATE jobs SET custom = json_remove(custom, ${PATH}) WHERE json_valid(custom)`, [String(id)]);
     await db.execute('DELETE FROM custom_fields WHERE id = $1', [id]);
   }
 }
