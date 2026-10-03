@@ -13,7 +13,7 @@ describe('JobPanel', () => {
   let store: { save: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
   let confirmation: ConfirmationService;
 
-  async function render(job = makeJob(), fields: CustomField[] = []) {
+  async function render(job = makeJob(), fields: CustomField[] = [], fieldsLoaded = true) {
     store = { save: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
     await TestBed.configureTestingModule({
       imports: [JobPanel],
@@ -27,6 +27,7 @@ describe('JobPanel', () => {
     }).compileComponents();
     confirmation = TestBed.inject(ConfirmationService);
     TestBed.inject(FieldsStore).fields.set(fields);
+    TestBed.inject(FieldsStore).loaded.set(fieldsLoaded);
     const fixture = TestBed.createComponent(JobPanel);
     fixture.componentRef.setInput('job', job);
     await fixture.whenStable();
@@ -232,6 +233,13 @@ describe('JobPanel', () => {
     submit(el);
     await fixture.whenStable();
     expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ custom: { '1': 'Black' } }), 1);
+  });
+
+  it("keeps a job's custom values when the fields could not be loaded", async () => {
+    const { fixture, el } = await render(makeJob({ custom: { '1': 'Black', '4': true } }), [], false);
+    submit(el);
+    await fixture.whenStable();
+    expect(store.save).toHaveBeenCalledWith(expect.objectContaining({ custom: { '1': 'Black', '4': true } }), 1);
   });
 
   it('does not ask about unsaved changes just because the job has custom fields', async () => {

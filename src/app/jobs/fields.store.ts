@@ -12,11 +12,14 @@ export class FieldsStore {
   private readonly settings = inject(SettingsStore);
 
   readonly fields = signal<CustomField[]>([]);
+  /** False until the list was read once: an empty list then means "not known", not "no fields". */
+  readonly loaded = signal(false);
   /** Every column there is, in Dad's order, ticked or not. */
   readonly columns = computed(() => resolveColumns(this.settings.columns(), this.fields()));
 
   async load(): Promise<void> {
     this.fields.set(await this.repo.list());
+    this.loaded.set(true);
   }
 
   async add(label: string, type: FieldType): Promise<void> {

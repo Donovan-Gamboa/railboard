@@ -167,7 +167,8 @@ export class JobPanel {
     this.saving.set(true); // signal writes re-render after the await (zoneless)
     try {
       const { custom, ...value } = this.form.getRawValue();
-      const draft = toDraft(value, fromCustomForm(this.customFields(), custom));
+      // Fields that could not be loaded are not on the form: the job keeps what it had instead of losing it.
+      const draft = toDraft(value, this.fields.loaded() ? fromCustomForm(this.customFields(), custom) : (this.job()?.custom ?? {}));
       await this.store.save(draft, this.job()?.id ?? null);
       this.form.markAsPristine();
       this.saved.emit(draft.jobNumber);

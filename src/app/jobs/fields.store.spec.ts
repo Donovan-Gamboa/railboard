@@ -42,6 +42,15 @@ describe('FieldsStore', () => {
     expect(repo.list).toHaveBeenCalledTimes(3);
   });
 
+  it('knows whether the fields were loaded, so a failed load is not taken for no fields', async () => {
+    const { repo, store } = setup();
+    repo.list.mockRejectedValueOnce('database is locked');
+    await expect(store.load()).rejects.toBe('database is locked');
+    expect(store.loaded()).toBe(false);
+    await store.load();
+    expect(store.loaded()).toBe(true);
+  });
+
   it('says how many jobs use a field, and reloads after removing it', async () => {
     const { repo, store } = setup();
     expect(await store.countUsed(1)).toBe(2);
