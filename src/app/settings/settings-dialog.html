@@ -15,7 +15,7 @@
         <p>There are no jobs to import in this file.</p>
       }
       @if (p.plan.merged) {
-        <p>{{ p.plan.merged }} repeated rows were combined.</p>
+        <p>{{ p.plan.merged === 1 ? '1 repeated row was combined.' : p.plan.merged + ' repeated rows were combined.' }}</p>
       }
       @if (p.differences.length) {
         <h4>Different in the file ({{ p.differences.length }})</h4>

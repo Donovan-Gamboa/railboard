@@ -174,6 +174,14 @@ describe('SettingsDialog', () => {
     await vi.waitFor(() => expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'Imported 1 job' })));
   });
 
+  it('says "1 repeated row was combined", not "1 repeated rows were"', async () => {
+    const { choose, body } = await render();
+    // The same job twice: the two rows are combined into one.
+    await choose(xlsx([HEAD, GOOD[1], GOOD[1]]));
+    expect(body()).toContain('1 repeated row was combined.');
+    expect(body()).not.toContain('rows were');
+  });
+
   it('shows what an email address looks like, and does not call the report weekly', async () => {
     const { body } = await render();
     expect(body()).toContain('Email Report is addressed to this email, for example name@example.com.');
