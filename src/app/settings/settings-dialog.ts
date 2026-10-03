@@ -266,6 +266,8 @@ export class SettingsDialog {
     this.desktop.log('info', `custom field added: ${type}`);
     this.newLabel.set('');
     this.announce.set(`Added ${label}. It is in the list above, not ticked yet.`);
+    // The new row is far above the button, so say it where the eye is too.
+    this.messages.add({ severity: 'success', summary: `Added ${label}`, detail: 'It is in the list above, not ticked yet.' });
   }
 
   /** The field whose name is being changed, by id; null = none. */

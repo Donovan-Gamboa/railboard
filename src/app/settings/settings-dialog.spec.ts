@@ -419,7 +419,7 @@ describe('SettingsDialog', () => {
     const logged = (desktop: Mocks['desktop']) => desktop.log.mock.calls.map((c) => String(c[1])).join('\n');
 
     it('adds a field of the chosen kind, and the log holds its kind but not its name', async () => {
-      const { click, fixture, fieldsRepo, desktop, body } = await render();
+      const { click, fixture, fieldsRepo, desktop, body, add } = await render();
       await click('Change columns');
       expect(body()).toContain('The kind cannot be changed later.');
       typeInto('#new-field-name', '  Gate code ');
@@ -432,6 +432,8 @@ describe('SettingsDialog', () => {
       expect(order().slice(-2)).toEqual(['custom:2', 'days']);
       expect(document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!.value).toBe('');
       expect(document.querySelector('.p-dialog [role="status"].sr-only')!.textContent).toContain('Added Gate code.');
+      // Said where the eye can see it too: the new row is far up the list from the button.
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'Added Gate code', detail: 'It is in the list above, not ticked yet.' });
       expect(logged(desktop)).toContain('custom field added: number');
       expect(logged(desktop)).not.toContain('Gate code');
     });
