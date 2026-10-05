@@ -85,7 +85,7 @@
     (doneChange)="setDone($event.job, $event.done)"
   />
   @if (floating()) {
-    <div class="scrim" (click)="panel()?.cancel()" aria-hidden="true"></div>
+    <div class="scrim" (click)="scrimClick()" aria-hidden="true"></div>
   }
   @if (editing(); as e) {
     <app-job-panel [job]="e.job" (saved)="onSaved($event)" (deleted)="onDeleted($event)" (closed)="close()" />

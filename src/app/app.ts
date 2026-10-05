@@ -10,7 +10,7 @@ import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { DatabaseStatus, Desktop } from './desktop';
 import { focusAfterDialog } from './dialog-focus';
 import { JobPanel } from './job-panel/job-panel';
-import { JobTable } from './job-table/job-table';
+import { DOUBLE_CLICK_MS, JobTable } from './job-table/job-table';
 import { todayIso } from './jobs/dates';
 import { FieldsStore } from './jobs/fields.store';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
@@ -73,6 +73,7 @@ export class App implements OnInit {
   private readonly injector = inject(Injector);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
   protected readonly panel = viewChild(JobPanel);
+  private openedAt = 0;
   private readonly toast = viewChild.required(Toast);
   protected readonly narrow = signal(false);
   /** The panel covers the table (narrow window), so it acts as a drawer. */
@@ -182,10 +183,16 @@ export class App implements OnInit {
     }
     if (!(await this.canLeavePanel())) return;
     this.editing.set({ job });
+    this.openedAt = performance.now();
     // As a drawer the table goes inert, which would drop focus to the page: start at the panel's title.
     if (this.floating()) {
       afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#panel-title')?.focus(), { injector: this.injector });
     }
+  }
+
+  /** A click beside the drawer means Cancel, but not the second half of the double-click that opened it (spec §4). */
+  protected scrimClick(): void {
+    if (performance.now() - this.openedAt >= DOUBLE_CLICK_MS) this.panel()?.cancel();
   }
 
   /** Focus returns to the job's row, or to Add Job if that row isn't showing (new, deleted, filtered out). */

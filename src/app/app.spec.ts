@@ -324,17 +324,26 @@ describe('App', () => {
 
   it('treats the floating panel as a drawer on a narrow window', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const now = vi.spyOn(performance, 'now');
     try {
       const { fixture, el } = await render();
+      now.mockReturnValue(1000);
       (el.querySelector('tr.job-row') as HTMLElement).click();
       await fixture.whenStable();
       expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(true);
       expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(true);
+      // The second half of a double-click on the row lands on the dimmed area: the job must stay open.
+      now.mockReturnValue(1300);
+      (el.querySelector('.scrim') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+      now.mockReturnValue(2000);
       (el.querySelector('.scrim') as HTMLElement).click();
       await fixture.whenStable();
       expect(el.querySelector('app-job-panel')).toBeNull();
       expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(false);
     } finally {
+      now.mockRestore();
       vi.unstubAllGlobals();
     }
   });
