@@ -25,6 +25,8 @@ Only Donovan can do these, so they are not in the plan: the company author addre
 
 ## Milestone A: the five that lose or change data
 
+**Done 2026-10-04** (65a2b79, 2f8af6c, bb25fe4, 527eb09, 9b33952). Gate: 369 Angular tests, build, 29 Rust tests. Both double-click fixes were checked in the real window at Normal and Extra large with DEMO jobs: a second click within half a second does nothing, a later one still works. The backup fix asks for the jobs table, not just any table.
+
 1. **C1** `parseUsDate` refuses years outside 1900 to 2100; a job with an unreadable stored date still shows in the table and opens with an empty date box.
 2. **U1** a second click on a Done box within half a second does nothing.
 3. **C2** phone rule of decision 1, in one shared function used by the panel and the import; searching by digits finds numbers stored with punctuation.
