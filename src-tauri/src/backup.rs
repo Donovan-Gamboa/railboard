@@ -189,8 +189,19 @@ async fn health(db: &Path) -> &'static str {
   }
 }
 
+/// A backup worth restoring: SQLite can read it and it holds the jobs table.
+/// An empty file passes `quick_check` as a sound database with nothing in it.
 async fn opens(db: &Path) -> bool {
-  health(db).await == "ok"
+  if health(db).await != "ok" {
+    return false;
+  }
+  let has_jobs = async {
+    let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db)).await?;
+    let found: i64 = sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'jobs'").fetch_one(&mut conn).await?;
+    conn.close().await?;
+    Ok::<_, sqlx::Error>(found > 0)
+  };
+  has_jobs.await.unwrap_or(false)
 }
 
 /// The date in a backup's name: `railboard-YYYY-MM-DD…`.
@@ -457,6 +468,7 @@ mod tests {
 
   async fn good_backup(path: &Path, row_count: usize) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    sqlx::raw_sql("CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY)").execute(&mut open(path).await).await.unwrap();
     for _ in 0..row_count {
       add_row(path).await;
     }
@@ -544,6 +556,20 @@ mod tests {
     assert_eq!(status(&db, &dir.join("backups")).await, status_of("damaged", None));
     assert!(restore(&db, &dir.join("backups"), "20260930-214502").await.is_err());
     assert!(db.exists(), "nothing is moved when there is nothing to restore");
+  }
+
+  #[tokio::test]
+  async fn a_backup_with_no_jobs_in_it_is_passed_over() {
+    let dir = temp_dir("restore-empty-backup");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    damage(&db);
+    good_backup(&out.join("railboard-2026-09-27.db"), 1).await;
+    add_row(&out.join("railboard-2026-09-28.db")).await; // a sound database, but not RailBoard's
+    std::fs::write(out.join("railboard-2026-09-29.db"), "").unwrap(); // a full disk or a cloud placeholder: SQLite reads it as empty
+    assert_eq!(status(&db, &out).await, status_of("damaged", Some("2026-09-27")));
+    assert_eq!(restore(&db, &out, "20260930-214502").await, Ok("2026-09-27".to_string()));
+    assert_eq!(rows(&db).await, 1);
   }
 
   #[tokio::test]
