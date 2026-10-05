@@ -6,6 +6,9 @@ import { formatDate, formatPhone, formatPrice } from '../jobs/format';
 import { Job, JobRow } from '../jobs/job';
 import { LATE_AFTER_DAYS, LEVEL_LABEL, VERY_LATE_AFTER_DAYS } from '../jobs/levels';
 
+/** Windows counts two clicks within half a second as a double-click. */
+export const DOUBLE_CLICK_MS = 500;
+
 @Component({
   selector: 'app-job-table',
   imports: [TableModule],
@@ -38,10 +41,17 @@ export class JobTable {
     return row.status === 'done' ? 'Done' : 'Check the date';
   }
 
+  private lastDoneClick = -DOUBLE_CLICK_MS;
+
   /** The checkbox only reflects saved state; it flips when the store reloads. */
   protected toggleDone(event: Event, job: JobRow): void {
     event.preventDefault();
     event.stopPropagation();
+    // The first tick takes the row out of the list and the next job slides under the pointer:
+    // the second half of a double-click must not tick that one too.
+    const now = performance.now();
+    if (now - this.lastDoneClick < DOUBLE_CLICK_MS) return;
+    this.lastDoneClick = now;
     this.doneChange.emit({ job, done: job.status !== 'done' });
   }
 }

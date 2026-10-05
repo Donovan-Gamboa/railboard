@@ -88,15 +88,42 @@ describe('JobTable', () => {
   });
 
   it('toggles Done from anywhere in the Done cell, once, without opening the row', async () => {
-    const fixture = await render();
-    const done = vi.fn();
-    const open = vi.fn();
-    fixture.componentInstance.doneChange.subscribe(done);
-    fixture.componentInstance.rowOpen.subscribe(open);
-    (fixture.nativeElement.querySelector('td.done-col') as HTMLElement).click();
-    (fixture.nativeElement.querySelector('input.done-box') as HTMLElement).click();
-    expect(done).toHaveBeenCalledTimes(2);
-    expect(open).not.toHaveBeenCalled();
+    const now = vi.spyOn(performance, 'now');
+    try {
+      const fixture = await render();
+      const done = vi.fn();
+      const open = vi.fn();
+      fixture.componentInstance.doneChange.subscribe(done);
+      fixture.componentInstance.rowOpen.subscribe(open);
+      now.mockReturnValue(1000);
+      (fixture.nativeElement.querySelector('td.done-col') as HTMLElement).click();
+      now.mockReturnValue(2000);
+      (fixture.nativeElement.querySelector('input.done-box') as HTMLElement).click();
+      expect(done).toHaveBeenCalledTimes(2);
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('ignores the second half of a double-click on a Done box, which would tick the job that slides under the pointer', async () => {
+    const now = vi.spyOn(performance, 'now');
+    try {
+      const fixture = await render();
+      const done = vi.fn();
+      fixture.componentInstance.doneChange.subscribe(done);
+      const box = fixture.nativeElement.querySelector('input.done-box') as HTMLElement;
+      now.mockReturnValue(1000);
+      box.click();
+      now.mockReturnValue(1400);
+      box.click();
+      expect(done).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(1900);
+      box.click();
+      expect(done).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('names the Done box the same whether it is ticked or not', async () => {
