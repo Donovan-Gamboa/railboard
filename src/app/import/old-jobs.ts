@@ -1,5 +1,5 @@
 import { parseUsDate, toIso } from '../jobs/dates';
-import { formatDate, formatPhone, formatPrice } from '../jobs/format';
+import { digitsOnly, formatDate, formatPhone, formatPrice, storedPhone } from '../jobs/format';
 import { Job, JobDraft } from '../jobs/job';
 
 /** The columns the old FC_Helper app wrote (spec §8). */
@@ -78,10 +78,8 @@ export function parsePrices(v: unknown): number[] | 'unreadable' {
 /** Ten clean digits (a leading 1 dropped), blank when it is just the job number, otherwise as typed. */
 export function cleanPhone(v: unknown, jobNumber: string): string {
   const typed = text(v);
-  let digits = typed.replace(/\D/g, '');
-  if (digits && digits === jobNumber.replace(/\D/g, '')) return '';
-  if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
-  return digits.length === 10 ? digits : typed;
+  const digits = digitsOnly(typed);
+  return digits && digits === digitsOnly(jobNumber) ? '' : storedPhone(typed);
 }
 
 /** Spec §8: turns the old sheet's rows (header first) into jobs to write, rows to look at and rows left out. */

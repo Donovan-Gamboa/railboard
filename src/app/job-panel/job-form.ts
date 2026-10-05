@@ -1,6 +1,6 @@
 import { ValidatorFn } from '@angular/forms';
 import { fromIso, toIso } from '../jobs/dates';
-import { digitsOnly, formatPhone } from '../jobs/format';
+import { formatPhone, storedPhone } from '../jobs/format';
 import { CustomField, CustomValue } from '../jobs/custom-fields';
 import { Job, JobDraft } from '../jobs/job';
 
@@ -55,7 +55,7 @@ export function toDraft(v: JobFormValue, custom: Record<string, CustomValue>): J
   return {
     jobNumber: v.jobNumber.trim(),
     name: v.name.trim(),
-    phone: digitsOnly(v.phone),
+    phone: storedPhone(v.phone),
     address: v.address.trim(),
     signOffDate: toIsoOrNull(v.signOffDate),
     productionDate: toIso(v.productionDate),

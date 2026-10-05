@@ -42,7 +42,7 @@ export function matchesSearch(row: JobRow, query: string, fields: CustomField[] 
   const text = [row.jobNumber, row.name, row.address, row.notes, formatPhone(row.phone), ...custom].join(' ').toLowerCase();
   if (text.includes(q)) return true;
   const qDigits = digitsOnly(q);
-  return qDigits.length >= 3 && row.phone.includes(qDigits);
+  return qDigits.length >= 3 && digitsOnly(row.phone).includes(qDigits);
 }
 
 export function visibleRows(rows: JobRow[], filter: Filter, query: string, fields: CustomField[] = []): JobRow[] {

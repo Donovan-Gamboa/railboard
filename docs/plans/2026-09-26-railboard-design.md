@@ -57,7 +57,7 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | id | integer PK | internal |
 | job_number | text, unique, not null | typed by the user, from the layout paperwork |
 | name | text | |
-| phone | text | stored as digits, shown `(908) 555-1234` |
+| phone | text | a plain ten-digit number is stored as digits and shown `(908) 555-1234`; anything else is kept as typed (§8, amended 2026-10-04) |
 | address | text | "Open in Maps" link |
 | sign_off_date | date | |
 | production_date | date | drives Days in Shop |

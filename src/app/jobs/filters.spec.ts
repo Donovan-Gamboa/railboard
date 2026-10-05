@@ -50,6 +50,12 @@ describe('filters', () => {
     expect(matchesSearch(rows[1], '7325550')).toBe(true);
   });
 
+  it('finds a phone kept as typed by its digits', () => {
+    const [short] = toRows([makeJob({ phone: '555-0199 ext 4' })], TODAY);
+    expect(matchesSearch(short, '5550199')).toBe(true);
+    expect(matchesSearch(short, '555 0199')).toBe(true);
+  });
+
   it('does not match phones on one or two stray digits', () => {
     expect(matchesSearch(rows[0], '73')).toBe(false);
   });

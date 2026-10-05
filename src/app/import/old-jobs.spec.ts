@@ -164,6 +164,7 @@ describe('parseOldJobs', () => {
       [9085551234, '9085551234'],
       [' 555-1234 ', '555-1234'],
       ['call wife', 'call wife'],
+      ['(908) 555-010 ext 4', '(908) 555-010 ext 4'],
       [null, ''],
     ])('reads %j as %j', (typed, phone) => {
       expect(parse(row({ 'Phone Number': typed })).jobs[0].draft.phone).toBe(phone);

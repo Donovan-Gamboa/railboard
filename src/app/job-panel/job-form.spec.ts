@@ -57,6 +57,14 @@ describe('job-form', () => {
     expect(d.signOffDate).toBeNull();
   });
 
+  it('keeps a phone that is not a plain ten-digit number as typed, through save and reopen', () => {
+    for (const phone of ['(908) 555-010 ext 4', '555-0199', '908-555-12345']) {
+      const draft = toDraft({ ...emptyFormValue(), jobNumber: 'J1', name: 'Ann', phone: ` ${phone} `, productionDate: new Date(2026, 8, 1) }, {});
+      expect(draft.phone).toBe(phone);
+      expect(toFormValue(makeJob({ phone: draft.phone })).phone).toBe(phone);
+    }
+  });
+
   it('refuses a draft with no production date', () => {
     expect(() => toDraft({ ...emptyFormValue(), jobNumber: 'J', name: 'N' }, {})).toThrow();
   });
