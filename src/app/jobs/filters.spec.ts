@@ -21,6 +21,11 @@ describe('filters', () => {
     expect(rows[4].level).toBeNull();
   });
 
+  it('keeps a job whose stored date cannot be read, with no number, instead of emptying the list', () => {
+    const jobs = [makeJob({ id: 9, productionDate: '202-09-20' }), makeJob({ id: 2, productionDate: '2026-09-01' })];
+    expect(toRows(jobs, TODAY).map((r) => r.days)).toEqual([null, 29]);
+  });
+
   it('filters by chip, with Late including Very late', () => {
     expect(ids('open')).toEqual([1, 2, 3, 4]);
     expect(ids('late')).toEqual([2, 3]);

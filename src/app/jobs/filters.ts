@@ -8,7 +8,14 @@ export const FILTERS: Filter[] = ['open', 'late', 'very-late', 'done', 'all'];
 export const FILTER_LABEL: Record<Filter, string> = { open: 'Open', ...LEVEL_LABEL, done: 'Done', all: 'All' };
 
 export function toRows(jobs: Job[], today: string): JobRow[] {
-  return jobs.map((job) => ({ ...job, days: daysInShop(job, today), level: levelOf(job, today) }));
+  return jobs.map((job) => {
+    try {
+      return { ...job, days: daysInShop(job, today), level: levelOf(job, today) };
+    } catch {
+      // One stored date that cannot be read must not empty the whole list: the row stays, with no number, to be opened and fixed.
+      return { ...job, days: null, level: null };
+    }
+  });
 }
 
 export function matchesFilter(row: JobRow, filter: Filter): boolean {

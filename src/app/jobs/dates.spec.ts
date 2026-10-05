@@ -36,4 +36,9 @@ describe('parseUsDate', () => {
       expect(parseUsDate(t), t).toBe('invalid');
     }
   });
+
+  it('refuses years nobody means, so a slip like 0202 for 2026 is never saved', () => {
+    for (const t of ['9/20/0202', '09/20/0999', '1/1/1899', '1/1/2101']) expect(parseUsDate(t), t).toBe('invalid');
+    for (const t of ['1/1/1900', '12/31/2100']) expect(fromIso(toIso(parseUsDate(t) as Date)), t).toBeInstanceOf(Date);
+  });
 });

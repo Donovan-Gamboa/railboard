@@ -38,6 +38,8 @@ export function parseUsDate(text: string): Date | null | 'invalid' {
   const month = Number(m[1]);
   const day = Number(m[2]);
   const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  // A four-digit year outside 1900 to 2100 is a slip (0202 for 2026), and below 1000 it could not be read back.
+  if (year < 1900 || year > 2100) return 'invalid';
   const d = new Date(year, month - 1, day);
   // new Date() rolls 2/30 over to 3/2 and maps years below 100 to 19xx; both come back different.
   return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : 'invalid';

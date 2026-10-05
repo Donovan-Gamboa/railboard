@@ -20,6 +20,11 @@ describe('JobTable', () => {
     expect(pill.textContent!.trim()).toBe('Done');
   });
 
+  it('asks to check the date of an open job whose date cannot be read, and does not call it Done', async () => {
+    const el: HTMLElement = (await render([makeJob({ id: 4, jobNumber: 'J4', productionDate: '202-09-20' })])).nativeElement;
+    expect(el.querySelector('tr.job-row .days-pill')!.textContent!.trim()).toBe('Check the date');
+  });
+
   it('shows days as a big number with its level label', async () => {
     const el: HTMLElement = (await render()).nativeElement;
     const pill = el.querySelector('tr.job-row .days-pill')!;

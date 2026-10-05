@@ -34,6 +34,10 @@ describe('job-form', () => {
     expect(fromCustomForm(fields, { '1': '   ', '2': null, '3': null, '4': false })).toEqual({});
   });
 
+  it('opens a job whose stored date cannot be read with that date empty, to be typed again', () => {
+    expect(toFormValue(makeJob({ productionDate: '202-09-20' })).productionDate).toBeNull();
+  });
+
   it('shows phone formatted and price in dollars', () => {
     const v = toFormValue(makeJob({ phone: '9085551234', priceCents: 125050 }));
     expect(v.phone).toBe('(908) 555-1234');

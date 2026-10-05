@@ -33,7 +33,9 @@ export class JobTable {
 
   /** The body template's row is untyped, so the Level lookup lives here. */
   protected levelText(row: JobRow): string {
-    return row.level ? LEVEL_LABEL[row.level] : 'Done';
+    if (row.level) return LEVEL_LABEL[row.level];
+    // An open job with no level has a production date that cannot be read (see toRows).
+    return row.status === 'done' ? 'Done' : 'Check the date';
   }
 
   /** The checkbox only reflects saved state; it flips when the store reloads. */
