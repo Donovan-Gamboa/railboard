@@ -186,6 +186,22 @@ describe('Attachments', () => {
     }));
   });
 
+  it("takes the last job's files off the screen, and does not say there are none, when a job's files cannot be loaded", async () => {
+    const { fixture, el, text, repo, desktop, toasts, click } = await render(7, [{ id: 1, jobId: 7, path: CONTRACT }, { id: 2, jobId: 8, path: PHOTO }]);
+    repo.list.mockRejectedValueOnce('database is locked');
+    desktop.pickFile.mockResolvedValue(null); // Add file, then Cancel: nothing added, the list is read again
+    fixture.componentRef.setInput('jobId', 8);
+    await fixture.whenStable();
+    expect(toasts).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not load the attachments' }));
+    expect(el.querySelectorAll('.name')).toHaveLength(0);
+    expect(text()).not.toContain('No files yet.');
+    expect(text()).toContain("This job's files could not be loaded. Close the job and open it again.");
+    // The next read that works shows the list again.
+    await click('Add file');
+    expect(text()).not.toContain('could not be loaded');
+    expect([...el.querySelectorAll('.name')].map((n) => n.textContent)).toEqual(['porch.jpg']);
+  });
+
   it("shows the other job's files when another job is opened", async () => {
     const { fixture, el } = await render(7, [{ id: 1, jobId: 7, path: CONTRACT }, { id: 2, jobId: 8, path: PHOTO }]);
     fixture.componentRef.setInput('jobId', 8);

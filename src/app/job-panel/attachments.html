@@ -29,6 +29,8 @@
           </li>
         }
       </ul>
+    } @else if (loadFailed()) {
+      <p class="hint" role="status">This job's files could not be loaded. Close the job and open it again.</p>
     } @else {
       <p class="hint">No files yet.</p>
     }

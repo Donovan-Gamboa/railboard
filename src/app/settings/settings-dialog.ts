@@ -115,6 +115,8 @@ export class SettingsDialog {
     try {
       await this.settings.setTextSize(size);
     } catch (e) {
+      // The store went back to the saved size; the dot the click moved has to follow it.
+      for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="text-size"]')) radio.checked = radio.value === this.settings.textSize();
       this.messages.add(errorToast('Could not save the text size', e));
     }
   }
@@ -124,15 +126,25 @@ export class SettingsDialog {
   protected readonly emailStatus = signal('');
 
   constructor() {
-    // Opening the dialog starts from what is saved, not from an abandoned edit.
+    // Untracked: saving changes bossEmail, and that must not wipe the "Saved." just shown.
     effect(() => {
-      if (this.visible()) {
-        // Untracked: saving changes bossEmail, and that must not wipe the "Saved." just shown.
-        this.email.set(untracked(this.settings.bossEmail));
-        this.emailError.set(false);
-        this.emailStatus.set('');
-      }
+      if (this.visible()) untracked(() => void this.opened());
     });
+  }
+
+  /** Opening the dialog starts from what is saved, not from an abandoned edit. */
+  private async opened(): Promise<void> {
+    this.emailError.set(false);
+    this.emailStatus.set('');
+    // A launch that could not read the settings gets a second try here: this page is where they are changed.
+    if (!this.settings.loaded()) {
+      try {
+        await this.settings.load();
+      } catch (e) {
+        this.messages.add(errorToast('Could not load your settings', e));
+      }
+    }
+    this.email.set(this.settings.bossEmail());
   }
 
   protected async saveEmail(): Promise<void> {
@@ -140,6 +152,8 @@ export class SettingsDialog {
     this.emailStatus.set('');
     this.emailError.set(email !== '' && !EMAIL.test(email));
     if (this.emailError()) return;
+    // Nothing typed and nothing saved: a click by mistake, not a removal.
+    if (!email && !this.settings.bossEmail()) return;
     try {
       await this.settings.setBossEmail(email);
       this.email.set(email);

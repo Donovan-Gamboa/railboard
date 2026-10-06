@@ -123,6 +123,9 @@
       </div>
     </section>
   } @else {
+    @if (!settings.loaded()) {
+      <p class="hint" role="status">Your saved settings could not be read, so this page shows the usual ones. Close RailBoard and open it again.</p>
+    }
     <section>
       <fieldset class="sizes">
         <legend>Text size</legend>

@@ -36,6 +36,8 @@ export class Attachments {
   private readonly pendingTasks = inject(PendingTasks);
 
   protected readonly files = signal<AttachmentRow[]>([]);
+  /** True while the list on screen is empty because it could not be read, not because the job has no files. */
+  protected readonly loadFailed = signal(false);
 
   constructor() {
     effect(() => {
@@ -111,16 +113,23 @@ export class Attachments {
   private async refresh(): Promise<void> {
     const jobId = this.jobId();
     if (jobId === null) {
-      this.files.set([]);
+      this.show([], false);
       return;
     }
     try {
       const list = await this.repo.list(jobId);
       const found = await this.desktop.pathsExist(list.map((a) => a.path));
       // Another job may have been opened while this one was loading.
-      if (jobId === this.jobId()) this.files.set(list.map((a, i) => ({ ...a, ...nameAndFolder(a.path), found: found[i] ?? false })));
+      if (jobId === this.jobId()) this.show(list.map((a, i) => ({ ...a, ...nameAndFolder(a.path), found: found[i] ?? false })), false);
     } catch (e) {
+      // Emptied: the list still on screen belongs to the job that was open before, or to before the last change.
+      if (jobId === this.jobId()) this.show([], true);
       this.messages.add(errorToast('Could not load the attachments', e, false));
     }
+  }
+
+  private show(files: AttachmentRow[], loadFailed: boolean): void {
+    this.files.set(files);
+    this.loadFailed.set(loadFailed);
   }
 }

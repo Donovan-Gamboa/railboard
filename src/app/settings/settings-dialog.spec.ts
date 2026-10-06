@@ -94,6 +94,50 @@ describe('SettingsDialog', () => {
     expect(document.documentElement.style.fontSize).toBe('20px');
   });
 
+  it('puts the dot back on the saved text size when the new one cannot be saved', async () => {
+    const { settingsRepo, add, fixture } = await render();
+    settingsRepo.set.mockRejectedValue('database is locked');
+    const radios = () => [...document.querySelectorAll<HTMLInputElement>('.p-dialog input[name="text-size"]')];
+    radios()[2].click();
+    await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not save the text size' })));
+    await fixture.whenStable();
+    expect(document.documentElement.style.fontSize).toBe('16px');
+    expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
+  });
+
+  describe('opened after a launch where the settings could not be read', () => {
+    const reopen = async ({ fixture }: Mocks) => {
+      fixture.componentRef.setInput('visible', false);
+      await fixture.whenStable();
+      TestBed.inject(SettingsStore).loaded.set(false);
+      TestBed.inject(SettingsStore).bossEmail.set('');
+      fixture.componentRef.setInput('visible', true);
+      await fixture.whenStable();
+    };
+    const email = () => document.querySelector<HTMLInputElement>('.p-dialog #boss-email')!;
+
+    it('reads them again, so the saved email shows', async () => {
+      const m = await render();
+      m.settingsRepo.all.mockResolvedValue({ bossEmail: 'boss@example.com' });
+      await reopen(m);
+      await vi.waitFor(() => expect(email().value).toBe('boss@example.com'));
+      expect(m.body()).not.toContain('could not be read');
+      expect(m.add).not.toHaveBeenCalled();
+    });
+
+    it('says the page shows the usual settings when they still cannot be read, and an empty Save email removes nothing', async () => {
+      const m = await render();
+      m.settingsRepo.all.mockRejectedValue('database is locked');
+      await reopen(m);
+      await vi.waitFor(() => expect(m.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not load your settings' })));
+      await m.fixture.whenStable();
+      expect(m.body()).toContain('Your saved settings could not be read, so this page shows the usual ones. Close RailBoard and open it again.');
+      await m.click('Save email');
+      expect(m.settingsRepo.set).not.toHaveBeenCalled();
+      expect(m.body()).not.toContain('Email removed.');
+    });
+  });
+
   it('shows what an import will do before writing anything', async () => {
     const { body, choose, repo, desktop } = await render();
     await choose(xlsx(GOOD));
@@ -269,6 +313,14 @@ describe('SettingsDialog', () => {
       expect(error.getAttribute('role')).toBe('alert');
       expect(field().getAttribute('aria-invalid')).toBe('true');
       expect(settingsRepo.set).not.toHaveBeenCalled();
+    });
+
+    it('does nothing on Save email when the box is empty and no email is saved: a click by mistake removed nothing', async () => {
+      const { click, settingsRepo, body } = await render();
+      type('  ');
+      await click('Save email');
+      expect(settingsRepo.set).not.toHaveBeenCalled();
+      expect(body()).not.toContain('Email removed.');
     });
 
     it('lets the address be removed', async () => {
