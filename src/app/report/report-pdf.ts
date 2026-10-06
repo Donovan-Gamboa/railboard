@@ -34,7 +34,7 @@ function section(level: Level, jobs: JobRow[], compact: boolean): object[] {
     j.name,
     j.address,
     formatDate(j.productionDate),
-    { text: `${j.days} days · ${LEVEL_LABEL[level]}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
+    { text: `${j.days} ${j.days === 1 ? 'day' : 'days'} · ${LEVEL_LABEL[level]}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
     ...(compact ? [] : [j.notes]),
   ]);
   return [

@@ -36,6 +36,12 @@ describe('reportDocument', () => {
     expect(texts(doc()['content'])).toEqual(expect.arrayContaining(['122 days · Very late', '30 days · Late', '5 days · On track']));
   });
 
+  it('says "1 day" for a job one day in the shop', () => {
+    const all = texts(doc([makeJob({ id: 4, jobNumber: 'J4', name: 'Dan Brown', productionDate: '2026-09-30' })])['content']);
+    expect(all).toContain('1 day · On track');
+    expect(all).not.toContain('1 days · On track');
+  });
+
   it('gives late jobs their address and notes, and never a price', () => {
     const all = texts(doc()['content']);
     expect(all).toEqual(expect.arrayContaining(['9 Oak Ave', 'waiting on glass', '09/01/2026']));

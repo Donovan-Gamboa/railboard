@@ -50,7 +50,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 function text(v: unknown): string {
   if (v === null || v === undefined) return '';
-  // SheetJS date cells are UTC midnights: read them with UTC getters or evenings shift a day.
+  // readOldJobsFile asks for dates whose UTC reading is what the cell shows, so the laptop's time zone never moves the day.
   if (v instanceof Date) return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())}`;
   return String(v).trim();
 }
@@ -107,7 +107,7 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
 
     const production = cellDate(at(r, 'Production Date'));
     if (production === null || production === 'invalid') {
-      return note(plan.skipped, `production date "${text(at(r, 'Production Date'))}" can't be read`);
+      return note(plan.skipped, production === null ? 'no production date' : `production date "${text(at(r, 'Production Date'))}" can't be read`);
     }
     const noNumber = !typed ? 'no job number' : /^enter/i.test(typed) ? 'no job number' : DATE_TEXT.test(typed) ? 'the job number was a date' : null;
     const read = parsePrices(at(r, 'Price'));
@@ -115,7 +115,7 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
     const nums = noNumber ? [] : (typed.match(/\d+/g) ?? []);
     const split = nums.length > 1 && /^[\d\s-]+$/.test(typed) && prices.length === nums.length;
     if (!split && prices.length > 1) {
-      return note(plan.skipped, `${Math.max(nums.length, 1)} job number${nums.length > 1 ? 's' : ''} but ${prices.length} prices`);
+      return note(plan.skipped, `${prices.length} prices but not a job number for each one; type one job number for each price with a space between them, or one total price`);
     }
 
     const signOff = cellDate(at(r, 'Sign Off Date'));
@@ -174,7 +174,7 @@ export async function readOldJobsFile(bytes: Uint8Array): Promise<ImportPlan> {
   }
   if (!sheet) throw new NotOldJobsFileError([...OLD_COLUMNS]);
   // blankrows + header:1 keep array positions equal to Excel rows, which OLD-<row> depends on.
-  return parseOldJobs(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true }));
+  return parseOldJobs(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true, UTC: true }));
 }
 
 export interface ImportDifference {

@@ -1,6 +1,7 @@
 import { Job } from '../jobs/job';
 import { makeJob } from '../jobs/testing';
-import { ImportJob, NotOldJobsFileError, importPreview, parseOldJobs } from './old-jobs';
+import * as XLSX from 'xlsx';
+import { ImportJob, NotOldJobsFileError, importPreview, parseOldJobs, readOldJobsFile } from './old-jobs';
 
 const HEAD = ['Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status'];
 
@@ -121,14 +122,16 @@ describe('parseOldJobs', () => {
     });
 
     it.each([
-      ['50001 50002', '100 200 300'],
-      ['50001', '100 200'],
-      ['50010/11', '100 200'],
-      [null, '100 200'],
-    ])('skips and lists "%s" with prices "%s": they do not line up', (typed, price) => {
+      ['50001 50002', '100 200 300', 3],
+      ['50001', '100 200', 2],
+      ['50010/11', '100 200', 2],
+      [null, '100 200', 2],
+    ])('skips and lists "%s" with prices "%s": they do not line up', (typed, price, prices) => {
       const plan = parse(row({ 'Job Number': typed, Price: price }));
       expect(plan.jobs).toEqual([]);
-      expect(plan.skipped).toEqual([expect.objectContaining({ row: 2, name: 'Ann Lee' })]);
+      // Never a count of job numbers: "50010/11" is one to RailBoard and two to Dad, and a blank is none.
+      const reason = `${prices} prices but not a job number for each one; type one job number for each price with a space between them, or one total price`;
+      expect(plan.skipped).toEqual([expect.objectContaining({ row: 2, name: 'Ann Lee', reason })]);
     });
   });
 
@@ -209,6 +212,11 @@ describe('parseOldJobs', () => {
       expect(plan.skipped).toEqual([expect.objectContaining({ row: 2, jobNumber: '50001', name: 'Ann Lee' })]);
     });
 
+    it('says a blank production date is missing, and quotes one it cannot read', () => {
+      expect(parse(row({ 'Production Date': null })).skipped[0].reason).toBe('no production date');
+      expect(parse(row({ 'Production Date': 'soon' })).skipped[0].reason).toBe('production date "soon" can\'t be read');
+    });
+
     it('leaves a blank sign-off date blank, and lists one it cannot read', () => {
       const plan = parse(row({ 'Sign Off Date': null }), row({ 'Job Number': 50002, 'Sign Off Date': 'last week' }));
       expect(plan.jobs.map((j) => j.draft.signOffDate)).toEqual([null, null]);
@@ -269,5 +277,33 @@ describe('importPreview', () => {
 
   it('still adds a job with a real number when another job has the same name and date', () => {
     expect(importPreview([file('50002')], [here('50001')]).toAdd).toHaveLength(1);
+  });
+});
+
+describe('readOldJobsFile', () => {
+  /** What Excel stores for a date: days since 1899-12-30, the time of day as the fraction, and a date format. */
+  const dateCell = (y: number, m: number, d: number, hours = 0): XLSX.CellObject => ({
+    t: 'n',
+    v: (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86_400_000 + hours / 24,
+    z: 'm/d/yy h:mm',
+  });
+  async function read(hours: number) {
+    const sheet = XLSX.utils.aoa_to_sheet([HEAD, row({ 'Sign Off Date': null, 'Production Date': null })]);
+    sheet['A2'] = dateCell(2026, 1, 15, hours); // winter and summer: the clocks differ by an hour
+    sheet['E2'] = dateCell(2026, 9, 10, hours);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Jobs');
+    return readOldJobsFile(new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' })));
+  }
+
+  it.each([
+    [0, 'with no time'],
+    [9.5, 'in the morning'],
+    [20.5, 'in the evening'],
+    [23.99, 'just before midnight'],
+  ])('reads an Excel date cell as the day it shows, %s hours in: %s', async (hours) => {
+    const plan = await read(hours);
+    expect(plan.skipped).toEqual([]);
+    expect(plan.jobs.map((j) => [j.draft.signOffDate, j.draft.productionDate])).toEqual([['2026-01-15', '2026-09-10']]);
   });
 });
