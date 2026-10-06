@@ -361,6 +361,94 @@ describe('SettingsDialog', () => {
       expect(error.getAttribute('role')).toBe('alert');
       expect(field().getAttribute('aria-invalid')).toBe('true');
       expect(settingsRepo.set).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(field()); // the cursor is where the fix is typed, not on the button
+    });
+
+    const answer = (yes: boolean) => {
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      confirm.mockImplementationOnce((c) => {
+        // As in a real window: the question is a second dialog, still fading out when its button answers.
+        const mask = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'p-dialog-mask' }));
+        setTimeout(() => mask.remove(), 50);
+        (yes ? c.accept! : c.reject!)();
+        return TestBed.inject(ConfirmationService);
+      });
+      return confirm;
+    };
+
+    it('asks before closing with an address that was typed and not saved, and Keep editing puts the cursor back in the box', async () => {
+      const { fixture, click, settingsRepo } = await render();
+      type('boss@example.com');
+      const confirm = answer(false);
+      await click('Close');
+      expect(confirm.mock.calls[0][0]).toMatchObject({
+        header: 'Unsaved email',
+        message: "You changed the boss's email but did not save it. Discard your changes?",
+        acceptButtonProps: { label: 'Discard changes' },
+        rejectButtonProps: { label: 'Keep editing' },
+      });
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+      await vi.waitFor(() => expect(document.activeElement).toBe(field()));
+
+      answer(true);
+      await click('Close');
+      expect(fixture.componentInstance.visible()).toBe(false);
+      expect(settingsRepo.set).not.toHaveBeenCalled();
+    });
+
+    it('asks on Escape too, and Escape with nothing unsaved closes as before', async () => {
+      const { fixture } = await render();
+      const escape = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await fixture.whenStable();
+      };
+      type('boss@example.com');
+      const confirm = answer(false);
+      await escape();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+
+      type('');
+      await escape();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(false);
+    });
+
+    it('asks from the columns view too, and Keep editing goes back to the box on the Settings page', async () => {
+      const { fixture, click } = await render();
+      type('boss@example.com');
+      await click('Change columns…');
+      answer(false);
+      await click('Close');
+      await fixture.whenStable();
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+      await vi.waitFor(() => expect(document.activeElement).toBe(field()));
+    });
+
+    it('asks when an import closes Settings with an address that was not saved', async () => {
+      const { fixture, click, choose, repo } = await render();
+      type('boss@example.com');
+      await choose(xlsx(GOOD));
+      const confirm = answer(false);
+      await click('Import 2 jobs');
+      await vi.waitFor(() => expect(repo.importJobs).toHaveBeenCalled());
+      await fixture.whenStable();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+    });
+
+    it('closes without a question once the address is saved', async () => {
+      const { fixture, click } = await render();
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      type(' boss@example.com ');
+      await click('Save email');
+      await click('Close');
+      expect(confirm).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.visible()).toBe(false);
     });
 
     it('does nothing on Save email when the box is empty and no email is saved: a click by mistake removed nothing', async () => {

@@ -61,7 +61,7 @@
     />
   </p-iconfield>
   <!-- Always rendered, so screen readers announce the count when it changes. -->
-  <div class="search-more">
+  <div class="search-more" [class.searching]="store.searching()">
     <span role="status">
       @if (store.hiddenMatches(); as n) {
         {{ n }} more {{ n === 1 ? 'match' : 'matches' }} in other lists.

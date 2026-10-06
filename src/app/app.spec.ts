@@ -269,6 +269,32 @@ describe('App', () => {
     expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
   });
 
+  it('says the jobs are loading while they are read, never "No jobs yet"', async () => {
+    let whileReading: string | null | undefined;
+    const { el } = await render([], ({ repo }) =>
+      repo.list.mockImplementation(async () => {
+        whileReading = document.querySelector('.empty')?.textContent;
+        return [];
+      }),
+    );
+    expect(whileReading).toContain('Loading your jobs…');
+    expect(whileReading).not.toContain('No jobs yet');
+    expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+  });
+
+  it('keeps room for the "more matches" line while a search is typed, so ticking Done does not push the table down', async () => {
+    const { fixture, el } = await render();
+    const line = el.querySelector<HTMLElement>('.search-more')!;
+    expect(getComputedStyle(line).position).toBe('absolute'); // no search: out of the way
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'alice';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(line.textContent!.trim()).toBe(''); // nothing to say yet
+    expect(getComputedStyle(line).position).not.toBe('absolute');
+    expect(getComputedStyle(line).minHeight).not.toBe('');
+  });
+
   it('shows filter chips with counts', async () => {
     const { el } = await render();
     expect(el.querySelector('[data-filter="open"]')!.textContent).toContain('2');

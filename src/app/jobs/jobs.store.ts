@@ -30,10 +30,13 @@ export class JobsStore {
 
   /** True when the last load failed: an empty table must not then read as "no jobs yet". */
   readonly loadFailed = signal(false);
+  /** False until the jobs have been read once: an empty table must not read as "no jobs yet" before that. */
+  readonly loaded = signal(false);
 
   async load(): Promise<void> {
     try {
       this.jobs.set(await this.repo.list());
+      this.loaded.set(true);
       this.loadFailed.set(false);
     } catch (e) {
       this.loadFailed.set(true);

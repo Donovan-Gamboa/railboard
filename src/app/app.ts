@@ -61,7 +61,9 @@ export class App implements OnInit {
     this.store.jobs().length === 0
       ? this.store.loadFailed()
         ? 'Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.'
-        : 'No jobs yet. Click Add Job to add your first one.'
+        : this.store.loaded()
+          ? 'No jobs yet. Click Add Job to add your first one.'
+          : 'Loading your jobs…'
       : this.store.hiddenMatches()
         ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
         : this.store.searching()

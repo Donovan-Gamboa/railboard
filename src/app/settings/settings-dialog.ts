@@ -1,7 +1,7 @@
 import { Component, ElementRef, Injector, afterNextRender, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { DialogModule } from '@openng/optimus-ui/dialog';
+import { Dialog, DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { BusyFocus } from '../busy-focus';
 import { Desktop } from '../desktop';
@@ -104,7 +104,7 @@ export class SettingsDialog {
       this.desktop.log('info', `import: ${p.toAdd.length} added, ${p.alreadyHere} already here (${p.differences.length} differences), ${p.attention.length} to check, ${p.plan.skipped.length} skipped, ${p.plan.merged} merged`);
       this.messages.add({ severity: 'success', summary: `Imported ${this.jobsWord(p.toAdd.length)}` });
       this.preview.set(null);
-      this.visible.set(false);
+      this.requestClose();
     } finally {
       this.importing.set(false);
     }
@@ -127,10 +127,20 @@ export class SettingsDialog {
   protected readonly emailError = signal(false);
   protected readonly emailStatus = signal('');
 
+  private readonly dialog = viewChild.required(Dialog);
+
   constructor() {
     // Untracked: saving changes bossEmail, and that must not wipe the "Saved." just shown.
     effect(() => {
       if (this.visible()) untracked(() => void this.opened());
+    });
+    // The dialog hides itself on its Close button and on Escape, and nothing it emits can stop that.
+    // ponytail: its close() is replaced so both ask first. If an update of the library stops going through close(), the Close and Escape tests fail.
+    afterNextRender(() => {
+      this.dialog().close = (event) => {
+        event.preventDefault();
+        this.requestClose();
+      };
     });
   }
 
@@ -153,7 +163,10 @@ export class SettingsDialog {
     const email = this.email().trim();
     this.emailStatus.set('');
     this.emailError.set(email !== '' && !EMAIL.test(email));
-    if (this.emailError()) return;
+    if (this.emailError()) {
+      document.getElementById('boss-email')?.focus();
+      return;
+    }
     // Nothing typed and nothing saved: a click by mistake, not a removal.
     if (!email && !this.settings.bossEmail()) return;
     try {
@@ -380,6 +393,25 @@ export class SettingsDialog {
   /** After a question was answered Yes: the question may still be fading out, and would take the cursor back. */
   private focusColumnsTitle(): void {
     afterNextRender(() => focusAfterDialog(() => document.getElementById('columns-title')?.focus()), { injector: this.injector });
+  }
+
+  /** Close, Escape and the end of an import come here: an address that was typed and not saved is never dropped without a word. */
+  protected requestClose(): void {
+    if (this.email().trim() === this.settings.bossEmail()) return this.visible.set(false);
+    this.confirmation.confirm({
+      header: 'Unsaved email',
+      message: "You changed the boss's email but did not save it. Discard your changes?",
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonProps: { label: 'Discard changes', severity: 'danger' },
+      rejectButtonProps: { label: 'Keep editing', severity: 'secondary', outlined: true },
+      accept: () => this.visible.set(false),
+      reject: () => {
+        // The box is on the Settings page, whichever view the question was asked from.
+        this.columnsView.set(false);
+        this.preview.set(null);
+        afterNextRender(() => focusAfterDialog(() => document.getElementById('boss-email')?.focus()), { injector: this.injector });
+      },
+    });
   }
 
   protected onHide(): void {
