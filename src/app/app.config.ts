@@ -37,7 +37,7 @@ const RailBoardPreset = definePreset(Aura, {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    { provide: ErrorHandler, useClass: LoggingErrorHandler },
+    { provide: ErrorHandler, useExisting: LoggingErrorHandler },
     provideOptimus({
       // Light only: the dark selector is a class we never add.
       theme: { preset: RailBoardPreset, options: { darkModeSelector: '.rb-dark' } },

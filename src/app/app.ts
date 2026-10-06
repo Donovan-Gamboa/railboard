@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService, ToastMessageOptions } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -9,6 +9,7 @@ import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { DatabaseStatus, Desktop } from './desktop';
 import { focusAfterDialog } from './dialog-focus';
+import { LoggingErrorHandler } from './error-logging';
 import { JobPanel } from './job-panel/job-panel';
 import { DOUBLE_CLICK_MS, JobTable } from './job-table/job-table';
 import { todayIso } from './jobs/dates';
@@ -89,6 +90,13 @@ export class App implements OnInit {
         this.desktop.log('error', details ? `${m.summary}: ${details}` : `${m.summary}`);
       }
     });
+    // An error nobody caught: one message, however many errors follow while it is showing.
+    effect(() => {
+      if (!this.unexpected()) return;
+      untracked(() => {
+        if (!this.toast().messages?.includes(this.unexpectedMessage)) this.messages.add(this.unexpectedMessage);
+      });
+    });
     // The panel floats below 77.5rem: 1240px at Normal, wider as the text grows. jsdom has no matchMedia.
     effect((onCleanup) => {
       const query = window.matchMedia?.(`(max-width: ${77.5 * this.settings.textPx()}px)`);
@@ -99,6 +107,14 @@ export class App implements OnInit {
       onCleanup(() => query.removeEventListener('change', onChange));
     });
   }
+
+  private readonly unexpected = inject(LoggingErrorHandler).unexpected;
+  private readonly unexpectedMessage: ToastMessageOptions = {
+    severity: 'error',
+    summary: 'RailBoard hit a problem',
+    detail: 'Close RailBoard and open it again. The jobs you already saved are safe. If it keeps happening, call Donovan.',
+    sticky: true,
+  };
 
   /** Set when the jobs file can't be opened at launch: the restore screen shows instead of the table. */
   protected readonly dbProblem = signal<DatabaseStatus | null>(null);

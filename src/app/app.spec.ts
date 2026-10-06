@@ -3,6 +3,7 @@ import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Mock } from 'vitest';
 import { DatabaseStatus, Desktop } from './desktop';
+import { LoggingErrorHandler } from './error-logging';
 import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
 import { CustomField } from './jobs/custom-fields';
@@ -99,6 +100,25 @@ describe('App', () => {
     fixture.debugElement.injector.get(MessageService).add(errorToast('Could not open Maps', 'no handler for https://maps.example/?q=1+Elm+St', false));
     expect(desktop.log).toHaveBeenCalledWith('error', 'Could not open Maps');
     expect(desktop.log.mock.calls.flat().join(' ')).not.toContain('Elm');
+  });
+
+  it('shows one plain message when something fails that nobody caught, without the error text', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { fixture } = await render();
+      const handler = TestBed.inject(LoggingErrorHandler);
+      handler.handleError(new Error('Not a YYYY-MM-DD date: 202-09-20'));
+      await fixture.whenStable();
+      handler.handleError(new Error('again'));
+      await fixture.whenStable();
+      const toasts = [...document.querySelectorAll('.p-toast-message')];
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0].textContent).toContain('RailBoard hit a problem');
+      expect(toasts[0].textContent).toContain('Close RailBoard and open it again. The jobs you already saved are safe. If it keeps happening, call Donovan.');
+      expect(toasts[0].textContent).not.toContain('202-09-20');
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("backs up the database before loading jobs, named by today's local date", async () => {
