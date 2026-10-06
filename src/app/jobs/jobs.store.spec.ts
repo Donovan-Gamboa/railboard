@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { Desktop } from '../desktop';
 import { FieldsStore } from './fields.store';
 import { Job, JobDraft } from './job';
+import { JobGoneError } from './job-db';
 import { JobsRepository } from './jobs.repository';
 import { JobsStore } from './jobs.store';
 import { makeJob } from './testing';
@@ -26,6 +28,7 @@ class FakeRepo {
 describe('JobsStore', () => {
   let repo: FakeRepo;
   let store: JobsStore;
+  let log: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -35,7 +38,8 @@ describe('JobsStore', () => {
       makeJob({ id: 1, name: 'Alice', productionDate: '2026-09-25' }),
       makeJob({ id: 2, name: 'Bob', productionDate: '2026-09-01' }),
     ];
-    TestBed.configureTestingModule({ providers: [{ provide: JobsRepository, useValue: repo }] });
+    log = vi.fn();
+    TestBed.configureTestingModule({ providers: [{ provide: JobsRepository, useValue: repo }, { provide: Desktop, useValue: { log } }] });
     store = TestBed.inject(JobsStore);
   });
 
@@ -128,5 +132,36 @@ describe('JobsStore', () => {
     expect(store.visible().length).toBe(1);
     TestBed.inject(FieldsStore).fields.set([]);
     expect(store.visible().length).toBe(0);
+  });
+
+  it.each([
+    ['a save', () => store.save({ ...makeJob({ jobNumber: 'J9' }), id: undefined } as unknown as JobDraft, null)],
+    ['a tick on Done', () => store.setDone(store.jobs()[0], true)],
+    ['a delete', () => store.remove(store.jobs()[0])],
+    ['an import', () => store.importJobs([])],
+  ])('does not report %s that worked as failed when the list cannot be read again', async (_name, write) => {
+    await store.load();
+    repo.list.mockRejectedValueOnce('database is locked');
+    await expect(write()).resolves.toBeUndefined();
+    expect(store.loadFailed()).toBe(true);
+    expect(store.jobs().length).toBe(2); // the old list stays, marked as possibly out of date
+    expect(log).toHaveBeenCalledWith('error', 'Could not read the jobs again after a change: database is locked');
+  });
+
+  it('still fails a save that did not work, and leaves the list alone', async () => {
+    await store.load();
+    repo.create.mockRejectedValueOnce(new Error('disk full'));
+    await expect(store.save(makeJob() as unknown as JobDraft, null)).rejects.toThrow('disk full');
+    expect(repo.list).toHaveBeenCalledTimes(1);
+    expect(store.loadFailed()).toBe(false);
+  });
+
+  it('reads the list again when the job being saved is gone, so its row leaves the table', async () => {
+    await store.load();
+    const gone = store.jobs()[0];
+    repo.jobs = repo.jobs.filter((j) => j.id !== gone.id);
+    repo.update.mockRejectedValueOnce(new JobGoneError());
+    await expect(store.save(gone as unknown as JobDraft, gone.id)).rejects.toBeInstanceOf(JobGoneError);
+    expect(store.jobs().map((j) => j.id)).toEqual([2]);
   });
 });

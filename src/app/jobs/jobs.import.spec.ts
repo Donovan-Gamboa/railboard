@@ -14,7 +14,7 @@ function sqliteDb(): SqlDb {
     Object.fromEntries([...new Set(sql.match(/\$\d+/g) ?? [])].map((p) => [p, values[Number(p.slice(1)) - 1] as Value]));
   return {
     select: async <T>(sql: string, values: unknown[] = []) => db.prepare(sql).all(named(sql, values)) as T,
-    execute: async (sql: string, values: unknown[] = []) => db.prepare(sql).run(named(sql, values)),
+    execute: async (sql: string, values: unknown[] = []) => ({ rowsAffected: Number(db.prepare(sql).run(named(sql, values)).changes) }),
   };
 }
 

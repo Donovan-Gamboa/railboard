@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DB_LOADER, JobsRepository, SqlDb } from './jobs.repository';
-import { DuplicateJobNumberError } from './job-db';
+import { DuplicateJobNumberError, JobGoneError } from './job-db';
 
 const draft = {
   jobNumber: 'J0042', name: 'Ann', phone: '', address: '', signOffDate: null, productionDate: '2026-09-01',
@@ -12,7 +12,7 @@ describe('JobsRepository', () => {
   let repo: JobsRepository;
 
   beforeEach(() => {
-    db = { select: vi.fn().mockResolvedValue([]), execute: vi.fn().mockResolvedValue({}) };
+    db = { select: vi.fn().mockResolvedValue([]), execute: vi.fn().mockResolvedValue({ rowsAffected: 1 }) };
     TestBed.configureTestingModule({
       providers: [{ provide: DB_LOADER, useValue: () => Promise.resolve(db as unknown as SqlDb) }],
     });
@@ -41,6 +41,12 @@ describe('JobsRepository', () => {
     await repo.setDone(5, false, '2026-09-30');
     expect(db.execute.mock.calls[0][1]).toEqual(['done', '2026-09-30', 5]);
     expect(db.execute.mock.calls[1][1]).toEqual(['open', null, 5]);
+  });
+
+  it('fails an update or a tick on Done that changed no row: the job is gone', async () => {
+    db.execute.mockResolvedValue({ rowsAffected: 0 });
+    await expect(repo.update(3, draft)).rejects.toBeInstanceOf(JobGoneError);
+    await expect(repo.setDone(3, true, '2026-09-30')).rejects.toBeInstanceOf(JobGoneError);
   });
 
   it('loads the database once', async () => {

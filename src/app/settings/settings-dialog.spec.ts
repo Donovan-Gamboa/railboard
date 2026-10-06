@@ -188,6 +188,16 @@ describe('SettingsDialog', () => {
     expect(body()).not.toContain('weekly');
   });
 
+  it('turns Import off, and says why, while the jobs failed to load', async () => {
+    const { fixture, body } = await render();
+    const importButton = () => [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes('Import from Excel'))!;
+    expect(importButton().disabled).toBe(false);
+    TestBed.inject(JobsStore).loadFailed.set(true);
+    await fixture.whenStable();
+    expect(importButton().disabled).toBe(true);
+    expect(body()).toContain('Import is off because your jobs could not be loaded. Close RailBoard and open it again.');
+  });
+
   it('goes back to Settings on Cancel without importing', async () => {
     const { click, choose, repo, body } = await render();
     await choose(xlsx(GOOD));

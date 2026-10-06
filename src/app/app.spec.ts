@@ -129,8 +129,39 @@ describe('App', () => {
 
   it('does not call the table empty when the jobs could not be loaded', async () => {
     const { el } = await render(undefined, ({ repo }) => repo.list.mockRejectedValue('database is locked'));
-    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded. Close RailBoard and open it again. If it happens again, call Donovan.');
+    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.');
     expect(el.querySelector('.empty')!.textContent).not.toContain('No jobs yet');
+    expect(el.querySelector('.stale')).toBeNull(); // the table already says it
+  });
+
+  it('says the change was saved and the list may be out of date when it cannot be read again afterwards', async () => {
+    const { fixture, el, repo } = await render();
+    repo.list.mockRejectedValueOnce('database is locked');
+    (el.querySelector('input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+    const summaries = [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    expect(summaries).toEqual([expect.stringMatching(/^Job J\d marked done$/)]);
+    expect(el.querySelector('.stale')!.textContent).toContain(
+      'This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report and Import are off until then.',
+    );
+    expect(el.querySelector('.stale')!.getAttribute('role')).toBe('alert');
+  });
+
+  it.each([
+    ['at the start', () => {}],
+    ['after a change', (el: HTMLElement) => (el.querySelector('input.done-box') as HTMLInputElement).click()],
+  ])('turns Email Report off while the jobs failed to load %s', async (_when, act) => {
+    const { fixture, el, repo, desktop } = await render(undefined, ({ repo }) => {
+      if (_when === 'at the start') repo.list.mockRejectedValue('database is locked');
+    });
+    repo.list.mockRejectedValue('database is locked');
+    act(el);
+    await fixture.whenStable();
+    const button = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!;
+    expect(button.disabled).toBe(true);
+    button.click();
+    await fixture.whenStable();
+    expect(desktop.saveReport).not.toHaveBeenCalled();
   });
 
   it('still shows the jobs when the backup fails, and says so', async () => {

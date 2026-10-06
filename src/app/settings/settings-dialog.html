@@ -170,7 +170,10 @@
       <h3 id="import-title">Bring in jobs from the old app</h3>
       <p>Pick the jobs.xlsx file from the old app. You'll see what will happen before anything changes.</p>
       <input #file type="file" accept=".xlsx,.xls" hidden (change)="fileChosen(file)" />
-      <p-button #importButton label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" (onClick)="file.click()" />
+      <p-button #importButton label="Import from Excel…" icon="pi pi-file-import" [outlined]="true" [disabled]="store.loadFailed()" (onClick)="file.click()" />
+      @if (store.loadFailed()) {
+        <p class="hint">Import is off because your jobs could not be loaded. Close RailBoard and open it again.</p>
+      }
     </section>
   }
 </p-dialog>

@@ -62,6 +62,13 @@ export class DuplicateJobNumberError extends Error {
   }
 }
 
+/** An update that changed no row: the job was deleted since the list was read. */
+export class JobGoneError extends Error {
+  constructor() {
+    super('This job is no longer in RailBoard');
+  }
+}
+
 export function isUniqueJobNumberError(e: unknown): boolean {
   return String(e).includes('UNIQUE constraint failed: jobs.job_number');
 }

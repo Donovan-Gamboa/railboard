@@ -3,7 +3,7 @@
   @if (!dbProblem()) {
     <div class="topbar-actions">
       <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
-      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting()" (onClick)="emailReport()" />
+      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting()" [disabled]="store.loadFailed()" (onClick)="emailReport()" />
       <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
     </div>
   }
@@ -65,6 +65,13 @@
       <p-button label="Show all jobs" icon="pi pi-list" size="small" [outlined]="true" (onClick)="store.filter.set('all'); searchBox.focus()" />
     }
   </div>
+  <!-- A change was saved but the list could not be read again. With no jobs at all, the table's own words say it. -->
+  @if (store.loadFailed() && store.jobs().length) {
+    <div class="restored stale" role="alert">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report and Import are off until then.</span>
+    </div>
+  }
   @if (settings.restoredFrom(); as date) {
     <div class="restored" role="status">
       <i class="pi pi-info-circle" aria-hidden="true"></i>

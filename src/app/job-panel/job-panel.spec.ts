@@ -3,7 +3,7 @@ import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Desktop } from '../desktop';
 import { CustomField } from '../jobs/custom-fields';
 import { FieldsStore } from '../jobs/fields.store';
-import { DuplicateJobNumberError } from '../jobs/job-db';
+import { DuplicateJobNumberError, JobGoneError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
 import { SettingsStore } from '../settings/settings.store';
@@ -104,6 +104,20 @@ describe('JobPanel', () => {
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(el.querySelector('#jobNumber-error')!.textContent).toContain('Job number J0001 is already used by another job.');
+  });
+
+  it('says the job is gone, not "try again", when the job being saved is no longer there', async () => {
+    const { fixture, el } = await render();
+    const add = vi.spyOn(TestBed.inject(MessageService), 'add');
+    store.save.mockRejectedValue(new JobGoneError());
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(add).toHaveBeenCalledWith({
+      severity: 'error',
+      summary: 'This job is no longer in RailBoard',
+      detail: 'It was deleted, so this change was not saved. If the job is still needed, add it again with Add Job.',
+      sticky: true,
+    });
   });
 
   it('does not save when required fields are blank', async () => {

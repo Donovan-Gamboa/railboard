@@ -56,7 +56,7 @@ export class App implements OnInit {
   protected readonly emptyText = computed(() =>
     this.store.jobs().length === 0
       ? this.store.loadFailed()
-        ? 'Your jobs could not be loaded. Close RailBoard and open it again. If it happens again, call Donovan.'
+        ? 'Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.'
         : 'No jobs yet. Click Add Job to add your first one.'
       : this.store.hiddenMatches()
         ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
@@ -270,7 +270,7 @@ export class App implements OnInit {
 
   /** Spec §6: the PDF first (no email without its attachment), then the email, then the folder with the PDF selected. */
   protected async emailReport(): Promise<void> {
-    if (this.reporting()) return;
+    if (this.reporting() || this.store.loadFailed()) return; // a report from a list that did not load would be wrong
     this.reporting.set(true);
     try {
       this.store.refreshToday(); // the window may have kept focus overnight

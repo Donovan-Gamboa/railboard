@@ -32,7 +32,7 @@ export class SettingsDialog {
   readonly visible = model(false);
   readonly closed = output<void>();
 
-  private readonly store = inject(JobsStore);
+  protected readonly store = inject(JobsStore);
   private readonly desktop = inject(Desktop);
   private readonly messages = inject(MessageService);
   private readonly injector = inject(Injector);
