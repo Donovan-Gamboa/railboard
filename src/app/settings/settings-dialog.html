@@ -1,4 +1,4 @@
-<p-dialog header="Settings" [(visible)]="visible" [modal]="true" [draggable]="false" [closeButtonProps]="{ label: 'Close', text: true, severity: 'secondary' }" [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }" (onHide)="onHide()">
+<p-dialog [header]="preview() ? 'Import from Excel' : columnsView() ? 'Columns and fields' : 'Settings'" [(visible)]="visible" [modal]="true" [draggable]="false" [closeButtonProps]="{ label: 'Close', text: true, severity: 'secondary' }" [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }" (onHide)="onHide()">
   @if (preview(); as p) {
     <section aria-labelledby="import-preview-title">
       <h3 id="import-preview-title" tabindex="-1">Import from {{ p.fileName }}</h3>
@@ -55,7 +55,8 @@
     </section>
   } @else if (columnsView()) {
     <section aria-labelledby="columns-title">
-      <h3 id="columns-title" tabindex="-1">Columns and fields</h3>
+      <!-- The dialog's title shows this name. The heading stays for the cursor, so a screen reader says where it is. -->
+      <h3 id="columns-title" class="sr-only" tabindex="-1">Columns and fields</h3>
       <p class="hint">Tick what the table shows. Move up puts a column further left. Changes are saved as you make them.</p>
       <ul class="columns">
         @for (c of fields.columns(); track c.key) {

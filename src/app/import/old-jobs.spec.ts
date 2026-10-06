@@ -50,10 +50,20 @@ describe('parseOldJobs', () => {
   });
 
   it('refuses a sheet without the old columns and names what is missing', () => {
-    const wrong = () => parseOldJobs([['Name', 'Amount'], ['Ann', 5]]);
+    const wrong = () => parseOldJobs([HEAD.filter((h) => h !== 'Job Number' && h !== 'Status')]);
     expect(wrong).toThrow(NotOldJobsFileError);
-    expect(wrong).toThrow(/Job Number/);
+    expect(wrong).toThrow('It has no Job Number, Status columns.');
     expect(() => parseOldJobs([])).toThrow(NotOldJobsFileError);
+  });
+
+  it.each([[[]], [[['hello']]], [[['Name', 'Amount'], ['Ann', 5]]]])('lists no columns when most are missing, because that is another file: %j', (rows) => {
+    let message = '';
+    try {
+      parseOldJobs(rows);
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toBe('It does not hold the list of jobs, so nothing was imported.');
   });
 
   it('ignores blank rows but keeps counting Excel rows', () => {

@@ -36,7 +36,12 @@ export interface ImportPlan {
 
 export class NotOldJobsFileError extends Error {
   constructor(readonly missing: string[]) {
-    super(`It has no ${missing.join(', ')} column${missing.length === 1 ? '' : 's'}.`);
+    // Most columns missing: another file, or not a spreadsheet at all. A list of names would only be noise.
+    super(
+      missing.length > OLD_COLUMNS.length / 2
+        ? 'It does not hold the list of jobs, so nothing was imported.'
+        : `It has no ${missing.join(', ')} column${missing.length === 1 ? '' : 's'}.`,
+    );
   }
 }
 

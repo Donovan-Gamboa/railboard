@@ -204,7 +204,7 @@ describe('SettingsDialog', () => {
   ])('refuses %s in plain words and writes nothing', async (_what, file) => {
     const { choose, add, repo, desktop, body } = await render();
     await choose(file());
-    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'This is not the old jobs file' }));
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'This is not the old jobs file', detail: 'It does not hold the list of jobs, so nothing was imported. Pick the jobs.xlsx file from the old app.' }));
     expect(body()).toContain('Pick the jobs.xlsx file');
     expect(repo.importJobs).not.toHaveBeenCalled();
     expect(desktop.backup).not.toHaveBeenCalled();
@@ -251,6 +251,21 @@ describe('SettingsDialog', () => {
     close()!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.visible()).toBe(false);
+  });
+
+  it('names the view in the title of the dialog, and does not show that name twice', async () => {
+    const { click, choose } = await render();
+    const title = () => document.querySelector('.p-dialog-title')!.textContent!.trim();
+    expect(title()).toBe('Settings');
+    await click('Change columns…');
+    expect(title()).toBe('Columns and fields');
+    expect(document.getElementById('columns-title')!.classList).toContain('sr-only');
+    await click('Back to Settings');
+    expect(title()).toBe('Settings');
+    await choose(xlsx(GOOD));
+    expect(title()).toBe('Import from Excel');
+    await click('Cancel');
+    expect(title()).toBe('Settings');
   });
 
   it('goes back to Settings on Cancel without importing', async () => {
