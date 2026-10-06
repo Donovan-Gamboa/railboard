@@ -46,7 +46,7 @@ describe('reportDocument', () => {
   it('has these columns and no others', () => {
     const tables = doc()['content'] as { table?: { headerRows?: number; body: { text: string }[][] } }[];
     const titles = tables.filter((n) => n.table?.headerRows).map((n) => n.table!.body[0].map((cell) => cell.text));
-    const full = ['Job #', 'Customer', 'Address', 'Production date', 'Days in shop', 'Notes'];
+    const full = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', 'Notes'];
     expect(titles).toEqual([full, full, full.slice(0, 5)]);
   });
 

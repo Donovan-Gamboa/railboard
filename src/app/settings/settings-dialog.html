@@ -76,7 +76,7 @@
               @if (renaming() === f.id) {
                 <span class="rename-row">
                   <label class="sr-only" [for]="'rename-' + f.id">New name for {{ f.label }}</label>
-                  <input pInputText [id]="'rename-' + f.id" maxlength="40" autocomplete="off" [value]="renameLabel()" (input)="renameLabel.set($any($event.target).value)" (keydown.enter)="saveRename(f)" (keydown.escape)="$event.stopPropagation(); cancelRename(f)"
+                  <input pInputText [id]="'rename-' + f.id" autocomplete="off" [value]="renameLabel()" (input)="renameLabel.set($any($event.target).value)" (keydown.enter)="saveRename(f)" (keydown.escape)="$event.stopPropagation(); cancelRename(f)"
                     [attr.aria-invalid]="renameError() ? 'true' : null" [attr.aria-describedby]="renameError() ? 'rename-error-' + f.id : null" />
                   <p-button label="Save name" icon="pi pi-check" (onClick)="saveRename(f)" />
                   <p-button label="Cancel" [outlined]="true" (onClick)="cancelRename(f)" />
@@ -100,7 +100,7 @@
       <section class="add-field" aria-labelledby="add-field-title">
         <h4 id="add-field-title">Add your own field</h4>
         <label class="field-label" for="new-field-name">Name of the new field</label>
-        <input pInputText id="new-field-name" maxlength="40" autocomplete="off" [value]="newLabel()" (input)="newLabel.set($any($event.target).value)" (keydown.enter)="addField()"
+        <input pInputText id="new-field-name" autocomplete="off" [value]="newLabel()" (input)="newLabel.set($any($event.target).value)" (keydown.enter)="addField()"
           [attr.aria-invalid]="addError() ? 'true' : null" [attr.aria-describedby]="addError() ? 'new-field-error' : null" />
         @if (addError()) {
           <p class="field-error" id="new-field-error" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i> {{ addError() }}</p>

@@ -158,8 +158,11 @@ describe('JobTable', () => {
     expect(el.querySelector('.table-hint')!.textContent).toContain('Click a job to see or change it.');
     const legend = el.querySelector('details.legend')!;
     expect(legend.querySelector('summary')!.textContent).toContain('What do the colours mean?');
-    expect(legend.textContent).toContain('3 weeks');
-    expect(legend.textContent).toContain('90 days');
+    // One unit, the one the big number counts in.
+    expect(legend.textContent).toContain('under 21 days in the shop');
+    expect(legend.textContent).toContain('21 days or more in the shop');
+    expect(legend.textContent).toContain('90 days or more in the shop');
+    expect(legend.textContent).not.toContain('week');
     expect(legend.textContent).toContain('Jobs brought in from the old app have no finish date, so they show no number.');
     expect(legend.textContent).not.toContain('Due soon');
   });
@@ -184,14 +187,14 @@ describe('JobTable', () => {
 
   it('shows the usual eight columns when nothing is chosen', async () => {
     const el: HTMLElement = (await render()).nativeElement;
-    expect([...el.querySelectorAll('thead th')].map((th) => th.textContent!.trim())).toEqual(['Done', 'Job #', 'Name', 'Phone', 'Address', 'Production', 'Price', 'Days in shop']);
+    expect([...el.querySelectorAll('thead th')].map((th) => th.textContent!.trim())).toEqual(['Done', 'Job #', 'Name', 'Phone', 'Address', 'Production date', 'Price', 'Days in shop']);
   });
 
   it('shows the ticked columns in the chosen order', async () => {
     const columns = moveColumn(tick('signOffDate', 'notes', 'custom:1', 'custom:4'), 'phone', -1);
     const job = makeJob({ signOffDate: '2026-09-01', notes: 'Call before delivery', custom: { '1': 'Bronze', '4': true } });
     const { heads, cells } = await renderWith(columns, [job]);
-    expect(heads()).toEqual(['Done', 'Job #', 'Phone', 'Name', 'Address', 'Production', 'Price', 'Sign-off date', 'Notes', 'Colour', 'Gate', 'Days in shop']);
+    expect(heads()).toEqual(['Done', 'Job #', 'Phone', 'Name', 'Address', 'Production date', 'Price', 'Sign off date', 'Notes', 'Colour', 'Gate', 'Days in shop']);
     const text = cells().map((td) => td.textContent!.trim());
     expect(text[7]).toBe('09/01/2026');
     expect(text[8]).toBe('Call before delivery');

@@ -155,6 +155,32 @@ describe('Attachments', () => {
     expect(text()).not.toContain('File not found');
   });
 
+  it('adds nothing, and says so, when the picked file is already with the job', async () => {
+    const { el, click, repo, desktop, toasts } = await render();
+    desktop.pickFile.mockResolvedValue(CONTRACT.toUpperCase()); // Windows does not tell capitals apart in a path
+    await click('Add file');
+    expect(repo.add).not.toHaveBeenCalled();
+    expect([...el.querySelectorAll('.name')].map((n) => n.textContent)).toEqual(['contract.pdf']);
+    expect(toasts).toHaveBeenCalledWith({ severity: 'info', summary: 'Already added', detail: 'contract.pdf is already with this job. Nothing was added.' });
+    expect(toasts).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the shortcut was removed, and that the file is still there', async () => {
+    const { click, toasts, confirmWith } = await render();
+    confirmWith('accept');
+    await click('Remove');
+    expect(toasts).toHaveBeenCalledWith({ severity: 'success', summary: 'Shortcut removed', detail: 'contract.pdf itself is still where it was.' });
+  });
+
+  it('says only that it could not be removed when the shortcut could not be removed', async () => {
+    const { click, repo, toasts, confirmWith } = await render();
+    repo.remove.mockRejectedValue('database is locked');
+    confirmWith('accept');
+    await click('Remove');
+    expect(toasts).toHaveBeenCalledTimes(1);
+    expect(toasts).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not remove the shortcut' }));
+  });
+
   it('removes only the shortcut, after asking', async () => {
     const { text, click, repo, desktop, confirmWith } = await render();
     const confirm = confirmWith('accept');

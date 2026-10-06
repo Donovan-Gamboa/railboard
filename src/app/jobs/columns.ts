@@ -21,9 +21,9 @@ export const BUILT_IN_COLUMNS: readonly Omit<Column, 'field'>[] = [
   { key: 'name', label: 'Name', shown: true, locked: true },
   { key: 'phone', label: 'Phone', shown: true, locked: false },
   { key: 'address', label: 'Address', shown: true, locked: false },
-  { key: 'productionDate', label: 'Production', shown: true, locked: false },
+  { key: 'productionDate', label: 'Production date', shown: true, locked: false },
   { key: 'priceCents', label: 'Price', shown: true, locked: false },
-  { key: 'signOffDate', label: 'Sign-off date', shown: false, locked: false },
+  { key: 'signOffDate', label: 'Sign off date', shown: false, locked: false },
   { key: 'notes', label: 'Notes', shown: false, locked: false },
   { key: 'days', label: 'Days in shop', shown: true, locked: true },
 ];

@@ -31,7 +31,7 @@ export class JobTable {
   protected readonly formatDate = formatDate;
   protected readonly formatPhone = formatPhone;
   protected readonly formatPrice = formatPrice;
-  protected readonly lateWeeks = LATE_AFTER_DAYS / 7;
+  protected readonly lateDays = LATE_AFTER_DAYS;
   protected readonly veryLateDays = VERY_LATE_AFTER_DAYS;
 
   /** The body template's row is untyped, so the Level lookup lives here. */

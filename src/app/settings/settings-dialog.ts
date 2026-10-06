@@ -241,7 +241,12 @@ export class SettingsDialog {
   protected async setShown(key: string, box: HTMLInputElement): Promise<void> {
     const shown = box.checked;
     // Not saved: the box goes back, so it never shows a tick the table does not have.
-    if (!(await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c))))) box.checked = !shown;
+    if (!(await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c))))) {
+      box.checked = !shown;
+      return;
+    }
+    const label = this.fields.columns().find((c) => c.key === key)?.label;
+    this.announce.set(shown ? `Now showing ${label} in the table.` : `No longer showing ${label} in the table.`);
   }
 
   protected async move(column: Column, by: -1 | 1): Promise<void> {
@@ -271,6 +276,7 @@ export class SettingsDialog {
       accept: async () => {
         if (!(await this.saveColumns([]))) return;
         this.announce.set('The table is back to the usual layout.');
+        this.messages.add({ severity: 'success', summary: 'The table is back to the usual layout', detail: 'Your own fields and what is typed in them are still here.' });
         this.focusColumnsTitle();
       },
     });
@@ -337,6 +343,7 @@ export class SettingsDialog {
     }
     this.renaming.set(null);
     this.announce.set(`Renamed to ${label}.`);
+    this.messages.add({ severity: 'success', summary: `Renamed to ${label}`, detail: 'The table and the job panel use the new name.' });
     this.focusRowButton(field, '.rename');
   }
 
@@ -386,6 +393,7 @@ export class SettingsDialog {
     await this.store.reload();
     this.desktop.log('info', `custom field removed: ${field.type}, ${this.jobsWord(used)} had a value`);
     this.announce.set(`Removed ${field.label}.`);
+    this.messages.add({ severity: 'success', summary: `Removed ${field.label}`, detail: used ? `It is gone from ${this.jobsWord(used)}. A backup was saved first.` : 'No job had anything in it.' });
     // Its row is gone: land on the heading rather than nowhere.
     this.focusColumnsTitle();
   }

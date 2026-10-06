@@ -54,6 +54,12 @@ export class Attachments {
     return this.act('Could not add the file', async (jobId) => {
       const path = await this.desktop.pickFile();
       if (!path) return;
+      // Windows does not tell capitals apart in a path.
+      const already = this.files().find((f) => f.path.toLowerCase() === path.toLowerCase());
+      if (already) {
+        this.messages.add({ severity: 'info', summary: 'Already added', detail: `${already.name} is already with this job. Nothing was added.` });
+        return;
+      }
       await this.repo.add(jobId, path);
       // Cancel on the panel does not undo this, so say it is already saved.
       this.messages.add({ severity: 'success', summary: 'File added', detail: `${nameAndFolder(path).name} is saved with this job.` });
@@ -97,7 +103,10 @@ export class Attachments {
       acceptButtonProps: { label: 'Remove', severity: 'danger' },
       rejectButtonProps: { label: 'Keep', severity: 'secondary', outlined: true },
       accept: async () => {
-        await this.act('Could not remove the shortcut', () => this.repo.remove(file.id));
+        await this.act('Could not remove the shortcut', async () => {
+          await this.repo.remove(file.id);
+          this.messages.add({ severity: 'success', summary: 'Shortcut removed', detail: `${file.name} itself is still where it was.` });
+        });
         // The Remove button left with its row. Once the question has faded out, go on to Add file.
         afterNextRender(
           () =>

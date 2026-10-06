@@ -13,6 +13,12 @@ describe('custom fields', () => {
     expect(labelProblem('COLOUR', [colour], 1)).toBeNull();
   });
 
+  it('says so when a name is over 40 characters, and takes one of exactly 40', () => {
+    expect(labelProblem('x'.repeat(40), [])).toBeNull();
+    expect(labelProblem(` ${'x'.repeat(40)} `, [])).toBeNull();
+    expect(labelProblem('x'.repeat(47), [])).toBe('That name is 47 characters long. Use 40 or fewer.');
+  });
+
   it('refuses the name of every built-in column', () => {
     for (const c of BUILT_IN_COLUMNS) {
       expect(labelProblem(c.label.toUpperCase(), []), c.label).toContain('RailBoard already has a field called');

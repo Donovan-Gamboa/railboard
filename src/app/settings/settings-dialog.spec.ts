@@ -510,6 +510,19 @@ describe('SettingsDialog', () => {
       expect(savedColumns(settingsRepo).find((c) => c.key === 'notes')).toEqual({ key: 'notes', shown: true });
     });
 
+    it('tells a screen reader what a tick or an untick did to the table', async () => {
+      const { click, fixture } = await render();
+      await click('Change columns');
+      const status = () => document.querySelector('.p-dialog [role="status"].sr-only')!.textContent;
+      const box = rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      for (const [checked, said] of [[true, 'Now showing Notes in the table.'], [false, 'No longer showing Notes in the table.']] as const) {
+        box.checked = checked;
+        box.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+        expect(status()).toContain(said);
+      }
+    });
+
     it('moves a column, keeps the cursor on the button, and says where the column is now', async () => {
       const { click, fixture, settingsRepo } = await render();
       await click('Change columns');
@@ -531,7 +544,7 @@ describe('SettingsDialog', () => {
     });
 
     it('goes back to the usual layout only after a yes, and keeps the fields', async () => {
-      const { click, fixture, settingsRepo, fieldsRepo } = await render(({ settingsRepo }) => {
+      const { click, fixture, settingsRepo, fieldsRepo, add } = await render(({ settingsRepo }) => {
         settingsRepo.all.mockResolvedValue({ columns: '[{"key":"days","shown":true},{"key":"phone","shown":false}]' });
       });
       const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
@@ -540,11 +553,13 @@ describe('SettingsDialog', () => {
       confirm.mockImplementationOnce(() => TestBed.inject(ConfirmationService));
       await click('Reset to the usual layout');
       expect(settingsRepo.set).not.toHaveBeenCalledWith('columns', expect.anything());
+      expect(add).not.toHaveBeenCalled();
       expect(confirm.mock.calls[0][0].message).toContain('Your own fields and everything typed in them stay.');
       confirm.mockImplementationOnce((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
       await click('Reset to the usual layout');
       await fixture.whenStable();
       expect(settingsRepo.set).toHaveBeenCalledWith('columns', '[]');
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'The table is back to the usual layout', detail: 'Your own fields and what is typed in them are still here.' });
       expect(order().at(-1)).toBe('days');
       expect(order()).toContain('custom:1');
       expect(fieldsRepo.remove).not.toHaveBeenCalled();
@@ -583,6 +598,7 @@ describe('SettingsDialog', () => {
       await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not save the columns' })));
       await fixture.whenStable();
       expect(rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+      expect(document.querySelector('.p-dialog [role="status"].sr-only')!.textContent).not.toContain('showing Notes');
     });
 
     it('says so, and leaves the list alone, when a change cannot be saved', async () => {
@@ -671,11 +687,32 @@ describe('SettingsDialog', () => {
       const input = document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       expect(input.getAttribute('aria-describedby')).toContain('new-field-error');
-      expect(input.maxLength).toBe(40);
+    });
+
+    it('says so when a name is over 40 characters, and never cuts what was typed', async () => {
+      const { fixture, click, fieldsRepo } = await render();
+      await click('Change columns');
+      const long = 'Colour of the top rail and the posts as agreed';
+      const said = `That name is ${long.length} characters long. Use 40 or fewer.`;
+      const input = document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!;
+      expect(input.maxLength).toBe(-1); // no limit on the box: a limit cuts the name without a word
+      typeInto('#new-field-name', long);
+      await click('Add field');
+      expect(document.querySelector('.p-dialog #new-field-error')!.textContent).toContain(said);
+      expect(input.value).toBe(long);
+      expect(fieldsRepo.add).not.toHaveBeenCalled();
+      rowButton('custom:1', 'Rename').click();
+      await fixture.whenStable();
+      expect(document.querySelector<HTMLInputElement>('.p-dialog #rename-1')!.maxLength).toBe(-1);
+      typeInto('#rename-1', long);
+      rowButton('custom:1', 'Save name').click();
+      await fixture.whenStable();
+      expect(rowOf('custom:1').textContent).toContain(said);
+      expect(fieldsRepo.rename).not.toHaveBeenCalled();
     });
 
     it('renames a field in place and puts the cursor back on Rename', async () => {
-      const { fixture, click, fieldsRepo } = await render();
+      const { fixture, click, fieldsRepo, add } = await render();
       await click('Change columns');
       rowButton('custom:1', 'Rename').click();
       await fixture.whenStable();
@@ -685,12 +722,14 @@ describe('SettingsDialog', () => {
       await fixture.whenStable();
       expect(rowOf('custom:1').textContent).toContain('RailBoard already has a field called Days in shop.');
       expect(fieldsRepo.rename).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalled();
       typeInto('#rename-1', 'Color');
       fieldsRepo.list.mockResolvedValue([{ id: 1, label: 'Color', type: 'text' }]);
       rowButton('custom:1', 'Save name').click();
       await fixture.whenStable();
       expect(fieldsRepo.rename).toHaveBeenCalledWith(1, 'Color');
       expect(rowOf('custom:1').textContent).toContain('Color');
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'Renamed to Color', detail: 'The table and the job panel use the new name.' });
       await vi.waitFor(() => expect(document.activeElement).toBe(rowButton('custom:1', 'Rename')));
     });
 
@@ -778,14 +817,15 @@ describe('SettingsDialog', () => {
       m.fieldsRepo.list.mockRejectedValue('database is locked');
       m.repo.list.mockRejectedValue('database is locked');
       await removeColour(m);
-      expect(m.add).not.toHaveBeenCalled();
+      expect(m.add).toHaveBeenCalledTimes(1);
+      expect(m.add).toHaveBeenCalledWith({ severity: 'success', summary: 'Removed Colour', detail: 'It is gone from 3 jobs. A backup was saved first.' });
       expect(order()).not.toContain('custom:1');
       expect(document.querySelector('.p-dialog [role="status"]')!.textContent).toContain('Removed Colour.');
       expect(TestBed.inject(JobsStore).loadFailed()).toBe(true); // the main window says the list may be out of date
     });
 
     it('skips the backup when no job uses the field, and says so in the question', async () => {
-      const { click, fixture, fieldsRepo, desktop } = await render();
+      const { click, fixture, fieldsRepo, desktop, add } = await render();
       const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
       await click('Change columns');
       rowButton('custom:1', 'Remove').click();
@@ -793,6 +833,7 @@ describe('SettingsDialog', () => {
       await fixture.whenStable();
       expect(confirm.mock.calls[0][0].message).toBe('No job has anything in this field.');
       expect(desktop.backup).not.toHaveBeenCalled();
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'Removed Colour', detail: 'No job had anything in it.' });
     });
   });
 });

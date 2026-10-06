@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Desktop } from '../desktop';
+import { BUILT_IN_COLUMNS } from '../jobs/columns';
 import { CustomField } from '../jobs/custom-fields';
 import { FieldsStore } from '../jobs/fields.store';
 import { DuplicateJobNumberError, JobGoneError } from '../jobs/job-db';
@@ -54,6 +55,17 @@ describe('JobPanel', () => {
       .filter((i) => i.required || i.getAttribute('aria-required') === 'true')
       .map((i) => i.id);
     expect(required).toEqual(['jobNumber', 'name', 'productionDate']);
+  });
+
+  it('calls each field what the table and the Columns list call it', async () => {
+    const { el } = await render();
+    const columnOf: Record<string, string> = { jobNumber: 'jobNumber', name: 'name', phone: 'phone', address: 'address', signOffDate: 'signOffDate', productionDate: 'productionDate', price: 'priceCents', notes: 'notes' };
+    const labelOf = (key: string) => BUILT_IN_COLUMNS.find((c) => c.key === key)!.label;
+    for (const [id, key] of Object.entries(columnOf)) {
+      expect(el.querySelector(`label[for="${id}"]`)!.firstChild!.textContent!.trim(), id).toBe(labelOf(key));
+    }
+    // Dad's own sheet says Name, Production Date and Sign Off Date.
+    expect(['name', 'productionDate', 'signOffDate'].map(labelOf)).toEqual(['Name', 'Production date', 'Sign off date']);
   });
 
   it('lets you leave without asking when nothing changed', async () => {

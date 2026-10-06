@@ -28,7 +28,7 @@ function section(level: Level, jobs: JobRow[], compact: boolean): object[] {
     margin: [0, 10, 0, 6],
   };
   if (!jobs.length) return [band, { text: 'None.', color: MUTED }];
-  const titles = ['Job #', 'Customer', 'Address', 'Production date', 'Days in shop', ...(compact ? [] : ['Notes'])];
+  const titles = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', ...(compact ? [] : ['Notes'])];
   const rows = jobs.map((j) => [
     j.jobNumber,
     j.name,
