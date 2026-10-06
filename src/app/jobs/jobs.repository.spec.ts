@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Desktop } from '../desktop';
-import { DB_LOADER, JobsRepository, SqlDb } from './jobs.repository';
+import { DB_LOADER, JobsRepository, SqlDb, openOnce } from './jobs.repository';
 import { DuplicateJobNumberError, JobGoneError } from './job-db';
 
 const draft = {
@@ -79,5 +79,15 @@ describe('JobsRepository', () => {
     await expect(fresh.list()).resolves.toBeDefined();
     await fresh.list();
     expect(loader).toHaveBeenCalledTimes(2); // once failed, once worked, then kept
+  });
+});
+
+describe('openOnce', () => {
+  it('does not open the database a second time in the same run: after a failed first try the update steps would be skipped', async () => {
+    const load = vi.fn<() => Promise<string>>().mockRejectedValueOnce('while executing migration 2').mockResolvedValue('opened');
+    const open = openOnce(load);
+    await expect(open()).rejects.toBe('while executing migration 2');
+    await expect(open()).rejects.toBe('while executing migration 2');
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

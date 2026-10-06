@@ -17,6 +17,7 @@ import { FieldsStore } from './jobs/fields.store';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { formatDate } from './jobs/format';
 import { Job } from './jobs/job';
+import { DB_LOADER } from './jobs/jobs.repository';
 import { JobsStore } from './jobs/jobs.store';
 import { buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
@@ -46,6 +47,7 @@ export class App implements OnInit {
   protected readonly store = inject(JobsStore);
   private readonly messages = inject(MessageService);
   private readonly desktop = inject(Desktop);
+  private readonly openDb = inject(DB_LOADER);
   protected readonly settings = inject(SettingsStore);
   protected readonly fields = inject(FieldsStore);
   private readonly pendingTasks = inject(PendingTasks);
@@ -133,7 +135,10 @@ export class App implements OnInit {
           return;
         }
       } catch (e) {
-        this.messages.add(errorToast('Could not check the jobs file', e));
+        // Not checked is not "fine": opening a file that is missing would quietly start an empty one.
+        this.desktop.log('error', `Could not check the jobs file: ${e}`);
+        this.dbProblem.set({ state: 'unchecked', latestBackup: null });
+        return;
       }
       await this.start();
     });
@@ -146,6 +151,14 @@ export class App implements OnInit {
       await this.desktop.backupBeforeUpdate(`railboard-${today}-before-update.db`);
       await this.desktop.backup(`railboard-${today}.db`);
     });
+    try {
+      await this.openDb();
+    } catch (e) {
+      // One screen, not three messages over buttons that cannot work: the file is not tried again in this run.
+      this.desktop.log('error', `Could not open the jobs file: ${e}`);
+      this.dbProblem.set({ state: 'unopened', latestBackup: null });
+      return;
+    }
     await this.run('Could not load your settings', () => this.settings.load());
     await this.run('Could not load your fields', () => this.fields.load());
     await this.run('Could not load jobs', () => this.store.load());
@@ -158,6 +171,7 @@ export class App implements OnInit {
       const date = await this.desktop.restoreLatestBackup(fileStamp(new Date()));
       this.dbProblem.set(null);
       await this.start();
+      if (this.dbProblem()) return;
       await this.run('Could not save the restore note', () => this.settings.setRestoredFrom(date));
     } catch (e) {
       this.messages.add(errorToast('Could not restore the backup', e));

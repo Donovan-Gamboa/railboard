@@ -7,8 +7,11 @@ import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
 /** The only place that talks to Tauri window/OS APIs, so components stay testable without Tauri. */
 export interface DatabaseStatus {
-  /** new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. busy = it is there but can't be read right now. */
-  state: 'ok' | 'new' | 'missing' | 'damaged' | 'busy';
+  /**
+   * new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. busy = it is there but can't be read right now.
+   * unchecked = the check itself failed, unopened = the check passed but the file did not open; both set by the app, never sent by the Rust side.
+   */
+  state: 'ok' | 'new' | 'missing' | 'damaged' | 'busy' | 'unchecked' | 'unopened';
   /** Date (YYYY-MM-DD) of the newest backup that opens, when the jobs file doesn't. */
   latestBackup: string | null;
 }

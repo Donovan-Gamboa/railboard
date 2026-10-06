@@ -8,7 +8,7 @@ import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
 import { CustomField } from './jobs/custom-fields';
 import { CustomFieldsRepository } from './jobs/custom-fields.repository';
-import { JobsRepository } from './jobs/jobs.repository';
+import { DB_LOADER, JobsRepository, SqlDb } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 import { ReportPdf } from './report/report-pdf';
 import { SettingsRepository } from './settings/settings.repository';
@@ -19,7 +19,7 @@ describe('App', () => {
       makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
       makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
     ],
-    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo'] }) => void = () => {},
+    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo']; openDb: Mocks['openDb'] }) => void = () => {},
   ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
@@ -47,11 +47,13 @@ describe('App', () => {
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []) };
     const pdf = { render: vi.fn(async (_doc: Record<string, unknown>) => new Uint8Array([0x25, 0x50, 0x44, 0x46])) };
-    arrange({ desktop, repo, settingsRepo, fieldsRepo });
+    const openDb = vi.fn(async () => ({}) as SqlDb);
+    arrange({ desktop, repo, settingsRepo, fieldsRepo, openDb });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         { provide: JobsRepository, useValue: repo },
+        { provide: DB_LOADER, useValue: openDb },
         { provide: Desktop, useValue: desktop },
         { provide: SettingsRepository, useValue: settingsRepo },
         { provide: CustomFieldsRepository, useValue: fieldsRepo },
@@ -61,7 +63,7 @@ describe('App', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, fieldsRepo, pdf, canClose: () => canClose() };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, fieldsRepo, pdf, openDb, canClose: () => canClose() };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
@@ -617,10 +619,40 @@ describe('App', () => {
       expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     });
 
-    it('opens normally when the check itself fails, and says so', async () => {
-      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockRejectedValue('no such command'));
-      expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
-      await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not check the jobs file'));
+    it('opens nothing when the check itself fails: a file that was not checked is not taken for a good one', async () => {
+      const { el, repo, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockRejectedValue('no such command'));
+      expect(text(el)).toContain("RailBoard can't open your jobs");
+      expect(text(el)).toContain('RailBoard could not check the jobs file, so it did not open it. Nothing in it was changed.');
+      expect(text(el)).toContain("Close RailBoard and open it again. If it still won't open, call Donovan.");
+      expect(restoreButton(el)).toBeUndefined();
+      expect(repo.list).not.toHaveBeenCalled();
+      expect(desktop.backup).not.toHaveBeenCalled();
+      expect(desktop.backupBeforeUpdate).not.toHaveBeenCalled();
+      expect(desktop.log).toHaveBeenCalledWith('error', 'Could not check the jobs file: no such command');
+    });
+
+    it('shows one screen when the jobs file does not open, and reads nothing from it', async () => {
+      const { el, repo, desktop, settingsRepo, fieldsRepo } = await render(undefined, ({ openDb }) => openDb.mockRejectedValue('while executing migration 2: disk full'));
+      expect(text(el)).toContain("RailBoard can't open your jobs");
+      expect(text(el)).toContain('The jobs file is there, but RailBoard could not open it.');
+      expect(text(el)).toContain("Close RailBoard and open it again. If it still won't open, call Donovan.");
+      expect(restoreButton(el)).toBeUndefined();
+      expect(desktop.backup).toHaveBeenCalled(); // the copy comes before the file is opened
+      expect(settingsRepo.all).not.toHaveBeenCalled();
+      expect(fieldsRepo.list).not.toHaveBeenCalled();
+      expect(repo.list).not.toHaveBeenCalled();
+      expect(document.querySelector('.p-toast-summary')).toBeNull();
+      expect(desktop.log).toHaveBeenCalledWith('error', 'Could not open the jobs file: while executing migration 2: disk full');
+    });
+
+    it('writes no restore note when the restored file does not open', async () => {
+      const { el, settingsRepo } = await render(undefined, (mocks) => {
+        damaged(mocks);
+        mocks.openDb.mockRejectedValue('database is locked');
+      });
+      restoreButton(el)!.click();
+      await vi.waitFor(() => expect(text(el)).toContain('The jobs file is there, but RailBoard could not open it.'));
+      expect(settingsRepo.set).not.toHaveBeenCalled();
     });
   });
 

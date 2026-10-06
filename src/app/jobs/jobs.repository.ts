@@ -22,9 +22,18 @@ function keepUnlessFailed<T>(make: () => Promise<T>): () => Promise<T> {
     }));
 }
 
+/**
+ * Keeps the first try, failed or not. The plugin takes the update steps (migrations) off its list before it
+ * runs them, so a second Database.load after a failed first one would open the file with the steps skipped.
+ */
+export function openOnce<T>(make: () => Promise<T>): () => Promise<T> {
+  let kept: Promise<T> | undefined;
+  return () => (kept ??= make());
+}
+
 export const DB_LOADER = new InjectionToken<() => Promise<SqlDb>>('DB_LOADER', {
   providedIn: 'root',
-  factory: () => keepUnlessFailed(() => Database.load(DB_URL)),
+  factory: () => openOnce(() => Database.load(DB_URL)),
 });
 
 const PLACEHOLDERS = DRAFT_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');

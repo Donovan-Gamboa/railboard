@@ -1,5 +1,6 @@
 mod backup;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_sql::{Migration, MigrationKind};
@@ -153,6 +154,7 @@ async fn save_report(app: tauri::AppHandle, file_name: String, bytes: Vec<u8>) -
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  say_when_the_start_panics();
   tauri::Builder::default()
     // A second start brings this window forward instead: two windows on one jobs file would show stale lists.
     .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -171,22 +173,65 @@ pub fn run() {
     )
     .invoke_handler(tauri::generate_handler![backup_database, backup_before_update, database_status, restore_latest_backup, paths_exist, save_report])
     .setup(|app| {
+      STARTED.store(true, Ordering::Relaxed);
       log::info!("RailBoard {} started", app.package_info().version);
       Ok(())
     })
     .run(tauri::generate_context!())
-    .expect("error while building tauri application");
+    .unwrap_or_else(|e| {
+      show_start_failed(&e.to_string());
+      std::process::exit(1);
+    });
+}
+
+/// Set once the window exists. Until then a failure has nowhere to show itself.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// No window and no console in a release build: without this box a double-click on the icon does nothing at all.
+fn show_start_failed(error: &str) {
+  rfd::MessageDialog::new()
+    .set_level(rfd::MessageLevel::Error)
+    .set_title("RailBoard")
+    .set_description(start_failed_text(error))
+    .show();
+}
+
+/// Tauri panics, not returns, when the window cannot be made (no WebView2, for one), so the box hangs on the panic too.
+fn say_when_the_start_panics() {
+  let usual = std::panic::take_hook();
+  std::panic::set_hook(Box::new(move |info| {
+    usual(info);
+    if STARTED.load(Ordering::Relaxed) {
+      return;
+    }
+    let payload = info.payload();
+    let reason = payload.downcast_ref::<String>().map(String::as_str).or_else(|| payload.downcast_ref::<&str>().copied());
+    show_start_failed(reason.unwrap_or("no reason given"));
+  }));
+}
+
+/// Nothing has opened the jobs file by the time the start can fail, so "not changed" is true.
+fn start_failed_text(error: &str) -> String {
+  format!("RailBoard could not start. Your jobs were not changed.\n\nClose this message and open RailBoard again. If it still does not start, call Donovan.\n\nDetails: {error}")
 }
 
 #[cfg(test)]
 mod tests {
-  use super::{paths_exist, write_report};
+  use super::{paths_exist, start_failed_text, write_report};
   use sqlx::{Connection, SqliteConnection};
 
   fn reports_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("railboard-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
+  }
+
+  #[test]
+  fn a_failed_start_says_what_to_do_and_keeps_the_reason_for_donovan() {
+    let text = start_failed_text("failed to create webview");
+    assert!(text.starts_with("RailBoard could not start. Your jobs were not changed."));
+    assert!(text.contains("open RailBoard again. If it still does not start, call Donovan."));
+    assert!(text.ends_with("Details: failed to create webview"));
   }
 
   #[test]
