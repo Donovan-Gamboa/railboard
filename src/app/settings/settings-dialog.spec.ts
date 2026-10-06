@@ -522,6 +522,25 @@ describe('SettingsDialog', () => {
       expect(logged(desktop)).not.toContain('Gate code');
     });
 
+    it('adds the field once when Add field is clicked twice, with one message and no error', async () => {
+      const { click, fixture, fieldsRepo, add } = await render();
+      await click('Change columns');
+      typeInto('#new-field-name', 'Gate code');
+      await fixture.whenStable();
+      const button = [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes('Add field'))!;
+      button.click();
+      button.click(); // while the first is still being saved
+      await fixture.whenStable();
+      expect(fieldsRepo.add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: 'Added Gate code' }));
+
+      typeInto('#new-field-name', 'Paid');
+      await fixture.whenStable();
+      await click('Add field'); // and the button works again afterwards
+      expect(fieldsRepo.add).toHaveBeenLastCalledWith('Paid', 'text');
+    });
+
     it('refuses a name that is empty, already used or built in, and says why', async () => {
       const { click, fieldsRepo } = await render();
       await click('Change columns');

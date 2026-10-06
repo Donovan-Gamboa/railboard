@@ -377,6 +377,20 @@ describe('App', () => {
     expect(back.life).toBeUndefined(); // no Undo button on it, so the usual time
   });
 
+  it('marks one job done when a second click lands on the next Done box while the first is still being saved', async () => {
+    const { fixture, el, repo } = await render();
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    let saved!: () => void;
+    repo.setDone.mockImplementation(() => new Promise<void>((resolve) => (saved = resolve)));
+    const boxes = el.querySelectorAll<HTMLInputElement>('input.done-box');
+    boxes[0].click();
+    boxes[1].click(); // the job that slides under the pointer
+    saved();
+    await fixture.whenStable();
+    expect(repo.setDone).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
   it('treats the floating panel as a drawer on a narrow window', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     const now = vi.spyOn(performance, 'now');

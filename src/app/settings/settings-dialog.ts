@@ -267,8 +267,10 @@ export class SettingsDialog {
   protected readonly newLabel = signal('');
   protected readonly newType = signal<FieldType>('text');
   protected readonly addError = signal('');
+  protected readonly adding = signal(false);
 
   protected async addField(): Promise<void> {
+    if (this.adding()) return; // a second click would add the same name again, and the database refuses it
     const label = this.newLabel().trim();
     this.addError.set(labelProblem(label, this.fields.fields()) ?? '');
     if (this.addError()) {
@@ -276,11 +278,14 @@ export class SettingsDialog {
       return;
     }
     const type = this.newType();
+    this.adding.set(true);
     try {
       await this.fields.add(label, type);
     } catch (e) {
       this.messages.add(errorToast('Could not add the field', e, false));
       return;
+    } finally {
+      this.adding.set(false);
     }
     // The kind only: a field's name can be a customer's.
     this.desktop.log('info', `custom field added: ${type}`);

@@ -114,7 +114,7 @@
           }
         </fieldset>
         <p class="hint">The kind cannot be changed later. A new field shows on every job's panel at once; tick it above to see it in the table.</p>
-        <p-button label="Add field" icon="pi pi-plus" [outlined]="true" (onClick)="addField()" />
+        <p-button label="Add field" icon="pi pi-plus" [outlined]="true" [loading]="adding()" (onClick)="addField()" />
       </section>
       <p class="sr-only" role="status">{{ announce() }}</p>
       <div class="actions">
