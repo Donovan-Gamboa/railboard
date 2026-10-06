@@ -5,6 +5,13 @@ import { DB_LOADER } from './jobs.repository';
 /** The JSON path of one field's value: $."<id>". The id is bound, never pasted into the SQL. */
 const PATH = `'$."' || $1 || '"'`;
 
+/** remove() took the values out of every job, then could not delete the field itself. */
+export class FieldHalfRemovedError extends Error {
+  constructor(cause: unknown) {
+    super('The field is still listed, but its values are removed', { cause });
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class CustomFieldsRepository {
   private readonly db = inject(DB_LOADER);
@@ -34,6 +41,10 @@ export class CustomFieldsRepository {
   async remove(id: number): Promise<void> {
     const db = await this.db();
     await db.execute(`UPDATE jobs SET custom = json_remove(custom, ${PATH}) WHERE json_valid(custom)`, [String(id)]);
-    await db.execute('DELETE FROM custom_fields WHERE id = $1', [id]);
+    try {
+      await db.execute('DELETE FROM custom_fields WHERE id = $1', [id]);
+    } catch (e) {
+      throw new FieldHalfRemovedError(e);
+    }
   }
 }

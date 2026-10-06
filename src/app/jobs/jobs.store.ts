@@ -60,7 +60,8 @@ export class JobsStore {
     await this.reload();
   }
 
-  private async reload(): Promise<void> {
+  /** Reads the jobs again after a change made elsewhere. Never fails: loadFailed says the list is out of date. */
+  async reload(): Promise<void> {
     try {
       await this.load();
     } catch (e) {

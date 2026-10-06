@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CustomFieldsRepository } from './custom-fields.repository';
+import { CustomFieldsRepository, FieldHalfRemovedError } from './custom-fields.repository';
 import { DB_LOADER, SqlDb } from './jobs.repository';
 
 describe('CustomFieldsRepository', () => {
@@ -28,6 +28,16 @@ describe('CustomFieldsRepository', () => {
     expect(calls[0][0]).toMatch(/^UPDATE jobs SET custom = json_remove\(custom,/);
     expect(calls[0][1]).toEqual(['7']);
     expect(calls[1]).toEqual(['DELETE FROM custom_fields WHERE id = $1', [7]]);
+  });
+
+  it('says which step of a removal failed: only a failed second step leaves the values gone and the field listed', async () => {
+    const { db, repo } = setup();
+    db.execute.mockRejectedValueOnce('database is locked');
+    await expect(repo.remove(7)).rejects.toBe('database is locked');
+    db.execute.mockResolvedValueOnce({}).mockRejectedValueOnce('disk full');
+    const failure = await repo.remove(7).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(FieldHalfRemovedError);
+    expect((failure as FieldHalfRemovedError).cause).toBe('disk full');
   });
 
   it('steps over a job whose custom values cannot be read, so one damaged job does not block removing a field', async () => {

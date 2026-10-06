@@ -38,6 +38,7 @@ export class FieldsStore {
 
   async remove(id: number): Promise<void> {
     await this.repo.remove(id);
-    await this.load();
+    // Not read again: a re-read that fails would report a removal that worked as failed.
+    this.fields.update((fields) => fields.filter((f) => f.id !== id));
   }
 }

@@ -7,6 +7,7 @@ import { Desktop } from '../desktop';
 import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJobsFile } from '../import/old-jobs';
 import { Column, customKey, moveColumn, toChoices } from '../jobs/columns';
 import { CustomField, FIELD_TYPES, FieldType, labelProblem } from '../jobs/custom-fields';
+import { FieldHalfRemovedError } from '../jobs/custom-fields.repository';
 import { todayIso } from '../jobs/dates';
 import { FieldsStore } from '../jobs/fields.store';
 import { JobsStore } from '../jobs/jobs.store';
@@ -14,6 +15,9 @@ import { errorToast } from '../toasts';
 import { SettingsStore, TEXT_SIZES, TextSize } from './settings.store';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Says what is already gone, what to press, and where the copy from just before is. No "try again": Remove is the retry. */
+const HALF_REMOVED =
+  'It is still listed, but what was typed in it has been removed from every job. Press Remove again to finish. A backup from just before is in Documents\\RailBoard Backups.';
 
 interface Preview extends ImportPreview {
   fileName: string;
@@ -335,11 +339,17 @@ export class SettingsDialog {
     }
     try {
       await this.fields.remove(field.id);
-      await this.store.load();
     } catch (e) {
-      this.messages.add(errorToast('Could not remove the field', e, false));
+      // Half-way on a field no job used lost nothing, and no backup was made: the plain message is the true one.
+      if (e instanceof FieldHalfRemovedError && used) {
+        await this.store.reload();
+        this.messages.add({ ...errorToast('Could not finish removing the field', e.cause, false), detail: HALF_REMOVED });
+      } else {
+        this.messages.add(errorToast('Could not remove the field', e, false));
+      }
       return;
     }
+    await this.store.reload();
     this.desktop.log('info', `custom field removed: ${field.type}, ${this.jobsWord(used)} had a value`);
     this.announce.set(`Removed ${field.label}.`);
     // Its row is gone: land on the heading rather than nowhere.

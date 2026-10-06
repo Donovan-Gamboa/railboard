@@ -5,7 +5,7 @@ import { Desktop } from '../desktop';
 import { ImportJob } from '../import/old-jobs';
 import { ColumnChoice } from '../jobs/columns';
 import { CustomField, FieldType } from '../jobs/custom-fields';
-import { CustomFieldsRepository } from '../jobs/custom-fields.repository';
+import { CustomFieldsRepository, FieldHalfRemovedError } from '../jobs/custom-fields.repository';
 import { FieldsStore } from '../jobs/fields.store';
 import { JobsRepository } from '../jobs/jobs.repository';
 import { JobsStore } from '../jobs/jobs.store';
@@ -533,6 +533,48 @@ describe('SettingsDialog', () => {
       await fixture.whenStable();
       expect(fieldsRepo.remove).not.toHaveBeenCalled();
       expect(order()).toContain('custom:1');
+    });
+
+    const removeColour = async (m: Mocks) => {
+      vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
+      await m.click('Change columns');
+      rowButton('custom:1', 'Remove').click();
+      await vi.waitFor(() => expect(m.fieldsRepo.remove).toHaveBeenCalledWith(1));
+      await m.fixture.whenStable();
+    };
+
+    it('says the values are already gone, and how to finish, when removing the field stops half-way', async () => {
+      const m = await render(({ fieldsRepo }) => {
+        fieldsRepo.countUsed.mockResolvedValue(3);
+        fieldsRepo.remove.mockRejectedValue(new FieldHalfRemovedError('database is locked'));
+      });
+      await removeColour(m);
+      expect(m.add).toHaveBeenCalledWith({
+        severity: 'error',
+        summary: 'Could not finish removing the field',
+        detail: 'It is still listed, but what was typed in it has been removed from every job. Press Remove again to finish. A backup from just before is in Documents\\RailBoard Backups.',
+        sticky: true,
+        data: { details: 'database is locked', logDetails: false },
+      });
+      expect(m.repo.list).toHaveBeenCalledTimes(2); // the jobs are read again: their values are gone
+      expect(order()).toContain('custom:1');
+    });
+
+    it('says only "could not remove" when it stops half-way on a field no job used: nothing was lost', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.remove.mockRejectedValue(new FieldHalfRemovedError('database is locked')));
+      await removeColour(m);
+      expect(m.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not remove the field', detail: 'Try again. If it keeps happening, call Donovan.' }));
+    });
+
+    it('says the field was removed when it was, even if nothing can be read again afterwards', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.countUsed.mockResolvedValue(3));
+      m.fieldsRepo.list.mockRejectedValue('database is locked');
+      m.repo.list.mockRejectedValue('database is locked');
+      await removeColour(m);
+      expect(m.add).not.toHaveBeenCalled();
+      expect(order()).not.toContain('custom:1');
+      expect(document.querySelector('.p-dialog [role="status"]')!.textContent).toContain('Removed Colour.');
+      expect(TestBed.inject(JobsStore).loadFailed()).toBe(true); // the main window says the list may be out of date
     });
 
     it('skips the backup when no job uses the field, and says so in the question', async () => {
