@@ -214,10 +214,10 @@ export class App implements OnInit {
     if (!(await this.canLeavePanel())) return;
     this.editing.set({ job });
     this.openedAt = performance.now();
-    // As a drawer the table goes inert, which would drop focus to the page: start at the panel's title.
-    if (this.floating()) {
-      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#panel-title')?.focus(), { injector: this.injector });
-    }
+    // A new job starts with the cursor in Job #. An existing one opened as a drawer makes the table inert,
+    // which would drop focus to the page: start at the panel's title.
+    const first = job === null ? '#jobNumber' : this.floating() ? '#panel-title' : null;
+    if (first) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(first)?.focus(), { injector: this.injector });
   }
 
   /** A click beside the drawer means Cancel, but not the second half of the double-click that opened it (spec §4). */

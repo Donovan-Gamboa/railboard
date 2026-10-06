@@ -415,6 +415,26 @@ describe('App', () => {
     }
   });
 
+  it('puts the cursor in Job # when Add Job is clicked, beside the table and as a drawer', async () => {
+    const { fixture, el } = await render();
+    const addJob = el.querySelector('.topbar button') as HTMLButtonElement;
+    addJob.focus();
+    addJob.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('#jobNumber'));
+    TestBed.resetTestingModule();
+
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const drawer = await render();
+      (drawer.el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await drawer.fixture.whenStable();
+      expect(document.activeElement).toBe(drawer.el.querySelector('#jobNumber'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('replaces the "marked done" message when Undo is clicked', async () => {
     const { fixture, el } = await render();
     const row = [...el.querySelectorAll('tr.job-row')].find((r) => r.textContent!.includes('Bob'))!;
