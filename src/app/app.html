@@ -11,7 +11,7 @@
 
 @if (dbProblem(); as problem) {
 <main class="problem" aria-labelledby="problem-title">
-  <h2 id="problem-title">RailBoard can't open your jobs</h2>
+  <h2 id="problem-title" tabindex="-1">RailBoard can't open your jobs</h2>
   @if (problem.state === 'busy') {
     <p>The jobs file is there, but RailBoard can't read it right now. Another program may be using it.</p>
     <p>Close RailBoard, wait a minute, then open it again. If it still won't open, call Donovan.</p>
@@ -127,5 +127,5 @@
     }
   </ng-template>
 </p-toast>
-<p-confirmdialog />
+<p-confirmdialog (onHide)="questionClosed()" />
 <app-settings-dialog [(visible)]="settingsOpen" (closed)="onSettingsClosed()" />

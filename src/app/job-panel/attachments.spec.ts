@@ -169,6 +169,15 @@ describe('Attachments', () => {
     expect(desktop.openFile).not.toHaveBeenCalled();
   });
 
+  it('moves the cursor to Add file when the shortcut it was on is removed', async () => {
+    const { fixture, button, confirmWith } = await render();
+    confirmWith('accept');
+    button('Remove')!.focus();
+    button('Remove')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('Add file'));
+  });
+
   it('keeps the shortcut when Dad answers Keep', async () => {
     const { click, repo, confirmWith } = await render();
     confirmWith('reject');

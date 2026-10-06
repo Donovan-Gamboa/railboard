@@ -120,6 +120,28 @@ describe('JobPanel', () => {
     });
   });
 
+  it('gives the cursor back to Save when the save failed', async () => {
+    const { el } = await render();
+    const save = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Save'))!;
+    store.save.mockImplementation(async () => {
+      await vi.waitFor(() => expect(save.disabled).toBe(true)); // a busy button is switched off,
+      // and a real window then drops the cursor. jsdom ignores blur() on a button that is switched off, so drop it from a field.
+      const field = el.querySelector<HTMLElement>('input:not([disabled])')!;
+      field.focus();
+      field.blur();
+      expect(document.activeElement).toBe(document.body);
+      throw 'database is locked';
+    });
+    save.focus();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await vi.waitFor(() => expect(store.save.mock.settledResults[0]?.type).toBe('rejected'));
+    expect(store.save.mock.settledResults[0].value).toBe('database is locked');
+    await vi.waitFor(() => {
+      expect(save.disabled).toBe(false);
+      expect(document.activeElement).toBe(save);
+    });
+  });
+
   it('does not save when required fields are blank', async () => {
     const { fixture, el } = await render(makeJob({ name: '' }));
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));

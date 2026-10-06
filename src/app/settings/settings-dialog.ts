@@ -3,7 +3,9 @@ import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { BusyFocus } from '../busy-focus';
 import { Desktop } from '../desktop';
+import { focusAfterDialog } from '../dialog-focus';
 import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJobsFile } from '../import/old-jobs';
 import { Column, customKey, moveColumn, toChoices } from '../jobs/columns';
 import { CustomField, FIELD_TYPES, FieldType, labelProblem } from '../jobs/custom-fields';
@@ -28,7 +30,7 @@ interface Preview extends ImportPreview {
 
 @Component({
   selector: 'app-settings-dialog',
-  imports: [ButtonModule, DialogModule, InputTextModule],
+  imports: [BusyFocus, ButtonModule, DialogModule, InputTextModule],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.css',
 })
@@ -256,7 +258,7 @@ export class SettingsDialog {
       accept: async () => {
         if (!(await this.saveColumns([]))) return;
         this.announce.set('The table is back to the usual layout.');
-        afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+        this.focusColumnsTitle();
       },
     });
   }
@@ -367,7 +369,12 @@ export class SettingsDialog {
     this.desktop.log('info', `custom field removed: ${field.type}, ${this.jobsWord(used)} had a value`);
     this.announce.set(`Removed ${field.label}.`);
     // Its row is gone: land on the heading rather than nowhere.
-    afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+    this.focusColumnsTitle();
+  }
+
+  /** After a question was answered Yes: the question may still be fading out, and would take the cursor back. */
+  private focusColumnsTitle(): void {
+    afterNextRender(() => focusAfterDialog(() => document.getElementById('columns-title')?.focus()), { injector: this.injector });
   }
 
   protected onHide(): void {

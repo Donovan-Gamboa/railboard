@@ -1,7 +1,8 @@
-import { Component, PendingTasks, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, PendingTasks, afterNextRender, effect, inject, input, signal, untracked } from '@angular/core';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { Desktop } from '../desktop';
+import { focusAfterDialog, focusLost } from '../dialog-focus';
 import { errorToast } from '../toasts';
 import { Attachment, AttachmentsRepository } from './attachments.repository';
 
@@ -34,6 +35,8 @@ export class Attachments {
   private readonly confirmation = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly files = signal<AttachmentRow[]>([]);
   /** True while the list on screen is empty because it could not be read, not because the job has no files. */
@@ -93,7 +96,17 @@ export class Attachments {
       icon: 'pi pi-times',
       acceptButtonProps: { label: 'Remove', severity: 'danger' },
       rejectButtonProps: { label: 'Keep', severity: 'secondary', outlined: true },
-      accept: () => this.act('Could not remove the shortcut', () => this.repo.remove(file.id)),
+      accept: async () => {
+        await this.act('Could not remove the shortcut', () => this.repo.remove(file.id));
+        // The Remove button left with its row. Once the question has faded out, go on to Add file.
+        afterNextRender(
+          () =>
+            focusAfterDialog(() => {
+              if (focusLost()) this.host.nativeElement.querySelector<HTMLElement>('.add-file button')?.focus();
+            }),
+          { injector: this.injector },
+        );
+      },
     });
   }
 

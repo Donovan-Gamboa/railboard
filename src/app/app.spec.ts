@@ -45,7 +45,7 @@ describe('App', () => {
       showInFolder: vi.fn(async (_path: string) => {}),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
-    const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []) };
+    const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []), countUsed: vi.fn(async (_id: number) => 0) };
     const pdf = { render: vi.fn(async (_doc: Record<string, unknown>) => new Uint8Array([0x25, 0x50, 0x44, 0x46])) };
     const openDb = vi.fn(async () => ({}) as SqlDb);
     arrange({ desktop, repo, settingsRepo, fieldsRepo, openDb });
@@ -531,6 +531,116 @@ describe('App', () => {
     await fixture.whenStable();
     expect(document.querySelector('.p-confirmdialog')).not.toBeNull();
     expect(document.querySelector('.p-dialog')?.textContent ?? '').not.toContain('Bring in jobs');
+  });
+
+  describe('the cursor after a question, a message or a busy button', () => {
+    const masksLeft = (count: number) => vi.waitFor(() => expect(document.querySelectorAll('.p-dialog-mask')).toHaveLength(count), { timeout: 2000 });
+    const answer = (which: 'accept' | 'reject') => {
+      const button = document.querySelector(`.p-confirmdialog-${which}-button`) as HTMLButtonElement;
+      button.focus(); // as in a real window
+      button.click();
+    };
+    const button = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes(label))!;
+    const press = async (fixture: Mocks['fixture'], b: HTMLButtonElement) => {
+      b.focus();
+      b.click();
+      await fixture.whenStable();
+    };
+
+    it('goes back to Delete after Keep, after Escape, and after a delete that failed', async () => {
+      const { fixture, el, repo } = await render();
+      (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      const del = el.querySelector('app-job-panel .delete button') as HTMLButtonElement;
+
+      await press(fixture, del);
+      answer('reject');
+      await masksLeft(0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(del));
+
+      await press(fixture, del);
+      (document.activeElement as HTMLElement).blur(); // the dialog has focus in a real window
+      document.querySelector('.p-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await masksLeft(0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(del));
+
+      repo.remove.mockRejectedValue('database is locked');
+      await press(fixture, del);
+      answer('accept');
+      await masksLeft(0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(del));
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+    });
+
+    it('goes back to the button that asked in Settings, and to the heading after Reset', async () => {
+      const { fixture, el } = await render(undefined, ({ fieldsRepo }) => fieldsRepo.list.mockResolvedValue([{ id: 1, label: 'Colour', type: 'text' }]));
+      button(el, 'Settings').click();
+      await fixture.whenStable();
+      button(document, 'Change columns').click();
+      await fixture.whenStable();
+
+      const reset = button(document, 'Reset to the usual layout');
+      await press(fixture, reset);
+      answer('reject');
+      await masksLeft(1);
+      await vi.waitFor(() => expect(document.activeElement).toBe(reset));
+
+      const remove = document.querySelector('li[data-column="custom:1"] .remove button') as HTMLButtonElement;
+      await press(fixture, remove);
+      await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-reject-button')).not.toBeNull());
+      answer('reject');
+      await masksLeft(1);
+      await vi.waitFor(() => expect(document.activeElement).toBe(remove));
+
+      await press(fixture, reset);
+      answer('accept');
+      await masksLeft(1);
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
+    });
+
+    it('goes to the job that Undo brought back', async () => {
+      const { fixture, el, repo } = await render();
+      const alice = makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' });
+      const bob = makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' });
+      repo.list.mockResolvedValue([alice]);
+      (el.querySelector('tr.job-row[data-job="J2"] input.done-box') as HTMLInputElement).click();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(button(el.querySelector('.p-toast')!, 'Undo')).toBeTruthy());
+
+      repo.list.mockResolvedValue([alice, bob]);
+      await press(fixture, button(el.querySelector('.p-toast')!, 'Undo'));
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('tr.job-row[data-job="J2"] input.done-box')), { timeout: 2000 });
+    });
+
+    it('goes to the search box after Dismiss on the restored line', async () => {
+      const { fixture, el } = await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ restoredFrom: '2026-09-28' }));
+      await press(fixture, button(el.querySelector('.restored')!, 'Dismiss'));
+      expect(el.querySelector('.restored')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('input[type="search"]'));
+    });
+
+    it("starts on the heading of the can't-open screen, and goes back to Restore when it fails", async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' }));
+      expect(document.activeElement).toBe(el.querySelector('#problem-title'));
+
+      const restore = button(el, 'Restore the backup');
+      desktop.restoreLatestBackup.mockImplementation(async () => {
+        await vi.waitFor(() => expect(restore.disabled).toBe(true)); // a busy button is switched off,
+        // and a real window then drops the cursor. jsdom ignores blur() on a button that is switched off, so drop it from the heading.
+        const heading = el.querySelector<HTMLElement>('#problem-title')!;
+        heading.focus();
+        heading.blur();
+        expect(document.activeElement).toBe(document.body);
+        throw 'the backup is locked';
+      });
+      await press(fixture, restore);
+      await vi.waitFor(() => expect(desktop.restoreLatestBackup.mock.settledResults[0]?.type).toBe('rejected'));
+      expect(desktop.restoreLatestBackup.mock.settledResults[0].value).toBe('the backup is locked');
+      await vi.waitFor(() => {
+        expect(restore.disabled).toBe(false);
+        expect(document.activeElement).toBe(restore);
+      });
+    });
   });
 
   describe('Ctrl+F while the panel floats over the table', () => {

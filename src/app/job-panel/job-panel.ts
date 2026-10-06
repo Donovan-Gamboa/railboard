@@ -7,6 +7,7 @@ import { DatePickerModule } from '@openng/optimus-ui/datepicker';
 import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { BusyFocus } from '../busy-focus';
 import { Desktop } from '../desktop';
 import { focusAfterDialog } from '../dialog-focus';
 import { CustomField } from '../jobs/custom-fields';
@@ -24,7 +25,7 @@ type DateField = 'signOffDate' | 'productionDate';
 
 @Component({
   selector: 'app-job-panel',
-  imports: [ReactiveFormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule, Attachments],
+  imports: [ReactiveFormsModule, BusyFocus, ButtonModule, CheckboxModule, DatePickerModule, InputNumberModule, InputTextModule, TextareaModule, Attachments],
   templateUrl: './job-panel.html',
   styleUrl: './job-panel.css',
   host: { '(keydown.escape)': 'onEscape($event)' },

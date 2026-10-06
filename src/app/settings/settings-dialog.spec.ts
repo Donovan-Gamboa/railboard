@@ -268,6 +268,28 @@ describe('SettingsDialog', () => {
       expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not back up the jobs', sticky: true }));
     });
 
+    it('gives the cursor back to the button when the backup is over', async () => {
+      const { desktop } = await render();
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')];
+      const button = buttons.find((b) => b.textContent!.includes('Back up now'))!;
+      desktop.backup.mockImplementation(async () => {
+        await vi.waitFor(() => expect(button.disabled).toBe(true)); // a busy button is switched off,
+        // and a real window then drops the cursor. jsdom ignores blur() on a button that is switched off, so drop it from another one.
+        const other = buttons.find((b) => b !== button && !b.disabled)!;
+        other.focus();
+        other.blur();
+        expect(document.activeElement).toBe(document.body);
+        return 'C:\\backups\\x.db';
+      });
+      button.focus();
+      button.click();
+      await vi.waitFor(() => expect(desktop.backup.mock.settledResults[0]?.type).toBe('fulfilled'));
+      await vi.waitFor(() => {
+        expect(button.disabled).toBe(false);
+        expect(document.activeElement).toBe(button);
+      });
+    });
+
     it('does not claim a backup when there is no database yet', async () => {
       const { click, add } = await render(({ desktop }) => desktop.backup.mockResolvedValue(null));
       await click('Back up now');

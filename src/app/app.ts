@@ -8,7 +8,8 @@ import { InputIconModule } from '@openng/optimus-ui/inputicon';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { DatabaseStatus, Desktop } from './desktop';
-import { focusAfterDialog } from './dialog-focus';
+import { BusyFocus } from './busy-focus';
+import { focusAfterDialog, focusLost } from './dialog-focus';
 import { LoggingErrorHandler } from './error-logging';
 import { JobPanel } from './job-panel/job-panel';
 import { DOUBLE_CLICK_MS, JobTable } from './job-table/job-table';
@@ -33,7 +34,7 @@ function fileStamp(d: Date): string {
 
 @Component({
   selector: 'app-root',
-  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog],
+  imports: [BusyFocus, ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog],
   providers: [ConfirmationService, MessageService],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -46,6 +47,7 @@ function fileStamp(d: Date): string {
 export class App implements OnInit {
   protected readonly store = inject(JobsStore);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly desktop = inject(Desktop);
   private readonly openDb = inject(DB_LOADER);
   protected readonly settings = inject(SettingsStore);
@@ -98,6 +100,13 @@ export class App implements OnInit {
       untracked(() => {
         if (!this.toast().messages?.includes(this.unexpectedMessage)) this.messages.add(this.unexpectedMessage);
       });
+    });
+    this.confirmation.requireConfirmation$.pipe(takeUntilDestroyed()).subscribe((asked) => {
+      if (asked) this.asker = document.activeElement as HTMLElement | null;
+    });
+    // The screen replaces everything the cursor could be on: start at its heading.
+    effect(() => {
+      if (this.dbProblem()) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#problem-title')?.focus(), { injector: this.injector });
     });
     // The panel floats below 77.5rem: 1240px at Normal, wider as the text grows. jsdom has no matchMedia.
     effect((onCleanup) => {
@@ -180,8 +189,23 @@ export class App implements OnInit {
     }
   }
 
-  protected dismissRestored(): Promise<void> {
-    return this.run('Could not save that', () => this.settings.setRestoredFrom(''));
+  protected async dismissRestored(): Promise<void> {
+    await this.run('Could not save that', () => this.settings.setRestoredFrom(''));
+    // The button leaves with its line.
+    afterNextRender(() => {
+      if (focusLost()) this.searchBox().nativeElement.focus();
+    }, { injector: this.injector });
+  }
+
+  /** Where the cursor was when the last question was asked. */
+  private asker: HTMLElement | null = null;
+
+  /** Every question, however it was answered: unless the answer put the cursor somewhere itself, it goes back to where it was. */
+  protected questionClosed(): void {
+    const asker = this.asker;
+    focusAfterDialog(() => {
+      if (focusLost() && asker?.isConnected) asker.focus();
+    });
   }
 
   protected async focusSearch(event: Event): Promise<void> {
@@ -217,7 +241,8 @@ export class App implements OnInit {
     // A new job starts with the cursor in Job #. An existing one opened as a drawer makes the table inert,
     // which would drop focus to the page: start at the panel's title.
     const first = job === null ? '#jobNumber' : this.floating() ? '#panel-title' : null;
-    if (first) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(first)?.focus(), { injector: this.injector });
+    // After Discard changes the question is still fading out.
+    if (first) afterNextRender(() => focusAfterDialog(() => this.host.nativeElement.querySelector<HTMLElement>(first)?.focus()), { injector: this.injector });
   }
 
   /** A click beside the drawer means Cancel, but not the second half of the double-click that opened it (spec §4). */
@@ -253,17 +278,24 @@ export class App implements OnInit {
         severity: 'success',
         summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,
         detail: done ? 'It is in the Done list now.' : undefined,
-        data: undoing ? undefined : { undo: () => this.setDone(job, !done, true) },
+        data: undoing ? undefined : { undo: () => this.setDone(job, !done, true), job: job.jobNumber },
       });
     });
   }
 
   /** The new message replaces this one, so the old "marked done" never sits beside "open again". */
-  protected undo(m: ToastMessageOptions): void {
+  protected async undo(m: ToastMessageOptions): Promise<void> {
     const toast = this.toast();
     const index = toast.messages?.indexOf(m) ?? -1;
     if (index >= 0) toast.onMessageClose({ index, message: m });
-    m.data.undo();
+    await m.data.undo();
+    // The Undo button leaves with its message: go to the job it brought back, or to search when this list does not show it.
+    afterNextRender(() => {
+      if (!focusLost() && !document.activeElement?.closest('.p-toast')) return;
+      const el = this.host.nativeElement;
+      const row = [...el.querySelectorAll<HTMLElement>('tr.job-row')].find((r) => r.dataset['job'] === m.data.job);
+      (this.floating() ? el.querySelector<HTMLElement>('#panel-title') : (row?.querySelector<HTMLElement>('.done-box') ?? this.searchBox().nativeElement))?.focus();
+    }, { injector: this.injector });
   }
 
   protected readonly settingsOpen = signal(false);
