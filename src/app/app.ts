@@ -211,6 +211,7 @@ export class App implements OnInit {
   protected async focusSearch(event: Event): Promise<void> {
     event.preventDefault(); // before any await, or the webview's own Find opens
     if (this.dbProblem()) return;
+    if (document.querySelector('.p-dialog-mask')) return; // Settings or a question is open: the search box is behind it
     if (this.floating()) {
       // The drawer makes the toolbar inert, so leave the drawer first (asking about unsaved changes).
       if (!(await this.canLeavePanel())) return;

@@ -23,6 +23,7 @@
 /* A Yes or No field: the box and its words on one line, the box big enough to hit. */
 .check { display: flex; align-items: center; gap: 0.5rem; }
 .check input { width: 1.25rem; height: 1.25rem; flex: none; }
+.check input:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; }
 label { font-weight: 600; }
 .req { color: var(--rb-error); }
 .error { color: var(--rb-error); font-weight: 600; }

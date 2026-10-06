@@ -674,8 +674,42 @@ describe('App', () => {
     });
   });
 
+  describe('Ctrl+F while a dialog is open', () => {
+    const ctrlF = () => {
+      const event = new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, cancelable: true });
+      document.dispatchEvent(event);
+      return event;
+    };
+    const dialogButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes(label))!;
+
+    it('leaves the cursor in Settings, and still keeps the webview\'s own Find shut', async () => {
+      const { fixture, el } = await render();
+      ([...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Settings'))!).click();
+      await fixture.whenStable();
+      const inside = dialogButton('Back up now');
+      inside.focus();
+      expect(ctrlF().defaultPrevented).toBe(true);
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(inside);
+    });
+
+    it('leaves the cursor on a question', async () => {
+      const { fixture, el } = await render();
+      (el.querySelector('tr.job-row .name-btn') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      (el.querySelector('app-job-panel .delete button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      const keep = document.querySelector('.p-confirmdialog-reject-button') as HTMLButtonElement;
+      keep.focus();
+      ctrlF();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(keep);
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+    });
+  });
+
   describe("when the jobs file won't open", () => {
-    const damaged = ({ desktop }: { desktop: { databaseStatus: Mock } }) =>
+    const damaged =({ desktop }: { desktop: { databaseStatus: Mock } }) =>
       desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' });
     const restoreButton = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('main.problem button')].find((b) => b.textContent!.includes('Restore'));
     const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
