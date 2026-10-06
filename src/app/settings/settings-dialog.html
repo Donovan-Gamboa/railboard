@@ -1,4 +1,4 @@
-<p-dialog header="Settings" [(visible)]="visible" [modal]="true" [draggable]="false" [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }" (onHide)="onHide()">
+<p-dialog header="Settings" [(visible)]="visible" [modal]="true" [draggable]="false" [closeButtonProps]="{ label: 'Close', text: true, severity: 'secondary' }" [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }" (onHide)="onHide()">
   @if (preview(); as p) {
     <section aria-labelledby="import-preview-title">
       <h3 id="import-preview-title" tabindex="-1">Import from {{ p.fileName }}</h3>

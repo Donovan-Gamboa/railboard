@@ -242,6 +242,17 @@ describe('SettingsDialog', () => {
     expect(body()).toContain('Import is off because your jobs could not be loaded. Close RailBoard and open it again.');
   });
 
+  it('has a Close button with the word on it, on every view', async () => {
+    const { fixture, click } = await render();
+    const close = () => [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.trim() === 'Close');
+    expect(close()).toBeDefined();
+    await click('Change columns…');
+    expect(close()).toBeDefined();
+    close()!.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.visible()).toBe(false);
+  });
+
   it('goes back to Settings on Cancel without importing', async () => {
     const { click, choose, repo, body } = await render();
     await choose(xlsx(GOOD));

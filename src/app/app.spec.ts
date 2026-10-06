@@ -227,6 +227,16 @@ describe('App', () => {
     expect(document.activeElement).toBe(el.querySelector('.topbar button'));
   });
 
+  it('shows a question with its two labelled answers and no X', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel .delete button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const shown = [...document.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button')].filter((b) => getComputedStyle(b).display !== 'none');
+    expect(shown.map((b) => b.textContent!.trim()).sort()).toEqual(['Delete', 'Keep']);
+  });
+
   it('puts the cursor back where it was after Keep editing, by button or Escape', async () => {
     const { fixture, el } = await render();
     (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();

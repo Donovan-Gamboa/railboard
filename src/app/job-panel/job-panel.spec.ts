@@ -73,6 +73,11 @@ describe('JobPanel', () => {
     await expect(fixture.componentInstance.canLeave()).resolves.toBe(false);
   });
 
+  it('has the word Close on the X at the top', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.panel-head button')!.textContent!.trim()).toBe('Close');
+  });
+
   it('asks before X or Cancel close the panel, and only Discard closes it', async () => {
     const { fixture, el } = await render();
     const closed = vi.fn();

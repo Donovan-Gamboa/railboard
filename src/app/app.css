@@ -63,6 +63,9 @@ p-toast.beside-panel { left: calc((100vw - 26rem) / 2) !important; width: min(30
 :host ::ng-deep .p-toast-summary { font-size: 1.05rem; }
 .toast-text { flex: 1; display: flex; flex-direction: column; gap: 0.25rem; }
 .toast-details summary { cursor: pointer; font-weight: 600; }
+/* A question is answered with its two labelled buttons. Hidden, not closable=false: that also switches Escape off. */
+/* No :host: the question is attached to the body, outside this component. */
+::ng-deep .p-confirmdialog .p-dialog-close-button { display: none; }
 
 .topbar-actions { display: flex; gap: 0.75rem; }
 
