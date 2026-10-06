@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Desktop } from '../desktop';
 import { DB_LOADER, JobsRepository, SqlDb } from './jobs.repository';
 import { DuplicateJobNumberError, JobGoneError } from './job-db';
 
@@ -10,13 +11,23 @@ const draft = {
 describe('JobsRepository', () => {
   let db: { select: ReturnType<typeof vi.fn>; execute: ReturnType<typeof vi.fn> };
   let repo: JobsRepository;
+  const log = vi.fn();
 
   beforeEach(() => {
     db = { select: vi.fn().mockResolvedValue([]), execute: vi.fn().mockResolvedValue({ rowsAffected: 1 }) };
+    log.mockClear();
     TestBed.configureTestingModule({
-      providers: [{ provide: DB_LOADER, useValue: () => Promise.resolve(db as unknown as SqlDb) }],
+      providers: [{ provide: DB_LOADER, useValue: () => Promise.resolve(db as unknown as SqlDb) }, { provide: Desktop, useValue: { log } }],
     });
     repo = TestBed.inject(JobsRepository);
+  });
+
+  it('logs how many jobs had own-field values it could not read, once, and nothing they held', async () => {
+    const row = { id: 1, job_number: 'J1', name: 'Ann Lee', phone: '', address: '', sign_off_date: null, production_date: '2026-09-01', price_cents: null, notes: '', status: 'open', completed_at: null };
+    db.select.mockResolvedValue([{ ...row, custom: 'Colour: Black' }, { ...row, id: 2, job_number: 'J2', custom: '{"1":"Black"}' }]);
+    expect((await repo.list()).map((j) => j.custom)).toEqual([{}, { '1': 'Black' }]);
+    await repo.list(); // every change reads the list again: the same damage is one line, not one per change
+    expect(log.mock.calls).toEqual([['error', 'own-field values could not be read and show as empty; jobs affected: 1']]);
   });
 
   it('inserts drafts with bound parameters', async () => {

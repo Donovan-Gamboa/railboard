@@ -1,5 +1,6 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import Database from '@tauri-apps/plugin-sql';
+import { Desktop } from '../desktop';
 import { ImportJob } from '../import/old-jobs';
 import { Job, JobDraft } from './job';
 import { DRAFT_COLUMNS, DuplicateJobNumberError, JobDbRow, JobGoneError, draftParams, fromDbRow, isUniqueJobNumberError } from './job-db';
@@ -40,9 +41,18 @@ const IMPORT_CHUNK = 2000;
 export class JobsRepository {
   private readonly db = keepUnlessFailed(inject(DB_LOADER));
 
+  private readonly desktop = inject(Desktop);
+  /** How many damaged jobs the log already knows about: every change reads the list again. */
+  private damagedLogged = 0;
+
   async list(): Promise<Job[]> {
     const rows = await (await this.db()).select<JobDbRow[]>('SELECT * FROM jobs');
-    return rows.map(fromDbRow);
+    let damaged = 0;
+    const jobs = rows.map((r) => fromDbRow(r, () => damaged++));
+    // A count only: the log never holds job data.
+    if (damaged !== this.damagedLogged && damaged) this.desktop.log('error', `own-field values could not be read and show as empty; jobs affected: ${damaged}`);
+    this.damagedLogged = damaged;
+    return jobs;
   }
 
   async create(d: JobDraft): Promise<void> {

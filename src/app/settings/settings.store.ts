@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Desktop } from '../desktop';
 import { ColumnChoice, parseColumns } from '../jobs/columns';
 import { SettingsRepository } from './settings.repository';
 
@@ -16,6 +17,7 @@ export const TEXT_SIZES: Record<TextSize, { label: string; px: number }> = {
 export class SettingsStore {
   private readonly repo = inject(SettingsRepository);
   private readonly root = inject(DOCUMENT).documentElement;
+  private readonly desktop = inject(Desktop);
 
   readonly textSize = signal<TextSize>('normal');
   readonly textPx = computed(() => TEXT_SIZES[this.textSize()].px);
@@ -39,7 +41,8 @@ export class SettingsStore {
     this.apply(size !== undefined && Object.hasOwn(TEXT_SIZES, size) ? (size as TextSize) : 'normal');
     this.bossEmail.set(saved['bossEmail'] ?? '');
     this.restoredFrom.set(saved['restoredFrom'] ?? '');
-    this.columns.set(parseColumns(saved['columns']));
+    // No part of the setting in the log: it can hold the ids of Dad's own fields, and nothing there helps.
+    this.columns.set(parseColumns(saved['columns'], () => this.desktop.log('error', 'the saved column layout could not be read in full; the usual layout is used for the rest')));
     this.loaded.set(true);
   }
 
@@ -49,10 +52,16 @@ export class SettingsStore {
     this.columns.set(choices);
   }
 
-  /** Shows the new size first, so the click always does something, then saves it. */
+  /** Shows the new size first, so the click always does something, then saves it. Not saved: back to the size the next launch will show. */
   async setTextSize(size: TextSize): Promise<void> {
+    const saved = this.textSize();
     this.apply(size);
-    await this.repo.set('textSize', size);
+    try {
+      await this.repo.set('textSize', size);
+    } catch (e) {
+      this.apply(saved);
+      throw e;
+    }
   }
 
   async setBossEmail(email: string): Promise<void> {
