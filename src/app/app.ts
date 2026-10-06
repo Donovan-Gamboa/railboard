@@ -278,8 +278,9 @@ export class App implements OnInit {
       this.messages.add({
         severity: 'success',
         summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,
-        detail: done ? 'It is in the Done list now.' : undefined,
+        detail: done ? 'It is in the Done list now. To bring it back later, untick it there.' : undefined,
         data: undoing ? undefined : { undo: () => this.setDone(job, !done, true), job: job.jobNumber },
+        life: undoing ? undefined : 20000, // a message with Undo on it stays long enough to read it and reach the button
       });
     });
   }

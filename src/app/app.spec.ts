@@ -365,7 +365,8 @@ describe('App', () => {
 
     expect(repo.setDone).toHaveBeenCalledWith(2, true, '2026-09-30');
     const toast = add.mock.calls.at(-1)![0];
-    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now.' });
+    // The message says how to get the job back once Undo has gone, and Undo stays long enough to read it and reach it.
+    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now. To bring it back later, untick it there.', life: 20000 });
     expect(toast.sticky).toBeFalsy(); // unticking in the Done list still undoes it, so a timer takes nothing away
 
     await toast.data.undo();
@@ -373,6 +374,7 @@ describe('App', () => {
     const back = add.mock.calls.at(-1)![0];
     expect(back).toMatchObject({ summary: 'Job J2 is open again' });
     expect(back.sticky).toBeFalsy(); // times out like any other message
+    expect(back.life).toBeUndefined(); // no Undo button on it, so the usual time
   });
 
   it('treats the floating panel as a drawer on a narrow window', async () => {
