@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Mock } from 'vitest';
+import { sqliteDb } from '../testing/sqlite-db';
 import { BackupResult, DatabaseStatus, Desktop } from './desktop';
 import { LoggingErrorHandler } from './error-logging';
 import { errorToast } from './toasts';
@@ -20,6 +21,8 @@ describe('App', () => {
       makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
     ],
     arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo']; openDb: Mocks['openDb'] }) => void = () => {},
+    /** Given, the repositories are the real ones on top of it and `jobs` is not used. */
+    db?: SqlDb,
   ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
@@ -47,18 +50,22 @@ describe('App', () => {
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []), countUsed: vi.fn(async (_id: number) => 0) };
     const pdf = { render: vi.fn(async (_doc: Record<string, unknown>) => new Uint8Array([0x25, 0x50, 0x44, 0x46])) };
-    const openDb = vi.fn(async () => ({}) as SqlDb);
+    const openDb = vi.fn(async () => db ?? ({} as SqlDb));
     arrange({ desktop, repo, settingsRepo, fieldsRepo, openDb });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        { provide: JobsRepository, useValue: repo },
         { provide: DB_LOADER, useValue: openDb },
         { provide: Desktop, useValue: desktop },
-        { provide: SettingsRepository, useValue: settingsRepo },
-        { provide: CustomFieldsRepository, useValue: fieldsRepo },
-        { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
         { provide: ReportPdf, useValue: pdf },
+        ...(db
+          ? []
+          : [
+              { provide: JobsRepository, useValue: repo },
+              { provide: SettingsRepository, useValue: settingsRepo },
+              { provide: CustomFieldsRepository, useValue: fieldsRepo },
+              { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
+            ]),
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
@@ -164,6 +171,67 @@ describe('App', () => {
     button.click();
     await fixture.whenStable();
     expect(desktop.saveReport).not.toHaveBeenCalled();
+  });
+
+  describe('on a real database', () => {
+    const type = (el: HTMLElement, id: string, value: string) => {
+      const input = el.querySelector(`#${id}`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const save = (el: HTMLElement) => (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const rowText = (el: HTMLElement, jobNumber: string) => el.querySelector(`tr.job-row[data-job="${jobNumber}"]`)?.textContent ?? '';
+    const toasts = (el: HTMLElement) => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    const saved = (db: SqlDb) => db.select('SELECT job_number, name, production_date, notes, status FROM jobs');
+
+    it('saves a new job, then a change to it, from Add Job to the table and the database', async () => {
+      const db = sqliteDb();
+      const { fixture, el } = await render(undefined, undefined, db);
+      expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+
+      (el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'jobNumber', 'J0042');
+      type(el, 'name', 'Ann Lee');
+      type(el, 'productionDate', '9/20/26');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Lee'));
+      expect(toasts(el)).toEqual(['Saved job J0042']);
+      expect(el.querySelector('app-job-panel')).toBeNull();
+      expect(await saved(db)).toEqual([{ job_number: 'J0042', name: 'Ann Lee', production_date: '2026-09-20', notes: '', status: 'open' }]);
+
+      (el.querySelector('tr.job-row[data-job="J0042"] .name-btn') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'name', 'Ann Park');
+      type(el, 'notes', 'Black rail');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Park'));
+      expect(await saved(db)).toEqual([{ job_number: 'J0042', name: 'Ann Park', production_date: '2026-09-20', notes: 'Black rail', status: 'open' }]);
+    });
+
+    it('still saves a new job after the jobs failed to load, then shows the list and turns Email Report back on', async () => {
+      const db = sqliteDb();
+      const read = db.select;
+      let locked = true;
+      db.select = ((sql: string, values?: unknown[]) =>
+        locked && sql === 'SELECT * FROM jobs' ? Promise.reject('database is locked') : read(sql, values)) as SqlDb['select'];
+      const { fixture, el } = await render(undefined, undefined, db);
+      const emailReport = () => [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!;
+      expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded');
+      expect(emailReport().disabled).toBe(true);
+
+      locked = false;
+      (el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'jobNumber', 'J0042');
+      type(el, 'name', 'Ann Lee');
+      type(el, 'productionDate', '9/20/26');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Lee'));
+      expect(toasts(el)).toContain('Saved job J0042');
+      expect(el.querySelector('.stale')).toBeNull(); // with rows showing, this is where "could not read the jobs" would be said
+      expect(emailReport().disabled).toBe(false);
+    });
   });
 
   it('still shows the jobs when the backup fails, and says so', async () => {
