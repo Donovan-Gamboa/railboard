@@ -1,4 +1,4 @@
-import { toIso } from '../jobs/dates';
+import { pad2, toIso } from '../jobs/dates';
 import { formatDate } from '../jobs/format';
 import { JobRow, Level } from '../jobs/job';
 
@@ -65,6 +65,5 @@ export function reportMailto(to: string, r: Report): string {
 
 /** Job status 2026-10-01 1432.pdf: date and time, so a report from an earlier minute (perhaps still open) is kept. A second one in the same minute replaces the first. */
 export function reportFileName(now: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `Job status ${toIso(now)} ${p(now.getHours())}${p(now.getMinutes())}.pdf`;
+  return `Job status ${toIso(now)} ${pad2(now.getHours())}${pad2(now.getMinutes())}.pdf`;
 }

@@ -13,7 +13,7 @@ import { focusAfterDialog, focusLost } from './dialog-focus';
 import { LoggingErrorHandler } from './error-logging';
 import { JobPanel } from './job-panel/job-panel';
 import { DOUBLE_CLICK_MS, JobTable } from './job-table/job-table';
-import { todayIso } from './jobs/dates';
+import { pad2, todayIso } from './jobs/dates';
 import { FieldsStore } from './jobs/fields.store';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { formatDate } from './jobs/format';
@@ -28,8 +28,7 @@ import { NEXT_STEP, errorToast, excelCopyToast } from './toasts';
 
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
 }
 
 @Component({

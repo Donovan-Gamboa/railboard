@@ -1,9 +1,11 @@
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
 
+/** Two digits: 9 → "09". */
+export const pad2 = (n: number): string => String(n).padStart(2, '0');
+
 export function toIso(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
 /** Today's local calendar date. Never use toISOString() for this: it is UTC. */

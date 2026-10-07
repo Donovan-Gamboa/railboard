@@ -18,7 +18,7 @@ export function toRows(jobs: Job[], today: string): JobRow[] {
   });
 }
 
-export function matchesFilter(row: JobRow, filter: Filter): boolean {
+function matchesFilter(row: JobRow, filter: Filter): boolean {
   switch (filter) {
     case 'open':
       return row.status === 'open';

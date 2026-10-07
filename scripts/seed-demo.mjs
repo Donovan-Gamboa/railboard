@@ -46,7 +46,19 @@ async function sql(query, values = []) {
 }
 
 const numbers = jobs.map((j) => j[0]);
-await sql(`DELETE FROM jobs WHERE job_number IN (${numbers.map((_, i) => `$${i + 1}`).join(',')})`, numbers);
+const marks = numbers.map((_, i) => `$${i + 1}`).join(',');
+// A real job could have one of these numbers one day: stop before touching a job this script did not add.
+const there = await page.evaluate(
+  ([query, values]) => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query, values }),
+  [`SELECT job_number, name FROM jobs WHERE job_number IN (${marks})`, numbers],
+);
+const notOurs = there.filter((r) => !jobs.some(([num, name]) => num === r.job_number && name === r.name)).map((r) => r.job_number);
+if (notOurs.length) {
+  console.error(`Nothing was changed: job ${notOurs.join(', ')} is in the list and is not a demo job (or its name was changed). Delete it in the app, or change the numbers in this script.`);
+  await browser.close();
+  process.exit(1);
+}
+await sql(`DELETE FROM jobs WHERE job_number IN (${marks})`, numbers);
 if (!process.argv.includes('--clear')) {
   for (const [num, name, phone, address, signOff, prod, price, notes, done] of jobs) {
     await sql(

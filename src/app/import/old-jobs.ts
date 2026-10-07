@@ -1,9 +1,9 @@
-import { parseUsDate, toIso } from '../jobs/dates';
+import { pad2, parseUsDate, toIso } from '../jobs/dates';
 import { digitsOnly, formatDate, formatPhone, formatPrice, storedPhone } from '../jobs/format';
 import { Job, JobDraft } from '../jobs/job';
 
 /** The columns the old FC_Helper app wrote (spec §8). */
-export const OLD_COLUMNS = [
+const OLD_COLUMNS = [
   'Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status',
 ] as const;
 type OldColumn = (typeof OLD_COLUMNS)[number];
@@ -46,12 +46,11 @@ export class NotOldJobsFileError extends Error {
 }
 
 const DATE_TEXT = /^(\d{4})-(\d{2})-(\d{2})( 00:00:00)?$/;
-const pad = (n: number) => String(n).padStart(2, '0');
 
 function text(v: unknown): string {
   if (v === null || v === undefined) return '';
   // readOldJobsFile asks for dates whose UTC reading is what the cell shows, so the laptop's time zone never moves the day.
-  if (v instanceof Date) return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())}`;
+  if (v instanceof Date) return `${v.getUTCFullYear()}-${pad2(v.getUTCMonth() + 1)}-${pad2(v.getUTCDate())}`;
   return String(v).trim();
 }
 
@@ -65,7 +64,7 @@ function cellDate(v: unknown): string | null | 'invalid' {
 }
 
 /** Cents for each price in the cell. Letters and symbols in front were the payment method: dropped, never kept. */
-export function parsePrices(v: unknown): number[] | 'unreadable' {
+function parsePrices(v: unknown): number[] | 'unreadable' {
   if (typeof v === 'number') return v < 0 ? 'unreadable' : [Math.round(v * 100)];
   const prices: number[] = [];
   for (const token of text(v).split(/\s+/).filter(Boolean)) {
@@ -81,7 +80,7 @@ export function parsePrices(v: unknown): number[] | 'unreadable' {
 }
 
 /** Ten clean digits (a leading 1 dropped), blank when it is just the job number, otherwise as typed. */
-export function cleanPhone(v: unknown, jobNumber: string): string {
+function cleanPhone(v: unknown, jobNumber: string): string {
   const typed = text(v);
   const digits = digitsOnly(typed);
   return digits && digits === digitsOnly(jobNumber) ? '' : storedPhone(typed);
