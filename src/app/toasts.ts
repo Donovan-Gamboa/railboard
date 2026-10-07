@@ -3,6 +3,16 @@ import { JobGoneError } from './jobs/job-db';
 
 export const NEXT_STEP = 'Try again. If it keeps happening, call Donovan.';
 
+/** The backup is good and its copy for Excel is not: a warning that names both halves, never an error. */
+export function excelCopyToast(): ToastMessageOptions {
+  return {
+    severity: 'warn',
+    summary: 'Backup saved, but not the copy for Excel',
+    detail: 'Your jobs are backed up in Documents\\RailBoard Backups. The copy you can open in Excel was not saved. If that copy is open in Excel, close it there, then press Back up now in Settings.',
+    sticky: true,
+  };
+}
+
 /**
  * Plain words and a next step up front; the raw error stays behind Details for Donovan.
  * `logDetails` false keeps the raw error out of the log file (Maps and attachment errors can hold an address or a file name).

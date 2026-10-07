@@ -24,7 +24,7 @@ import { buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
-import { NEXT_STEP, errorToast } from './toasts';
+import { NEXT_STEP, errorToast, excelCopyToast } from './toasts';
 
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
@@ -160,7 +160,7 @@ export class App implements OnInit {
     const today = todayIso();
     await this.run('Could not back up the jobs', async () => {
       await this.desktop.backupBeforeUpdate(`railboard-${today}-before-update.db`);
-      await this.desktop.backup(`railboard-${today}.db`);
+      if ((await this.desktop.backup(`railboard-${today}.db`))?.csvFailed) this.messages.add(excelCopyToast());
     });
     try {
       await this.openDb();

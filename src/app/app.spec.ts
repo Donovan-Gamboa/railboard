@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Mock } from 'vitest';
-import { DatabaseStatus, Desktop } from './desktop';
+import { BackupResult, DatabaseStatus, Desktop } from './desktop';
 import { LoggingErrorHandler } from './error-logging';
 import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
@@ -36,8 +36,8 @@ describe('App', () => {
       }),
       openUrl: vi.fn(),
       log: vi.fn(),
-      backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
-      backupBeforeUpdate: vi.fn(async (_fileName: string): Promise<string | null> => null),
+      backup: vi.fn(async (_fileName: string): Promise<BackupResult | null> => ({ path: 'C:\\backups\\x.db', csvFailed: false })),
+      backupBeforeUpdate: vi.fn(async (_fileName: string): Promise<BackupResult | null> => null),
       databaseStatus: vi.fn(async (): Promise<DatabaseStatus> => ({ state: 'ok', latestBackup: null })),
       restoreLatestBackup: vi.fn(async (_stamp: string) => '2026-09-28'),
       pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
@@ -170,6 +170,14 @@ describe('App', () => {
     const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
     expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not back up the jobs'));
+  });
+
+  it('says so, and still shows the jobs, when the backup is saved but its copy for Excel is not', async () => {
+    const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockResolvedValue({ path: 'C:\\backups\\x.db', csvFailed: true }));
+    expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+    await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Backup saved, but not the copy for Excel'));
+    expect(document.querySelector('.p-toast-detail')!.textContent).toContain('If that copy is open in Excel, close it there, then press Back up now in Settings.');
+    expect(document.querySelector('.p-toast-message-error')).toBeNull(); // the jobs are backed up: this is not a failure
   });
 
   it('backs up before anything opens the database', async () => {

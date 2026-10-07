@@ -13,7 +13,7 @@ import { FieldHalfRemovedError } from '../jobs/custom-fields.repository';
 import { todayIso } from '../jobs/dates';
 import { FieldsStore } from '../jobs/fields.store';
 import { JobsStore } from '../jobs/jobs.store';
-import { errorToast } from '../toasts';
+import { errorToast, excelCopyToast } from '../toasts';
 import { SettingsStore, TEXT_SIZES, TextSize } from './settings.store';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -184,12 +184,14 @@ export class SettingsDialog {
     if (this.backingUp()) return;
     this.backingUp.set(true);
     try {
-      const path = await this.desktop.backup(`railboard-${todayIso()}.db`);
-      this.messages.add(
-        path
-          ? { severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' }
-          : { severity: 'info', summary: 'There is nothing to back up yet' },
-      );
+      const saved = await this.desktop.backup(`railboard-${todayIso()}.db`);
+      if (saved?.csvFailed) this.messages.add(excelCopyToast());
+      else
+        this.messages.add(
+          saved
+            ? { severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' }
+            : { severity: 'info', summary: 'There is nothing to back up yet' },
+        );
     } catch (e) {
       this.messages.add(errorToast('Could not back up the jobs', e));
     } finally {

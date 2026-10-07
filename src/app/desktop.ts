@@ -16,6 +16,12 @@ export interface DatabaseStatus {
   latestBackup: string | null;
 }
 
+export interface BackupResult {
+  path: string;
+  /** The copy for Excel beside the backup could not be written (it is open in Excel). The backup itself is good. */
+  csvFailed: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class Desktop {
   /** Adds a line to the app log. Summaries, counts and error text only: never a customer's name or phone. */
@@ -39,13 +45,13 @@ export class Desktop {
   }
 
   /** Copies the database to Documents\RailBoard Backups and keeps the newest 30. Null = no database yet. */
-  backup(fileName: string): Promise<string | null> {
-    return invoke<string | null>('backup_database', { fileName });
+  backup(fileName: string): Promise<BackupResult | null> {
+    return invoke<BackupResult | null>('backup_database', { fileName });
   }
 
   /** Copies the jobs before an update changes the database. null = no update is waiting. */
-  backupBeforeUpdate(fileName: string): Promise<string | null> {
-    return invoke<string | null>('backup_before_update', { fileName });
+  backupBeforeUpdate(fileName: string): Promise<BackupResult | null> {
+    return invoke<BackupResult | null>('backup_before_update', { fileName });
   }
 
   /** Must be asked before anything opens the database: opening a missing one creates an empty one. */

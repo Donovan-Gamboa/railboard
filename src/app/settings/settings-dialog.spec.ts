@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import * as XLSX from 'xlsx';
-import { Desktop } from '../desktop';
+import { BackupResult, Desktop } from '../desktop';
 import { ImportJob } from '../import/old-jobs';
 import { ColumnChoice } from '../jobs/columns';
 import { CustomField, FieldType } from '../jobs/custom-fields';
@@ -37,7 +37,7 @@ describe('SettingsDialog', () => {
     // Already in RailBoard: the file's J1, the same except that the file says Done.
     const j1 = makeJob({ id: 1, jobNumber: 'j1', name: 'Bo Diaz', phone: '', address: '', signOffDate: null, productionDate: '2026-09-11', priceCents: 90000 });
     const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[]) => {}) };
-    const desktop = { backup: vi.fn(async (_name: string): Promise<string | null> => 'C:\\backups\\x.db'), log: vi.fn() };
+    const desktop = { backup: vi.fn(async (_name: string): Promise<BackupResult | null> => ({ path: 'C:\\backups\\x.db', csvFailed: false })), log: vi.fn() };
     const fieldsRepo = {
       list: vi.fn(async (): Promise<CustomField[]> => [{ id: 1, label: 'Colour', type: 'text' }]),
       add: vi.fn(async (_label: string, _type: FieldType) => {}),
@@ -287,6 +287,18 @@ describe('SettingsDialog', () => {
       expect(add).toHaveBeenLastCalledWith({ severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' });
     });
 
+    it('says the backup is saved and its copy for Excel is not, with what to do', async () => {
+      const { click, add } = await render(({ desktop }) => desktop.backup.mockResolvedValue({ path: 'C:\\backups\\x.db', csvFailed: true }));
+      await click('Back up now');
+      await vi.waitFor(() => expect(add).toHaveBeenCalled());
+      expect(add).toHaveBeenLastCalledWith({
+        severity: 'warn',
+        summary: 'Backup saved, but not the copy for Excel',
+        detail: 'Your jobs are backed up in Documents\\RailBoard Backups. The copy you can open in Excel was not saved. If that copy is open in Excel, close it there, then press Back up now in Settings.',
+        sticky: true,
+      });
+    });
+
     it('says so in plain words when the backup fails', async () => {
       const { click, add } = await render(({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
       await click('Back up now');
@@ -305,7 +317,7 @@ describe('SettingsDialog', () => {
         other.focus();
         other.blur();
         expect(document.activeElement).toBe(document.body);
-        return 'C:\\backups\\x.db';
+        return { path: 'C:\\backups\\x.db', csvFailed: false };
       });
       button.focus();
       button.click();

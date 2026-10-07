@@ -83,19 +83,19 @@ async fn restore_latest_backup(app: tauri::AppHandle, stamp: String) -> Result<S
 }
 
 #[tauri::command]
-async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
+async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<backup::Saved>, String> {
   let result = backup::backup(&db_path(&app)?, &backups_dir(&app)?, &file_name, backup::KEEP).await;
   match &result {
     Ok(Some(_)) => log::info!("backup written: {file_name}"),
     Ok(None) => log::info!("backup skipped: no database yet"),
     Err(e) => log::error!("backup failed: {e}"),
   }
-  result.map(|path| path.map(|p| p.display().to_string()))
+  result
 }
 
 /// A copy taken at launch only when an update is about to change the database (spec §7). `None` = nothing to do.
 #[tauri::command]
-async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
+async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Result<Option<backup::Saved>, String> {
   let db = db_path(&app)?;
   let latest = migrations().iter().map(|m| m.version).max().unwrap_or(0);
   if !backup::behind(&db, latest).await {
@@ -106,7 +106,7 @@ async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Resul
     Ok(_) => log::info!("backup written: {file_name}"),
     Err(e) => log::error!("backup before update failed: {e}"),
   }
-  result.map(|path| path.map(|p| p.display().to_string()))
+  result
 }
 
 /// Which of these attachment paths are still files. A folder, or a path that can't be read, is "not there".
