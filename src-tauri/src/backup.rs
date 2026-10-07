@@ -74,13 +74,10 @@ pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Resu
     return Err(e.to_string());
   }
   // The Excel copy is a convenience: if it can't be written (it is open in Excel), the backup itself still stands.
-  let csv_failed = match write_csv(&target, &target.with_extension("csv")).await {
-    Ok(_) => false,
-    Err(e) => {
-      log::warn!("backup csv not written: {e}");
-      true
-    }
-  };
+  let csv_failed = write_csv(&target, &target.with_extension("csv"))
+    .await
+    .inspect_err(|e| log::warn!("backup csv not written: {e}"))
+    .is_err();
   // Today's copy is written: an old one that will not delete is not a failed backup.
   if let Err(e) = prune(dir, keep) {
     log::warn!("old backups not cleared: {e}");

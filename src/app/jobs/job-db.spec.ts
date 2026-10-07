@@ -18,8 +18,9 @@ describe('job-db', () => {
     ).toEqual(['J1', 'N', '1', 'A', null, '2026-09-01', null, '', '{}']);
   });
 
+  const row = { id: 1, job_number: 'J1', name: 'N', phone: '', address: '', sign_off_date: null, production_date: '2026-09-01', price_cents: null, notes: '', status: 'open' as const, completed_at: null };
+
   it('reads custom values, and unreadable ones as none', () => {
-    const row = { id: 1, job_number: 'J1', name: 'N', phone: '', address: '', sign_off_date: null, production_date: '2026-09-01', price_cents: null, notes: '', status: 'open' as const, completed_at: null };
     expect(fromDbRow({ ...row, custom: '{"1":"Black","2":12,"4":true}' }).custom).toEqual({ '1': 'Black', '2': 12, '4': true });
     for (const bad of ['', 'not json', '[1,2]', 'null', '"text"']) {
       expect(fromDbRow({ ...row, custom: bad }).custom).toEqual({});
@@ -27,7 +28,6 @@ describe('job-db', () => {
   });
 
   it('says when custom values were dropped, so the caller can log it, and keeps the values it can read', () => {
-    const row = { id: 1, job_number: 'J1', name: 'N', phone: '', address: '', sign_off_date: null, production_date: '2026-09-01', price_cents: null, notes: '', status: 'open' as const, completed_at: null };
     const dropped = vi.fn();
     fromDbRow({ ...row, custom: '{"1":"Black","2":12,"4":true}' }, dropped);
     fromDbRow({ ...row, custom: '{}' }, dropped);

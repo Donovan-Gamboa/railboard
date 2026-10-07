@@ -56,19 +56,16 @@ export class App implements OnInit {
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
-  protected readonly emptyText = computed(() =>
-    this.store.jobs().length === 0
-      ? this.store.loadFailed()
-        ? 'Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.'
-        : this.store.loaded()
-          ? 'No jobs yet. Click Add Job to add your first one.'
-          : 'Loading your jobs…'
-      : this.store.hiddenMatches()
-        ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
-        : this.store.searching()
-          ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
-          : 'No jobs in this list right now. Pick another list above.',
-  );
+  protected readonly emptyText = computed(() => {
+    if (this.store.jobs().length === 0) {
+      if (this.store.loadFailed()) return 'Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.';
+      return this.store.loaded() ? 'No jobs yet. Click Add Job to add your first one.' : 'Loading your jobs…';
+    }
+    if (this.store.hiddenMatches()) return 'No jobs in this list match your search, but other lists do. Click Show all jobs above.';
+    return this.store.searching()
+      ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
+      : 'No jobs in this list right now. Pick another list above.';
+  });
   /** The custom toast template replaces the default icon, so it picks its own. */
   protected readonly toastIcon: Record<string, string> = {
     success: 'pi pi-check-circle', info: 'pi pi-info-circle', warn: 'pi pi-exclamation-triangle', error: 'pi pi-times-circle',
