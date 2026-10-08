@@ -217,13 +217,26 @@ fn start_failed_text(error: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-  use super::{paths_exist, start_failed_text, write_report};
+  use super::{migrations, paths_exist, start_failed_text, write_report};
   use sqlx::{Connection, SqliteConnection};
 
   fn reports_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("railboard-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
+  }
+
+  /// The app runs the list in `migrations()`; the Angular tests run every file in the folder. One without the other fails here.
+  #[test]
+  fn every_migration_file_is_in_the_list_in_order() {
+    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations")).unwrap().map(|f| f.unwrap().path()).collect();
+    files.sort();
+    let listed = migrations();
+    assert_eq!(listed.len(), files.len());
+    for (step, file) in listed.iter().zip(&files) {
+      assert_eq!(format!("{:04}_{}.sql", step.version, step.description), file.file_name().unwrap().to_str().unwrap());
+      assert_eq!(step.sql, std::fs::read_to_string(file).unwrap());
+    }
   }
 
   #[test]

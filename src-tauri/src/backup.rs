@@ -763,6 +763,13 @@ mod tests {
     );
   }
 
+  #[test]
+  fn the_result_goes_to_the_screen_with_the_keys_it_reads() {
+    // The screen reads `csvFailed`. Spelled any other way, the "copy you open in Excel is not today's" message never shows.
+    let sent = serde_json::to_value(Saved { path: "p".into(), csv_failed: true }).unwrap();
+    assert_eq!(sent, serde_json::json!({ "path": "p", "csvFailed": true }));
+  }
+
   #[tokio::test]
   async fn the_csv_keeps_the_raw_column_when_the_fields_cannot_be_read() {
     let dir = temp_dir("csv-custom-raw");

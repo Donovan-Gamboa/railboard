@@ -1,4 +1,6 @@
+import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { appConfig } from './app.config';
 import { Desktop } from './desktop';
 import { LoggingErrorHandler } from './error-logging';
 
@@ -47,6 +49,11 @@ describe('LoggingErrorHandler', () => {
     const { handler, log } = setup();
     handler.handleError(thrown);
     expect(log).toHaveBeenCalledWith('error', `Unexpected error: ${logged}`);
+  });
+
+  it('is the very handler Angular reports to, so the screen counts what Angular caught and not a second copy', () => {
+    TestBed.configureTestingModule({ providers: [...appConfig.providers, { provide: Desktop, useValue: { log: vi.fn() } }] });
+    expect(TestBed.inject(ErrorHandler)).toBe(TestBed.inject(LoggingErrorHandler));
   });
 
   it('counts the errors, so the screen can say something went wrong', () => {
