@@ -20,6 +20,22 @@ describe('JobTable', () => {
     expect(pill.textContent!.trim()).toBe('Done');
   });
 
+  it('asks to check the date of an open job whose date cannot be read, and does not call it Done', async () => {
+    const el: HTMLElement = (await render([makeJob({ id: 4, jobNumber: 'J4', productionDate: '202-09-20' })])).nativeElement;
+    expect(el.querySelector('tr.job-row .days-pill')!.textContent!.trim()).toBe('Check the date');
+  });
+
+  it('explains that label in the legend, with what to do, only while such a job is in the list', async () => {
+    const legend = (el: HTMLElement) => el.querySelector('details.legend')!.textContent!.replace(/\s+/g, ' ');
+    expect(legend((await render()).nativeElement)).not.toContain('Check the date');
+    TestBed.resetTestingModule();
+    const el: HTMLElement = (await render([makeJob({ id: 4, jobNumber: 'J4', productionDate: '202-09-20' })])).nativeElement;
+    expect(legend(el)).toContain("Check the date RailBoard cannot read this job's production date, so it cannot count the days. Click the job and enter the date again.");
+    // A done job with such a date reads Done, and needs no line.
+    TestBed.resetTestingModule();
+    expect(legend((await render([makeJob({ id: 5, jobNumber: 'J5', productionDate: '202-09-20', status: 'done' })])).nativeElement)).not.toContain('Check the date');
+  });
+
   it('shows days as a big number with its level label', async () => {
     const el: HTMLElement = (await render()).nativeElement;
     const pill = el.querySelector('tr.job-row .days-pill')!;
@@ -83,15 +99,83 @@ describe('JobTable', () => {
   });
 
   it('toggles Done from anywhere in the Done cell, once, without opening the row', async () => {
-    const fixture = await render();
-    const done = vi.fn();
-    const open = vi.fn();
-    fixture.componentInstance.doneChange.subscribe(done);
-    fixture.componentInstance.rowOpen.subscribe(open);
-    (fixture.nativeElement.querySelector('td.done-col') as HTMLElement).click();
-    (fixture.nativeElement.querySelector('input.done-box') as HTMLElement).click();
-    expect(done).toHaveBeenCalledTimes(2);
-    expect(open).not.toHaveBeenCalled();
+    const now = vi.spyOn(performance, 'now');
+    try {
+      const fixture = await render();
+      const done = vi.fn();
+      const open = vi.fn();
+      fixture.componentInstance.doneChange.subscribe(done);
+      fixture.componentInstance.rowOpen.subscribe(open);
+      now.mockReturnValue(1000);
+      (fixture.nativeElement.querySelector('td.done-col') as HTMLElement).click();
+      now.mockReturnValue(2000);
+      (fixture.nativeElement.querySelector('input.done-box') as HTMLElement).click();
+      expect(done).toHaveBeenCalledTimes(2);
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  describe('a second click on a Done box', () => {
+    const two = [makeJob({ id: 2, jobNumber: 'J2', productionDate: '2026-09-01' }), makeJob({ id: 3, jobNumber: 'J3', productionDate: '2026-09-02' })];
+    // click() and Space carry no click count; a mouse click carries 1, and the second half of a double-click 2.
+    const mouseClick = (box: HTMLElement, count: number) => box.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: count }));
+    let now: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      now = vi.spyOn(performance, 'now');
+    });
+    afterEach(() => now.mockRestore());
+
+    async function boxes() {
+      const fixture = await render(two);
+      const done = vi.fn();
+      fixture.componentInstance.doneChange.subscribe(done);
+      return { done, boxes: fixture.nativeElement.querySelectorAll('input.done-box') as NodeListOf<HTMLElement> };
+    }
+
+    it('is ignored on the same job within half a second', async () => {
+      const { done, boxes: [box] } = await boxes();
+      now.mockReturnValue(1000);
+      box.click();
+      now.mockReturnValue(1400);
+      box.click();
+      expect(done).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(1900);
+      box.click();
+      expect(done).toHaveBeenCalledTimes(2);
+    });
+
+    it('ticks the next job too when it is Space on that job, however quick', async () => {
+      const { done, boxes: [first, next] } = await boxes();
+      now.mockReturnValue(1000);
+      first.click();
+      now.mockReturnValue(1100);
+      next.click();
+      expect(done.mock.calls.map(([e]) => e.job.jobNumber).sort()).toEqual(['J2', 'J3']);
+    });
+
+    it('ticks another job when it is a separate mouse click on that job, however quick', async () => {
+      const { done, boxes: [first, next] } = await boxes();
+      now.mockReturnValue(1000);
+      mouseClick(first, 1);
+      now.mockReturnValue(1100);
+      mouseClick(next, 1);
+      expect(done).toHaveBeenCalledTimes(2);
+    });
+
+    it('is ignored when it is the second half of a double-click, which would tick the job that slides under the pointer', async () => {
+      const { done, boxes: [first, next] } = await boxes();
+      now.mockReturnValue(1000);
+      mouseClick(first, 1);
+      now.mockReturnValue(1100);
+      mouseClick(next, 2);
+      expect(done).toHaveBeenCalledTimes(1);
+      // The clock caps it: Windows set to a slow double-click still calls a click 700 ms later the second of two, and he meant it.
+      now.mockReturnValue(1700);
+      mouseClick(next, 2);
+      expect(done.mock.calls.map(([e]) => e.job.jobNumber)).toEqual(['J2', 'J3']);
+    });
   });
 
   it('names the Done box the same whether it is ticked or not', async () => {
@@ -126,8 +210,11 @@ describe('JobTable', () => {
     expect(el.querySelector('.table-hint')!.textContent).toContain('Click a job to see or change it.');
     const legend = el.querySelector('details.legend')!;
     expect(legend.querySelector('summary')!.textContent).toContain('What do the colours mean?');
-    expect(legend.textContent).toContain('3 weeks');
-    expect(legend.textContent).toContain('90 days');
+    // One unit, the one the big number counts in.
+    expect(legend.textContent).toContain('under 21 days in the shop');
+    expect(legend.textContent).toContain('21 days or more in the shop');
+    expect(legend.textContent).toContain('90 days or more in the shop');
+    expect(legend.textContent).not.toContain('week');
     expect(legend.textContent).toContain('Jobs brought in from the old app have no finish date, so they show no number.');
     expect(legend.textContent).not.toContain('Due soon');
   });
@@ -152,14 +239,14 @@ describe('JobTable', () => {
 
   it('shows the usual eight columns when nothing is chosen', async () => {
     const el: HTMLElement = (await render()).nativeElement;
-    expect([...el.querySelectorAll('thead th')].map((th) => th.textContent!.trim())).toEqual(['Done', 'Job #', 'Name', 'Phone', 'Address', 'Production', 'Price', 'Days in shop']);
+    expect([...el.querySelectorAll('thead th')].map((th) => th.textContent!.trim())).toEqual(['Done', 'Job #', 'Name', 'Phone', 'Address', 'Production date', 'Price', 'Days in shop']);
   });
 
   it('shows the ticked columns in the chosen order', async () => {
     const columns = moveColumn(tick('signOffDate', 'notes', 'custom:1', 'custom:4'), 'phone', -1);
     const job = makeJob({ signOffDate: '2026-09-01', notes: 'Call before delivery', custom: { '1': 'Bronze', '4': true } });
     const { heads, cells } = await renderWith(columns, [job]);
-    expect(heads()).toEqual(['Done', 'Job #', 'Phone', 'Name', 'Address', 'Production', 'Price', 'Sign-off date', 'Notes', 'Colour', 'Gate', 'Days in shop']);
+    expect(heads()).toEqual(['Done', 'Job #', 'Phone', 'Name', 'Address', 'Production date', 'Price', 'Sign off date', 'Notes', 'Colour', 'Gate', 'Days in shop']);
     const text = cells().map((td) => td.textContent!.trim());
     expect(text[7]).toBe('09/01/2026');
     expect(text[8]).toBe('Call before delivery');

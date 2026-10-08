@@ -1,22 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { TestBed } from '@angular/core/testing';
+import { sqliteDb } from '../../testing/sqlite-db';
 import { ImportJob } from '../import/old-jobs';
-import { DB_LOADER, JobsRepository, SqlDb } from './jobs.repository';
-
-/** The app's migrations in an in-memory SQLite, behind the plugin's interface. */
-function sqliteDb(): SqlDb {
-  const db = new DatabaseSync(':memory:');
-  for (const file of readdirSync('src-tauri/migrations').sort()) db.exec(readFileSync(`src-tauri/migrations/${file}`, 'utf8'));
-  type Value = string | number | null;
-  // Bound by name ($1 → values[0]): numbered positional binding differs between Node versions.
-  const named = (sql: string, values: unknown[]) =>
-    Object.fromEntries([...new Set(sql.match(/\$\d+/g) ?? [])].map((p) => [p, values[Number(p.slice(1)) - 1] as Value]));
-  return {
-    select: async <T>(sql: string, values: unknown[] = []) => db.prepare(sql).all(named(sql, values)) as T,
-    execute: async (sql: string, values: unknown[] = []) => db.prepare(sql).run(named(sql, values)),
-  };
-}
+import { DB_LOADER, JobsRepository } from './jobs.repository';
 
 function job(jobNumber: string, over: Partial<ImportJob['draft']> = {}, flags: Partial<ImportJob> = {}): ImportJob {
   return {

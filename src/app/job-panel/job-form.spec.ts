@@ -34,6 +34,10 @@ describe('job-form', () => {
     expect(fromCustomForm(fields, { '1': '   ', '2': null, '3': null, '4': false })).toEqual({});
   });
 
+  it('opens a job whose stored date cannot be read with that date empty, to be typed again', () => {
+    expect(toFormValue(makeJob({ productionDate: '202-09-20' })).productionDate).toBeNull();
+  });
+
   it('shows phone formatted and price in dollars', () => {
     const v = toFormValue(makeJob({ phone: '9085551234', priceCents: 125050 }));
     expect(v.phone).toBe('(908) 555-1234');
@@ -51,6 +55,14 @@ describe('job-form', () => {
     }, {});
     expect(d).toMatchObject({ jobNumber: 'j0042', name: 'Ann', phone: '9085551234', productionDate: '2026-09-01', priceCents: 1999 });
     expect(d.signOffDate).toBeNull();
+  });
+
+  it('keeps a phone that is not a plain ten-digit number as typed, through save and reopen', () => {
+    for (const phone of ['(908) 555-010 ext 4', '555-0199', '908-555-12345']) {
+      const draft = toDraft({ ...emptyFormValue(), jobNumber: 'J1', name: 'Ann', phone: ` ${phone} `, productionDate: new Date(2026, 8, 1) }, {});
+      expect(draft.phone).toBe(phone);
+      expect(toFormValue(makeJob({ phone: draft.phone })).phone).toBe(phone);
+    }
   });
 
   it('refuses a draft with no production date', () => {

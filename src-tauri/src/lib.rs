@@ -1,5 +1,6 @@
 mod backup;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_sql::{Migration, MigrationKind};
@@ -82,19 +83,19 @@ async fn restore_latest_backup(app: tauri::AppHandle, stamp: String) -> Result<S
 }
 
 #[tauri::command]
-async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
+async fn backup_database(app: tauri::AppHandle, file_name: String) -> Result<Option<backup::Saved>, String> {
   let result = backup::backup(&db_path(&app)?, &backups_dir(&app)?, &file_name, backup::KEEP).await;
   match &result {
     Ok(Some(_)) => log::info!("backup written: {file_name}"),
     Ok(None) => log::info!("backup skipped: no database yet"),
     Err(e) => log::error!("backup failed: {e}"),
   }
-  result.map(|path| path.map(|p| p.display().to_string()))
+  result
 }
 
 /// A copy taken at launch only when an update is about to change the database (spec §7). `None` = nothing to do.
 #[tauri::command]
-async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Result<Option<String>, String> {
+async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Result<Option<backup::Saved>, String> {
   let db = db_path(&app)?;
   let latest = migrations().iter().map(|m| m.version).max().unwrap_or(0);
   if !backup::behind(&db, latest).await {
@@ -105,7 +106,7 @@ async fn backup_before_update(app: tauri::AppHandle, file_name: String) -> Resul
     Ok(_) => log::info!("backup written: {file_name}"),
     Err(e) => log::error!("backup before update failed: {e}"),
   }
-  result.map(|path| path.map(|p| p.display().to_string()))
+  result
 }
 
 /// Which of these attachment paths are still files. A folder, or a path that can't be read, is "not there".
@@ -153,6 +154,7 @@ async fn save_report(app: tauri::AppHandle, file_name: String, bytes: Vec<u8>) -
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  say_when_the_start_panics();
   tauri::Builder::default()
     // A second start brings this window forward instead: two windows on one jobs file would show stale lists.
     .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -171,22 +173,78 @@ pub fn run() {
     )
     .invoke_handler(tauri::generate_handler![backup_database, backup_before_update, database_status, restore_latest_backup, paths_exist, save_report])
     .setup(|app| {
+      STARTED.store(true, Ordering::Relaxed);
       log::info!("RailBoard {} started", app.package_info().version);
       Ok(())
     })
     .run(tauri::generate_context!())
-    .expect("error while building tauri application");
+    .unwrap_or_else(|e| {
+      show_start_failed(&e.to_string());
+      std::process::exit(1);
+    });
+}
+
+/// Set once the window exists. Until then a failure has nowhere to show itself.
+static STARTED: AtomicBool = AtomicBool::new(false);
+
+/// No window and no console in a release build: without this box a double-click on the icon does nothing at all.
+fn show_start_failed(error: &str) {
+  rfd::MessageDialog::new()
+    .set_level(rfd::MessageLevel::Error)
+    .set_title("RailBoard")
+    .set_description(start_failed_text(error))
+    .show();
+}
+
+/// Tauri panics, not returns, when the window cannot be made (no WebView2, for one), so the box hangs on the panic too.
+fn say_when_the_start_panics() {
+  let usual = std::panic::take_hook();
+  std::panic::set_hook(Box::new(move |info| {
+    usual(info);
+    if STARTED.load(Ordering::Relaxed) {
+      return;
+    }
+    let payload = info.payload();
+    let reason = payload.downcast_ref::<String>().map(String::as_str).or_else(|| payload.downcast_ref::<&str>().copied());
+    show_start_failed(reason.unwrap_or("no reason given"));
+  }));
+}
+
+/// Nothing has opened the jobs file by the time the start can fail, so "not changed" is true.
+fn start_failed_text(error: &str) -> String {
+  format!("RailBoard could not start. Your jobs were not changed.\n\nClose this message and open RailBoard again. If it still does not start, call Donovan.\n\nDetails: {error}")
 }
 
 #[cfg(test)]
 mod tests {
-  use super::{paths_exist, write_report};
+  use super::{migrations, paths_exist, start_failed_text, write_report};
   use sqlx::{Connection, SqliteConnection};
 
   fn reports_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("railboard-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
+  }
+
+  /// The app runs the list in `migrations()`; the Angular tests run every file in the folder. One without the other fails here.
+  #[test]
+  fn every_migration_file_is_in_the_list_in_order() {
+    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations")).unwrap().map(|f| f.unwrap().path()).collect();
+    files.sort();
+    let listed = migrations();
+    assert_eq!(listed.len(), files.len());
+    for (step, file) in listed.iter().zip(&files) {
+      assert_eq!(format!("{:04}_{}.sql", step.version, step.description), file.file_name().unwrap().to_str().unwrap());
+      assert_eq!(step.sql, std::fs::read_to_string(file).unwrap());
+    }
+  }
+
+  #[test]
+  fn a_failed_start_says_what_to_do_and_keeps_the_reason_for_donovan() {
+    let text = start_failed_text("failed to create webview");
+    assert!(text.starts_with("RailBoard could not start. Your jobs were not changed."));
+    assert!(text.contains("open RailBoard again. If it still does not start, call Donovan."));
+    assert!(text.ends_with("Details: failed to create webview"));
   }
 
   #[test]

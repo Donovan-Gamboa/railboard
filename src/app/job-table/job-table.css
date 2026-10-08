@@ -26,6 +26,7 @@ th, .nowrap { white-space: nowrap; }
 .done-col { width: 4rem; text-align: center; }
 td.done-col { cursor: pointer; }
 .done-box { width: 1.75rem; height: 1.75rem; cursor: pointer; accent-color: var(--rb-accent); }
+.done-box:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; }
 .name-col { min-width: 11rem; }
 .address-col { min-width: 10rem; }
 /* Long names and addresses stop at two lines; the full text is in the tooltip. */

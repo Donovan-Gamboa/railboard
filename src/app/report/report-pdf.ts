@@ -3,7 +3,7 @@ import { fromIso } from '../jobs/dates';
 import { formatDate } from '../jobs/format';
 import { JobRow, Level } from '../jobs/job';
 import { LEVEL_LABEL } from '../jobs/levels';
-import { Report } from './report';
+import { Report, dateUnreadLine } from './report';
 
 /** A pdfmake document definition. */
 export type PdfDocument = Record<string, unknown>;
@@ -28,13 +28,13 @@ function section(level: Level, jobs: JobRow[], compact: boolean): object[] {
     margin: [0, 10, 0, 6],
   };
   if (!jobs.length) return [band, { text: 'None.', color: MUTED }];
-  const titles = ['Job #', 'Customer', 'Address', 'Production date', 'Days in shop', ...(compact ? [] : ['Notes'])];
+  const titles = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', ...(compact ? [] : ['Notes'])];
   const rows = jobs.map((j) => [
     j.jobNumber,
     j.name,
     j.address,
     formatDate(j.productionDate),
-    { text: `${j.days} days · ${LEVEL_LABEL[level]}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
+    { text: `${j.days} ${j.days === 1 ? 'day' : 'days'} · ${LEVEL_LABEL[level]}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
     ...(compact ? [] : [j.notes]),
   ]);
   return [
@@ -77,6 +77,7 @@ export function reportDocument(r: Report): PdfDocument {
         layout: 'noBorders',
         margin: [0, 12, 0, 4],
       },
+      ...(r.dateUnread.length ? [{ text: dateUnreadLine(r), margin: [0, 4, 0, 0] }] : []),
       ...section('very-late', r.veryLate, false),
       ...section('late', r.late, false),
       ...section('on-track', r.onTrack, true),

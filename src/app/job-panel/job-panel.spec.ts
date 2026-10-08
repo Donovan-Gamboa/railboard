@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { Desktop } from '../desktop';
+import { BUILT_IN_COLUMNS } from '../jobs/columns';
 import { CustomField } from '../jobs/custom-fields';
 import { FieldsStore } from '../jobs/fields.store';
-import { DuplicateJobNumberError } from '../jobs/job-db';
+import { DuplicateJobNumberError, JobGoneError } from '../jobs/job-db';
 import { JobsStore } from '../jobs/jobs.store';
 import { makeJob } from '../jobs/testing';
 import { SettingsStore } from '../settings/settings.store';
@@ -56,6 +57,17 @@ describe('JobPanel', () => {
     expect(required).toEqual(['jobNumber', 'name', 'productionDate']);
   });
 
+  it('calls each field what the table and the Columns list call it', async () => {
+    const { el } = await render();
+    const columnOf: Record<string, string> = { jobNumber: 'jobNumber', name: 'name', phone: 'phone', address: 'address', signOffDate: 'signOffDate', productionDate: 'productionDate', price: 'priceCents', notes: 'notes' };
+    const labelOf = (key: string) => BUILT_IN_COLUMNS.find((c) => c.key === key)!.label;
+    for (const [id, key] of Object.entries(columnOf)) {
+      expect(el.querySelector(`label[for="${id}"]`)!.firstChild!.textContent!.trim(), id).toBe(labelOf(key));
+    }
+    // Dad's own sheet says Name, Production Date and Sign Off Date.
+    expect(['name', 'productionDate', 'signOffDate'].map(labelOf)).toEqual(['Name', 'Production date', 'Sign off date']);
+  });
+
   it('lets you leave without asking when nothing changed', async () => {
     const { fixture } = await render();
     const spy = vi.spyOn(confirmation, 'confirm');
@@ -71,6 +83,11 @@ describe('JobPanel', () => {
       return confirmation;
     });
     await expect(fixture.componentInstance.canLeave()).resolves.toBe(false);
+  });
+
+  it('has the word Close on the X at the top', async () => {
+    const { el } = await render();
+    expect(el.querySelector('.panel-head button')!.textContent!.trim()).toBe('Close');
   });
 
   it('asks before X or Cancel close the panel, and only Discard closes it', async () => {
@@ -104,6 +121,42 @@ describe('JobPanel', () => {
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(el.querySelector('#jobNumber-error')!.textContent).toContain('Job number J0001 is already used by another job.');
+  });
+
+  it('says the job is gone, not "try again", when the job being saved is no longer there', async () => {
+    const { fixture, el } = await render();
+    const add = vi.spyOn(TestBed.inject(MessageService), 'add');
+    store.save.mockRejectedValue(new JobGoneError());
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(add).toHaveBeenCalledWith({
+      severity: 'error',
+      summary: 'This job is no longer in RailBoard',
+      detail: 'It was deleted, so this change was not saved. If the job is still needed, add it again with Add Job.',
+      sticky: true,
+    });
+  });
+
+  it('gives the cursor back to Save when the save failed', async () => {
+    const { el } = await render();
+    const save = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Save'))!;
+    store.save.mockImplementation(async () => {
+      await vi.waitFor(() => expect(save.disabled).toBe(true)); // a busy button is switched off,
+      // and a real window then drops the cursor. jsdom ignores blur() on a button that is switched off, so drop it from a field.
+      const field = el.querySelector<HTMLElement>('input:not([disabled])')!;
+      field.focus();
+      field.blur();
+      expect(document.activeElement).toBe(document.body);
+      throw 'database is locked';
+    });
+    save.focus();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await vi.waitFor(() => expect(store.save.mock.settledResults[0]?.type).toBe('rejected'));
+    expect(store.save.mock.settledResults[0].value).toBe('database is locked');
+    await vi.waitFor(() => {
+      expect(save.disabled).toBe(false);
+      expect(document.activeElement).toBe(save);
+    });
   });
 
   it('does not save when required fields are blank', async () => {

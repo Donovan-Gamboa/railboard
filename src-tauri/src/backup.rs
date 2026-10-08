@@ -1,5 +1,6 @@
 //! Copies of the database in Documents\RailBoard Backups (spec §7).
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
@@ -29,8 +30,25 @@ pub async fn behind(db: &Path, latest: i64) -> bool {
   applied < latest
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Saved {
+  pub path: String,
+  /// The copy for Excel could not be written (it is open in Excel). The backup itself stands.
+  pub csv_failed: bool,
+}
+
+/// A file to write beside `target` that no other writer has: two backups of one day can run at once
+/// (the one at launch and Back up now), and a shared name lets one remove or refuse the other's file.
+fn temp_beside(target: &Path) -> PathBuf {
+  static NEXT: AtomicU32 = AtomicU32::new(0);
+  let mut name = target.as_os_str().to_owned();
+  name.push(format!(".{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+  PathBuf::from(name)
+}
+
 /// Copies `db` to `dir/file_name` and keeps the newest `keep` backups. `None` = no database yet.
-pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Result<Option<PathBuf>, String> {
+pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Result<Option<Saved>, String> {
   if !is_backup_name(file_name) {
     return Err(format!("not a backup file name: {file_name}"));
   }
@@ -40,8 +58,7 @@ pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Resu
   std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
   let target = dir.join(file_name);
   // VACUUM INTO refuses an existing file. Copy beside it, then swap, so a failed copy never costs today's good one.
-  let tmp = dir.join(format!("{file_name}.tmp"));
-  let _ = std::fs::remove_file(&tmp);
+  let tmp = temp_beside(&target);
   let copied = async {
     let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db)).await?;
     sqlx::query("VACUUM INTO ?").bind(tmp.to_string_lossy().into_owned()).execute(&mut conn).await?;
@@ -57,14 +74,15 @@ pub async fn backup(db: &Path, dir: &Path, file_name: &str, keep: usize) -> Resu
     return Err(e.to_string());
   }
   // The Excel copy is a convenience: if it can't be written (it is open in Excel), the backup itself still stands.
-  if let Err(e) = write_csv(&target, &target.with_extension("csv")).await {
-    log::warn!("backup csv not written: {e}");
-  }
+  let csv_failed = write_csv(&target, &target.with_extension("csv"))
+    .await
+    .inspect_err(|e| log::warn!("backup csv not written: {e}"))
+    .is_err();
   // Today's copy is written: an old one that will not delete is not a failed backup.
   if let Err(e) = prune(dir, keep) {
     log::warn!("old backups not cleared: {e}");
   }
-  Ok(Some(target))
+  Ok(Some(Saved { path: target.display().to_string(), csv_failed }))
 }
 
 fn prune(dir: &Path, keep: usize) -> std::io::Result<()> {
@@ -73,19 +91,30 @@ fn prune(dir: &Path, keep: usize) -> std::io::Result<()> {
     .filter(|n| is_backup_name(n))
     .collect();
   names.sort_unstable_by(|a, b| b.cmp(a)); // newest first: the date leads the name
+  // One that will not delete (another program has it) must not keep the ones after it: the rest still go, then it is reported.
+  let mut result = Ok(());
   for old in names.iter().skip(keep) {
-    std::fs::remove_file(dir.join(old))?;
-    let _ = std::fs::remove_file(dir.join(old).with_extension("csv")); // its Excel copy, if it has one
+    match std::fs::remove_file(dir.join(old)) {
+      Ok(()) => drop(std::fs::remove_file(dir.join(old).with_extension("csv"))), // its Excel copy, if it has one
+      Err(e) => result = Err(e),
+    }
   }
-  // An Excel copy whose backup is gone (its own delete failed earlier) goes too. Other .csv files are not ours.
   for path in std::fs::read_dir(dir)?.filter_map(|e| Some(e.ok()?.path())) {
+    // An Excel copy whose backup is gone (its own delete failed earlier) goes too. Other .csv files are not ours.
     let db = path.with_extension("db");
-    let ours = path.extension().is_some_and(|e| e == "csv") && db.file_name().and_then(|n| n.to_str()).is_some_and(is_backup_name);
-    if ours && !db.exists() {
+    let orphan = path.extension().is_some_and(|e| e == "csv") && db.file_name().and_then(|n| n.to_str()).is_some_and(is_backup_name) && !db.exists();
+    if orphan || is_stale_temp(&path) {
       let _ = std::fs::remove_file(&path);
     }
   }
-  Ok(())
+  result
+}
+
+/// A temporary file of ours that a copy cut short (the laptop went off) left behind. A day old: no writer still has it.
+fn is_stale_temp(path: &Path) -> bool {
+  let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+  let ours = name.ends_with(".tmp") && name.split_once('.').is_some_and(|(stem, _)| is_backup_name(&format!("{stem}.db")));
+  ours && path.metadata().and_then(|m| m.modified()).is_ok_and(|at| at.elapsed().is_ok_and(|age| age.as_secs() > 24 * 60 * 60))
 }
 
 /// Quoted for CSV. Excel would run a cell that starts like a formula; a leading ' makes it plain text.
@@ -153,7 +182,7 @@ pub async fn write_csv(db: &Path, csv: &Path) -> Result<bool, String> {
     return Ok(false);
   };
   // Beside it, then swap, like the database copy.
-  let tmp = csv.with_extension("csv.tmp");
+  let tmp = temp_beside(csv);
   if let Err(e) = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, csv)) {
     let _ = std::fs::remove_file(&tmp);
     return Err(e.to_string());
@@ -189,8 +218,19 @@ async fn health(db: &Path) -> &'static str {
   }
 }
 
+/// A backup worth restoring: SQLite can read it and it holds the jobs table.
+/// An empty file passes `quick_check` as a sound database with nothing in it.
 async fn opens(db: &Path) -> bool {
-  health(db).await == "ok"
+  if health(db).await != "ok" {
+    return false;
+  }
+  let has_jobs = async {
+    let mut conn = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(db)).await?;
+    let found: i64 = sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'jobs'").fetch_one(&mut conn).await?;
+    conn.close().await?;
+    Ok::<_, sqlx::Error>(found > 0)
+  };
+  has_jobs.await.unwrap_or(false)
 }
 
 /// The date in a backup's name: `railboard-YYYY-MM-DD…`.
@@ -330,13 +370,13 @@ mod tests {
     let out = dir.join("backups");
     add_row(&db).await;
     let first = backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap().unwrap();
-    assert_eq!(rows(&first).await, 1);
+    assert_eq!(rows(Path::new(&first.path)).await, 1);
 
     add_row(&db).await;
     let second = backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap().unwrap();
     assert_eq!(second, first);
-    assert_eq!(rows(&second).await, 2);
-    assert!(!out.join("railboard-2026-09-30.db.tmp").exists());
+    assert_eq!(rows(Path::new(&second.path)).await, 2);
+    assert_eq!(names(&out), ["railboard-2026-09-30.db"]);
   }
 
   #[tokio::test]
@@ -425,8 +465,9 @@ mod tests {
     // Stands in for "open in Excel": something sits at the CSV's name that cannot be replaced.
     std::fs::create_dir_all(out.join("railboard-2026-09-30.csv")).unwrap();
     let copy = backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap().unwrap();
-    assert!(copy.is_file());
-    assert!(!out.join("railboard-2026-09-30.csv.tmp").exists());
+    assert!(Path::new(&copy.path).is_file());
+    assert!(copy.csv_failed, "Dad is told: the copy he opens in Excel is not today's");
+    assert_eq!(names(&out), ["railboard-2026-09-30.csv", "railboard-2026-09-30.db"]);
   }
 
   #[tokio::test]
@@ -457,6 +498,7 @@ mod tests {
 
   async fn good_backup(path: &Path, row_count: usize) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    sqlx::raw_sql("CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY)").execute(&mut open(path).await).await.unwrap();
     for _ in 0..row_count {
       add_row(path).await;
     }
@@ -507,7 +549,8 @@ mod tests {
     let out = dir.join("backups");
     add_row(&db).await;
     std::fs::create_dir_all(out.join("railboard-2026-01-01.db")).unwrap(); // a folder cannot be deleted as a file
-    assert_eq!(backup(&db, &out, "railboard-2026-09-30.db", 1).await, Ok(Some(out.join("railboard-2026-09-30.db"))));
+    let saved = backup(&db, &out, "railboard-2026-09-30.db", 1).await.unwrap().unwrap();
+    assert_eq!(saved, Saved { path: out.join("railboard-2026-09-30.db").display().to_string(), csv_failed: false });
   }
 
   #[tokio::test]
@@ -518,7 +561,93 @@ mod tests {
     add_row(&db).await;
     std::fs::create_dir_all(out.join("railboard-2026-09-30.db")).unwrap(); // a folder sits where the backup goes
     assert!(backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.is_err());
-    assert!(!out.join("railboard-2026-09-30.db.tmp").exists());
+    assert_eq!(names(&out), ["railboard-2026-09-30.db"]);
+  }
+
+  #[tokio::test]
+  async fn each_writer_copies_to_a_file_of_its_own() {
+    let dir = temp_dir("own-temp");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    // Another backup of the same day is half-way: its files are in use and cannot be removed or written over.
+    std::fs::create_dir_all(out.join("railboard-2026-09-30.db.tmp")).unwrap();
+    std::fs::create_dir_all(out.join("railboard-2026-09-30.csv.tmp")).unwrap();
+    let saved = backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap().unwrap();
+    assert!(!saved.csv_failed);
+    assert_eq!(names(&out), ["railboard-2026-09-30.csv", "railboard-2026-09-30.csv.tmp", "railboard-2026-09-30.db", "railboard-2026-09-30.db.tmp"]);
+    assert_ne!(temp_beside(&db), temp_beside(&db));
+  }
+
+  #[tokio::test]
+  async fn a_failed_backup_keeps_the_copy_made_earlier_that_day() {
+    let dir = temp_dir("keeps-earlier");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap();
+    let earlier = std::fs::read(out.join("railboard-2026-09-30.db")).unwrap();
+
+    damage(&db); // the jobs file went bad during the day: it can no longer be copied
+    assert!(backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.is_err());
+    assert_eq!(std::fs::read(out.join("railboard-2026-09-30.db")).unwrap(), earlier);
+    assert_eq!(names(&out), ["railboard-2026-09-30.csv", "railboard-2026-09-30.db"]);
+  }
+
+  #[tokio::test]
+  async fn clearing_goes_on_past_an_old_backup_that_will_not_delete() {
+    let dir = temp_dir("prune-goes-on");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    jobs_db(&db).await;
+    std::fs::create_dir_all(out.join("railboard-2026-02-01.db")).unwrap(); // a folder cannot be deleted as a file
+    for name in ["railboard-2026-01-01.db", "railboard-2026-01-01.csv", "railboard-2025-12-01.csv"] {
+      std::fs::write(out.join(name), "x").unwrap();
+    }
+    backup(&db, &out, "railboard-2026-09-30.db", 1).await.unwrap();
+    // The older backup, its Excel copy and the Excel copy with no backup are gone, though the one before them stayed.
+    assert_eq!(names(&out), ["railboard-2026-02-01.db", "railboard-2026-09-30.csv", "railboard-2026-09-30.db"]);
+  }
+
+  #[tokio::test]
+  async fn a_temp_file_left_by_a_copy_that_was_cut_short_is_cleared_a_day_later() {
+    let dir = temp_dir("stale-temp");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    add_row(&db).await;
+    std::fs::create_dir_all(&out).unwrap();
+    let left = ["railboard-2026-09-01.db.412-0.tmp", "railboard-2026-09-01-before-import.csv.412-1.tmp", "railboard-2026-09-29.db.tmp", "notes.tmp"];
+    for name in left {
+      std::fs::write(out.join(name), "x").unwrap();
+      written_at(&out.join(name), 1_000);
+    }
+    std::fs::write(out.join("railboard-2026-09-30.db.413-0.tmp"), "x").unwrap(); // written just now: its writer may still be at work
+    backup(&db, &out, "railboard-2026-09-30.db", KEEP).await.unwrap();
+    assert_eq!(names(&out), ["notes.tmp", "railboard-2026-09-30.db", "railboard-2026-09-30.db.413-0.tmp"]);
+  }
+
+  #[tokio::test]
+  async fn a_restore_that_stops_half_way_can_be_done_again() {
+    let dir = temp_dir("restore-half-way");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    damage(&db);
+    std::fs::write(dir.join("railboard.db-wal"), "old side file").unwrap();
+    good_backup(&out.join("railboard-2026-09-28.db"), 2).await;
+    // The jobs file is set aside, then its side file cannot be: a folder with something in it sits at that name.
+    std::fs::create_dir_all(dir.join("railboard-damaged-20260930-214502.db-wal").join("x")).unwrap();
+
+    assert!(restore(&db, &out, "20260930-214502").await.is_err());
+    assert_eq!(std::fs::read(dir.join("railboard-damaged-20260930-214502.db")).unwrap(), vec![b'x'; 4096], "the file that would not open is kept");
+    assert!(!db.exists(), "nothing was put in its place");
+    assert_eq!(rows(&out.join("railboard-2026-09-28.db")).await, 2, "the backup is untouched");
+    // The next launch, or the same button again, still offers the same backup.
+    assert_eq!(status(&db, &out).await, status_of("missing", Some("2026-09-28")));
+
+    assert_eq!(restore(&db, &out, "20260930-214530").await, Ok("2026-09-28".to_string()));
+    assert_eq!(rows(&db).await, 2);
+    assert!(!dir.join("railboard.db-wal").exists(), "an old side file must not be applied to the restored copy");
+    assert!(dir.join("railboard-damaged-20260930-214530.db-wal").exists());
   }
 
   #[tokio::test]
@@ -544,6 +673,20 @@ mod tests {
     assert_eq!(status(&db, &dir.join("backups")).await, status_of("damaged", None));
     assert!(restore(&db, &dir.join("backups"), "20260930-214502").await.is_err());
     assert!(db.exists(), "nothing is moved when there is nothing to restore");
+  }
+
+  #[tokio::test]
+  async fn a_backup_with_no_jobs_in_it_is_passed_over() {
+    let dir = temp_dir("restore-empty-backup");
+    let db = dir.join("railboard.db");
+    let out = dir.join("backups");
+    damage(&db);
+    good_backup(&out.join("railboard-2026-09-27.db"), 1).await;
+    add_row(&out.join("railboard-2026-09-28.db")).await; // a sound database, but not RailBoard's
+    std::fs::write(out.join("railboard-2026-09-29.db"), "").unwrap(); // a full disk or a cloud placeholder: SQLite reads it as empty
+    assert_eq!(status(&db, &out).await, status_of("damaged", Some("2026-09-27")));
+    assert_eq!(restore(&db, &out, "20260930-214502").await, Ok("2026-09-27".to_string()));
+    assert_eq!(rows(&db).await, 1);
   }
 
   #[tokio::test]
@@ -618,6 +761,20 @@ mod tests {
        \"2\",\"Bo\",\"\",\"\",\"\",\"No\",\"\"\r\n\
        \"3\",\"Cy\",\"\",\"\",\"\",\"No\",\"\"\r\n"
     );
+  }
+
+  #[test]
+  fn the_result_goes_to_the_screen_with_the_keys_it_reads() {
+    // The screen reads `csvFailed`. Spelled any other way, the "copy you open in Excel is not today's" message never shows.
+    let sent = serde_json::to_value(Saved { path: "p".into(), csv_failed: true }).unwrap();
+    assert_eq!(sent, serde_json::json!({ "path": "p", "csvFailed": true }));
+  }
+
+  #[test]
+  fn the_status_goes_to_the_screen_with_the_keys_it_reads() {
+    // The screen reads `latestBackup`. Spelled any other way, the could-not-open screen never offers the copy to restore.
+    let sent = serde_json::to_value(Status { state: "damaged", latest_backup: Some("2026-09-28".into()) }).unwrap();
+    assert_eq!(sent, serde_json::json!({ "state": "damaged", "latestBackup": "2026-09-28" }));
   }
 
   #[tokio::test]

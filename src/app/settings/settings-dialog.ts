@@ -1,19 +1,25 @@
 import { Component, ElementRef, Injector, afterNextRender, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { DialogModule } from '@openng/optimus-ui/dialog';
+import { Dialog, DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { BusyFocus } from '../busy-focus';
 import { Desktop } from '../desktop';
+import { focusAfterDialog } from '../dialog-focus';
 import { ImportPlan, ImportPreview, NotOldJobsFileError, importPreview, readOldJobsFile } from '../import/old-jobs';
 import { Column, customKey, moveColumn, toChoices } from '../jobs/columns';
 import { CustomField, FIELD_TYPES, FieldType, labelProblem } from '../jobs/custom-fields';
+import { FieldHalfRemovedError } from '../jobs/custom-fields.repository';
 import { todayIso } from '../jobs/dates';
 import { FieldsStore } from '../jobs/fields.store';
 import { JobsStore } from '../jobs/jobs.store';
-import { errorToast } from '../toasts';
+import { errorToast, excelCopyToast } from '../toasts';
 import { SettingsStore, TEXT_SIZES, TextSize } from './settings.store';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Says what is already gone, what to press, and where the copy from just before is. No "try again": Remove is the retry. */
+const HALF_REMOVED =
+  'It is still listed, but what was typed in it has been removed from every job. Press Remove again to finish. A backup from just before is in Documents\\RailBoard Backups.';
 
 interface Preview extends ImportPreview {
   fileName: string;
@@ -24,7 +30,7 @@ interface Preview extends ImportPreview {
 
 @Component({
   selector: 'app-settings-dialog',
-  imports: [ButtonModule, DialogModule, InputTextModule],
+  imports: [BusyFocus, ButtonModule, DialogModule, InputTextModule],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.css',
 })
@@ -32,7 +38,7 @@ export class SettingsDialog {
   readonly visible = model(false);
   readonly closed = output<void>();
 
-  private readonly store = inject(JobsStore);
+  protected readonly store = inject(JobsStore);
   private readonly desktop = inject(Desktop);
   private readonly messages = inject(MessageService);
   private readonly injector = inject(Injector);
@@ -98,7 +104,7 @@ export class SettingsDialog {
       this.desktop.log('info', `import: ${p.toAdd.length} added, ${p.alreadyHere} already here (${p.differences.length} differences), ${p.attention.length} to check, ${p.plan.skipped.length} skipped, ${p.plan.merged} merged`);
       this.messages.add({ severity: 'success', summary: `Imported ${this.jobsWord(p.toAdd.length)}` });
       this.preview.set(null);
-      this.visible.set(false);
+      this.requestClose();
     } finally {
       this.importing.set(false);
     }
@@ -111,6 +117,8 @@ export class SettingsDialog {
     try {
       await this.settings.setTextSize(size);
     } catch (e) {
+      // The store went back to the saved size; the dot the click moved has to follow it.
+      for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="text-size"]')) radio.checked = radio.value === this.settings.textSize();
       this.messages.add(errorToast('Could not save the text size', e));
     }
   }
@@ -119,23 +127,49 @@ export class SettingsDialog {
   protected readonly emailError = signal(false);
   protected readonly emailStatus = signal('');
 
+  private readonly dialog = viewChild.required(Dialog);
+
   constructor() {
-    // Opening the dialog starts from what is saved, not from an abandoned edit.
+    // Untracked: saving changes bossEmail, and that must not wipe the "Saved." just shown.
     effect(() => {
-      if (this.visible()) {
-        // Untracked: saving changes bossEmail, and that must not wipe the "Saved." just shown.
-        this.email.set(untracked(this.settings.bossEmail));
-        this.emailError.set(false);
-        this.emailStatus.set('');
-      }
+      if (this.visible()) untracked(() => void this.opened());
     });
+    // The dialog hides itself on its Close button and on Escape, and nothing it emits can stop that.
+    // ponytail: its close() is replaced so both ask first. If an update of the library stops going through close(), the Close and Escape tests fail.
+    afterNextRender(() => {
+      this.dialog().close = (event) => {
+        event.preventDefault();
+        this.requestClose();
+      };
+    });
+  }
+
+  /** Opening the dialog starts from what is saved, not from an abandoned edit. */
+  private async opened(): Promise<void> {
+    this.emailError.set(false);
+    this.emailStatus.set('');
+    // A launch that could not read the settings gets a second try here: this page is where they are changed.
+    if (!this.settings.loaded()) {
+      try {
+        await this.settings.load();
+      } catch (e) {
+        // No message: the launch showed one, and the line on this page says it each time it is opened.
+        this.desktop.log('error', `Could not load your settings: ${e}`);
+      }
+    }
+    this.email.set(this.settings.bossEmail());
   }
 
   protected async saveEmail(): Promise<void> {
     const email = this.email().trim();
     this.emailStatus.set('');
     this.emailError.set(email !== '' && !EMAIL.test(email));
-    if (this.emailError()) return;
+    if (this.emailError()) {
+      document.getElementById('boss-email')?.focus();
+      return;
+    }
+    // Nothing typed and nothing saved: a click by mistake, not a removal.
+    if (!email && !this.settings.bossEmail()) return;
     try {
       await this.settings.setBossEmail(email);
       this.email.set(email);
@@ -151,12 +185,10 @@ export class SettingsDialog {
     if (this.backingUp()) return;
     this.backingUp.set(true);
     try {
-      const path = await this.desktop.backup(`railboard-${todayIso()}.db`);
-      this.messages.add(
-        path
-          ? { severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' }
-          : { severity: 'info', summary: 'There is nothing to back up yet' },
-      );
+      const saved = await this.desktop.backup(`railboard-${todayIso()}.db`);
+      if (!saved) this.messages.add({ severity: 'info', summary: 'There is nothing to back up yet' });
+      else if (saved.csvFailed) this.messages.add(excelCopyToast());
+      else this.messages.add({ severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' });
     } catch (e) {
       this.messages.add(errorToast('Could not back up the jobs', e));
     } finally {
@@ -208,7 +240,12 @@ export class SettingsDialog {
   protected async setShown(key: string, box: HTMLInputElement): Promise<void> {
     const shown = box.checked;
     // Not saved: the box goes back, so it never shows a tick the table does not have.
-    if (!(await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c))))) box.checked = !shown;
+    if (!(await this.saveColumns(this.fields.columns().map((c) => (c.key === key ? { ...c, shown } : c))))) {
+      box.checked = !shown;
+      return;
+    }
+    const label = this.fields.columns().find((c) => c.key === key)?.label;
+    this.announce.set(shown ? `Now showing ${label} in the table.` : `No longer showing ${label} in the table.`);
   }
 
   protected async move(column: Column, by: -1 | 1): Promise<void> {
@@ -238,7 +275,8 @@ export class SettingsDialog {
       accept: async () => {
         if (!(await this.saveColumns([]))) return;
         this.announce.set('The table is back to the usual layout.');
-        afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+        this.messages.add({ severity: 'success', summary: 'The table is back to the usual layout', detail: 'Your own fields and what is typed in them are still here.' });
+        this.focusColumnsTitle();
       },
     });
   }
@@ -247,8 +285,10 @@ export class SettingsDialog {
   protected readonly newLabel = signal('');
   protected readonly newType = signal<FieldType>('text');
   protected readonly addError = signal('');
+  protected readonly adding = signal(false);
 
   protected async addField(): Promise<void> {
+    if (this.adding()) return; // a second click would add the same name again, and the database refuses it
     const label = this.newLabel().trim();
     this.addError.set(labelProblem(label, this.fields.fields()) ?? '');
     if (this.addError()) {
@@ -256,11 +296,14 @@ export class SettingsDialog {
       return;
     }
     const type = this.newType();
+    this.adding.set(true);
     try {
       await this.fields.add(label, type);
     } catch (e) {
       this.messages.add(errorToast('Could not add the field', e, false));
       return;
+    } finally {
+      this.adding.set(false);
     }
     // The kind only: a field's name can be a customer's.
     this.desktop.log('info', `custom field added: ${type}`);
@@ -299,6 +342,7 @@ export class SettingsDialog {
     }
     this.renaming.set(null);
     this.announce.set(`Renamed to ${label}.`);
+    this.messages.add({ severity: 'success', summary: `Renamed to ${label}`, detail: 'The table and the job panel use the new name.' });
     this.focusRowButton(field, '.rename');
   }
 
@@ -335,15 +379,46 @@ export class SettingsDialog {
     }
     try {
       await this.fields.remove(field.id);
-      await this.store.load();
     } catch (e) {
-      this.messages.add(errorToast('Could not remove the field', e, false));
+      // Half-way on a field no job used lost nothing, and no backup was made: the plain message is the true one.
+      if (e instanceof FieldHalfRemovedError && used) {
+        await this.store.reload();
+        this.messages.add({ ...errorToast('Could not finish removing the field', e.cause, false), detail: HALF_REMOVED });
+      } else {
+        this.messages.add(errorToast('Could not remove the field', e instanceof FieldHalfRemovedError ? e.cause : e, false));
+      }
       return;
     }
+    await this.store.reload();
     this.desktop.log('info', `custom field removed: ${field.type}, ${this.jobsWord(used)} had a value`);
     this.announce.set(`Removed ${field.label}.`);
+    this.messages.add({ severity: 'success', summary: `Removed ${field.label}`, detail: used ? `It is gone from ${this.jobsWord(used)}. A backup was saved first.` : 'No job had anything in it.' });
     // Its row is gone: land on the heading rather than nowhere.
-    afterNextRender(() => document.getElementById('columns-title')?.focus(), { injector: this.injector });
+    this.focusColumnsTitle();
+  }
+
+  /** After a question was answered Yes: the question may still be fading out, and would take the cursor back. */
+  private focusColumnsTitle(): void {
+    afterNextRender(() => focusAfterDialog(() => document.getElementById('columns-title')?.focus()), { injector: this.injector });
+  }
+
+  /** Close, Escape and the end of an import come here: an address that was typed and not saved is never dropped without a word. */
+  protected requestClose(): void {
+    if (this.email().trim() === this.settings.bossEmail()) return this.visible.set(false);
+    this.confirmation.confirm({
+      header: 'Unsaved email',
+      message: "You changed the boss's email but did not save it. Discard your changes?",
+      icon: 'pi pi-exclamation-triangle',
+      acceptButtonProps: { label: 'Discard changes', severity: 'danger' },
+      rejectButtonProps: { label: 'Keep editing', severity: 'secondary', outlined: true },
+      accept: () => this.visible.set(false),
+      reject: () => {
+        // The box is on the Settings page, whichever view the question was asked from.
+        this.columnsView.set(false);
+        this.preview.set(null);
+        afterNextRender(() => focusAfterDialog(() => document.getElementById('boss-email')?.focus()), { injector: this.injector });
+      },
+    });
   }
 
   protected onHide(): void {

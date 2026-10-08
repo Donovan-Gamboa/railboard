@@ -1,9 +1,11 @@
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
 
+/** Two digits: 9 → "09". */
+export const pad2 = (n: number): string => String(n).padStart(2, '0');
+
 export function toIso(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
 /** Today's local calendar date. Never use toISOString() for this: it is UTC. */
@@ -38,6 +40,8 @@ export function parseUsDate(text: string): Date | null | 'invalid' {
   const month = Number(m[1]);
   const day = Number(m[2]);
   const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  // A four-digit year outside 1900 to 2100 is a slip (0202 for 2026), and below 1000 it could not be read back.
+  if (year < 1900 || year > 2100) return 'invalid';
   const d = new Date(year, month - 1, day);
   // new Date() rolls 2/30 over to 3/2 and maps years below 100 to 19xx; both come back different.
   return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : 'invalid';

@@ -3,10 +3,13 @@
   <details class="legend">
     <summary>What do the colours mean?</summary>
     <ul>
-      <li><span class="days-pill" data-level="on-track"><span class="days-label">On track</span></span> under {{ lateWeeks }} weeks in the shop</li>
-      <li><span class="days-pill" data-level="late"><span class="days-label">Late</span></span> {{ lateWeeks }} weeks or more in the shop</li>
+      <li><span class="days-pill" data-level="on-track"><span class="days-label">On track</span></span> under {{ lateDays }} days in the shop</li>
+      <li><span class="days-pill" data-level="late"><span class="days-label">Late</span></span> {{ lateDays }} days or more in the shop</li>
       <li><span class="days-pill" data-level="very-late"><span class="days-label">Very late</span></span> {{ veryLateDays }} days or more in the shop</li>
       <li><span class="days-pill" data-level="done"><span class="days-label">Done</span></span> finished; the number stops counting. Jobs brought in from the old app have no finish date, so they show no number.</li>
+      @if (dateUnread()) {
+        <li><span class="days-pill" data-level="done"><span class="days-label">{{ checkDate }}</span></span> RailBoard cannot read this job's production date, so it cannot count the days. Click the job and enter the date again.</li>
+      }
     </ul>
   </details>
 </div>
@@ -23,16 +26,16 @@
     <tr>
       @for (c of shown(); track c.key) {
         @switch (c.key) {
-          @case ('done') { <th scope="col" class="done-col">Done</th> }
-          @case ('jobNumber') { <th scope="col" pSortableColumn="jobNumber">Job # <p-sortIcon field="jobNumber" /></th> }
-          @case ('name') { <th scope="col" pSortableColumn="name" class="name-col">Name <p-sortIcon field="name" /></th> }
-          @case ('phone') { <th scope="col" class="col-phone">Phone</th> }
-          @case ('address') { <th scope="col" pSortableColumn="address" class="address-col col-address">Address <p-sortIcon field="address" /></th> }
-          @case ('productionDate') { <th scope="col" pSortableColumn="productionDate">Production <p-sortIcon field="productionDate" /></th> }
-          @case ('priceCents') { <th scope="col" pSortableColumn="priceCents" class="num col-price">Price <p-sortIcon field="priceCents" /></th> }
-          @case ('signOffDate') { <th scope="col" pSortableColumn="signOffDate">Sign-off date <p-sortIcon field="signOffDate" /></th> }
-          @case ('notes') { <th scope="col" class="extra-col">Notes</th> }
-          @case ('days') { <th scope="col" pSortableColumn="days" [class.pin-right]="$last">Days in shop <p-sortIcon field="days" /></th> }
+          @case ('done') { <th scope="col" class="done-col">{{ c.label }}</th> }
+          @case ('jobNumber') { <th scope="col" pSortableColumn="jobNumber">{{ c.label }} <p-sortIcon field="jobNumber" /></th> }
+          @case ('name') { <th scope="col" pSortableColumn="name" class="name-col">{{ c.label }} <p-sortIcon field="name" /></th> }
+          @case ('phone') { <th scope="col" class="col-phone">{{ c.label }}</th> }
+          @case ('address') { <th scope="col" pSortableColumn="address" class="address-col col-address">{{ c.label }} <p-sortIcon field="address" /></th> }
+          @case ('productionDate') { <th scope="col" pSortableColumn="productionDate">{{ c.label }} <p-sortIcon field="productionDate" /></th> }
+          @case ('priceCents') { <th scope="col" pSortableColumn="priceCents" class="num col-price">{{ c.label }} <p-sortIcon field="priceCents" /></th> }
+          @case ('signOffDate') { <th scope="col" pSortableColumn="signOffDate">{{ c.label }} <p-sortIcon field="signOffDate" /></th> }
+          @case ('notes') { <th scope="col" class="extra-col">{{ c.label }}</th> }
+          @case ('days') { <th scope="col" pSortableColumn="days" [class.pin-right]="$last">{{ c.label }} <p-sortIcon field="days" /></th> }
           @default {
             <!-- One of Dad's own fields. The sort field is a path into the row: custom.<id>. -->
             <th scope="col" class="extra-col" [class.num]="c.field?.type === 'number'" [pSortableColumn]="'custom.' + c.field?.id">{{ c.label }} <p-sortIcon [field]="'custom.' + c.field?.id" /></th>

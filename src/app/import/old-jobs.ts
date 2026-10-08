@@ -1,9 +1,9 @@
-import { parseUsDate, toIso } from '../jobs/dates';
-import { formatDate, formatPhone, formatPrice } from '../jobs/format';
+import { pad2, parseUsDate, toIso } from '../jobs/dates';
+import { digitsOnly, formatDate, formatPhone, formatPrice, storedPhone } from '../jobs/format';
 import { Job, JobDraft } from '../jobs/job';
 
 /** The columns the old FC_Helper app wrote (spec §8). */
-export const OLD_COLUMNS = [
+const OLD_COLUMNS = [
   'Sign Off Date', 'Name', 'Phone Number', 'Location', 'Production Date', 'Price', 'Notes', 'Job Number', 'Status',
 ] as const;
 type OldColumn = (typeof OLD_COLUMNS)[number];
@@ -36,17 +36,21 @@ export interface ImportPlan {
 
 export class NotOldJobsFileError extends Error {
   constructor(readonly missing: string[]) {
-    super(`It has no ${missing.join(', ')} column${missing.length === 1 ? '' : 's'}.`);
+    // Most columns missing: another file, or not a spreadsheet at all. A list of names would only be noise.
+    super(
+      missing.length > OLD_COLUMNS.length / 2
+        ? 'It does not hold the list of jobs, so nothing was imported.'
+        : `It has no ${missing.join(', ')} column${missing.length === 1 ? '' : 's'}.`,
+    );
   }
 }
 
 const DATE_TEXT = /^(\d{4})-(\d{2})-(\d{2})( 00:00:00)?$/;
-const pad = (n: number) => String(n).padStart(2, '0');
 
 function text(v: unknown): string {
   if (v === null || v === undefined) return '';
-  // SheetJS date cells are UTC midnights: read them with UTC getters or evenings shift a day.
-  if (v instanceof Date) return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())}`;
+  // readOldJobsFile asks for dates whose UTC reading is what the cell shows, so the laptop's time zone never moves the day.
+  if (v instanceof Date) return `${v.getUTCFullYear()}-${pad2(v.getUTCMonth() + 1)}-${pad2(v.getUTCDate())}`;
   return String(v).trim();
 }
 
@@ -60,7 +64,7 @@ function cellDate(v: unknown): string | null | 'invalid' {
 }
 
 /** Cents for each price in the cell. Letters and symbols in front were the payment method: dropped, never kept. */
-export function parsePrices(v: unknown): number[] | 'unreadable' {
+function parsePrices(v: unknown): number[] | 'unreadable' {
   if (typeof v === 'number') return v < 0 ? 'unreadable' : [Math.round(v * 100)];
   const prices: number[] = [];
   for (const token of text(v).split(/\s+/).filter(Boolean)) {
@@ -76,12 +80,10 @@ export function parsePrices(v: unknown): number[] | 'unreadable' {
 }
 
 /** Ten clean digits (a leading 1 dropped), blank when it is just the job number, otherwise as typed. */
-export function cleanPhone(v: unknown, jobNumber: string): string {
+function cleanPhone(v: unknown, jobNumber: string): string {
   const typed = text(v);
-  let digits = typed.replace(/\D/g, '');
-  if (digits && digits === jobNumber.replace(/\D/g, '')) return '';
-  if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
-  return digits.length === 10 ? digits : typed;
+  const digits = digitsOnly(typed);
+  return digits && digits === digitsOnly(jobNumber) ? '' : storedPhone(typed);
 }
 
 /** Spec §8: turns the old sheet's rows (header first) into jobs to write, rows to look at and rows left out. */
@@ -104,7 +106,7 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
 
     const production = cellDate(at(r, 'Production Date'));
     if (production === null || production === 'invalid') {
-      return note(plan.skipped, `production date "${text(at(r, 'Production Date'))}" can't be read`);
+      return note(plan.skipped, production === null ? 'no production date' : `production date "${text(at(r, 'Production Date'))}" can't be read`);
     }
     const noNumber = !typed ? 'no job number' : /^enter/i.test(typed) ? 'no job number' : DATE_TEXT.test(typed) ? 'the job number was a date' : null;
     const read = parsePrices(at(r, 'Price'));
@@ -112,7 +114,7 @@ export function parseOldJobs(rows: unknown[][]): ImportPlan {
     const nums = noNumber ? [] : (typed.match(/\d+/g) ?? []);
     const split = nums.length > 1 && /^[\d\s-]+$/.test(typed) && prices.length === nums.length;
     if (!split && prices.length > 1) {
-      return note(plan.skipped, `${Math.max(nums.length, 1)} job number${nums.length > 1 ? 's' : ''} but ${prices.length} prices`);
+      return note(plan.skipped, `${prices.length} prices but not a job number for each one; type one job number for each price with a space between them, or one total price`);
     }
 
     const signOff = cellDate(at(r, 'Sign Off Date'));
@@ -171,7 +173,7 @@ export async function readOldJobsFile(bytes: Uint8Array): Promise<ImportPlan> {
   }
   if (!sheet) throw new NotOldJobsFileError([...OLD_COLUMNS]);
   // blankrows + header:1 keep array positions equal to Excel rows, which OLD-<row> depends on.
-  return parseOldJobs(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true }));
+  return parseOldJobs(XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true, UTC: true }));
 }
 
 export interface ImportDifference {

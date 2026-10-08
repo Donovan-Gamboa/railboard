@@ -29,9 +29,9 @@ describe('Desktop', () => {
     mockIPC((cmd, args) => {
       if (cmd !== 'backup_database') return;
       asked.push(args);
-      return 'C:\\Users\\x\\Documents\\RailBoard Backups\\railboard-2026-09-30.db';
+      return { path: 'C:\\Users\\x\\Documents\\RailBoard Backups\\railboard-2026-09-30.db', csvFailed: true };
     });
-    await expect(new Desktop().backup('railboard-2026-09-30.db')).resolves.toContain('RailBoard Backups');
+    await expect(new Desktop().backup('railboard-2026-09-30.db')).resolves.toEqual({ path: expect.stringContaining('RailBoard Backups'), csvFailed: true });
     expect(asked).toEqual([{ fileName: 'railboard-2026-09-30.db' }]);
   });
 
@@ -40,9 +40,9 @@ describe('Desktop', () => {
     mockIPC((cmd, args) => {
       if (cmd !== 'backup_before_update') return null;
       seen.push(args);
-      return 'C:\\Users\\x\\Documents\\RailBoard Backups\\railboard-2026-09-30-before-update.db';
+      return { path: 'C:\\Users\\x\\Documents\\RailBoard Backups\\railboard-2026-09-30-before-update.db', csvFailed: false };
     });
-    await expect(new Desktop().backupBeforeUpdate('railboard-2026-09-30-before-update.db')).resolves.toContain('before-update');
+    await expect(new Desktop().backupBeforeUpdate('railboard-2026-09-30-before-update.db')).resolves.toEqual({ path: expect.stringContaining('before-update'), csvFailed: false });
     expect(seen).toEqual([{ fileName: 'railboard-2026-09-30-before-update.db' }]);
   });
 

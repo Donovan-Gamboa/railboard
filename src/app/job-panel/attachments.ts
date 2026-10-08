@@ -1,7 +1,8 @@
-import { Component, PendingTasks, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, PendingTasks, afterNextRender, effect, inject, input, signal, untracked } from '@angular/core';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { Desktop } from '../desktop';
+import { focusAfterDialog, focusLost } from '../dialog-focus';
 import { errorToast } from '../toasts';
 import { Attachment, AttachmentsRepository } from './attachments.repository';
 
@@ -34,8 +35,12 @@ export class Attachments {
   private readonly confirmation = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly files = signal<AttachmentRow[]>([]);
+  /** True while the list on screen is empty because it could not be read, not because the job has no files. */
+  protected readonly loadFailed = signal(false);
 
   constructor() {
     effect(() => {
@@ -49,6 +54,12 @@ export class Attachments {
     return this.act('Could not add the file', async (jobId) => {
       const path = await this.desktop.pickFile();
       if (!path) return;
+      // Windows does not tell capitals apart in a path.
+      const already = this.files().find((f) => f.path.toLowerCase() === path.toLowerCase());
+      if (already) {
+        this.messages.add({ severity: 'info', summary: 'Already added', detail: `${already.name} is already with this job. Nothing was added.` });
+        return;
+      }
       await this.repo.add(jobId, path);
       // Cancel on the panel does not undo this, so say it is already saved.
       this.messages.add({ severity: 'success', summary: 'File added', detail: `${nameAndFolder(path).name} is saved with this job.` });
@@ -91,7 +102,20 @@ export class Attachments {
       icon: 'pi pi-times',
       acceptButtonProps: { label: 'Remove', severity: 'danger' },
       rejectButtonProps: { label: 'Keep', severity: 'secondary', outlined: true },
-      accept: () => this.act('Could not remove the shortcut', () => this.repo.remove(file.id)),
+      accept: async () => {
+        await this.act('Could not remove the shortcut', async () => {
+          await this.repo.remove(file.id);
+          this.messages.add({ severity: 'success', summary: 'Shortcut removed', detail: `${file.name} itself is still where it was.` });
+        });
+        // The Remove button left with its row. Once the question has faded out, go on to Add file.
+        afterNextRender(
+          () =>
+            focusAfterDialog(() => {
+              if (focusLost()) this.host.nativeElement.querySelector<HTMLElement>('.add-file button')?.focus();
+            }),
+          { injector: this.injector },
+        );
+      },
     });
   }
 
@@ -111,16 +135,23 @@ export class Attachments {
   private async refresh(): Promise<void> {
     const jobId = this.jobId();
     if (jobId === null) {
-      this.files.set([]);
+      this.show([], false);
       return;
     }
     try {
       const list = await this.repo.list(jobId);
       const found = await this.desktop.pathsExist(list.map((a) => a.path));
       // Another job may have been opened while this one was loading.
-      if (jobId === this.jobId()) this.files.set(list.map((a, i) => ({ ...a, ...nameAndFolder(a.path), found: found[i] ?? false })));
+      if (jobId === this.jobId()) this.show(list.map((a, i) => ({ ...a, ...nameAndFolder(a.path), found: found[i] ?? false })), false);
     } catch (e) {
+      // Emptied: the list still on screen belongs to the job that was open before, or to before the last change.
+      if (jobId === this.jobId()) this.show([], true);
       this.messages.add(errorToast('Could not load the attachments', e, false));
     }
+  }
+
+  private show(files: AttachmentRow[], loadFailed: boolean): void {
+    this.files.set(files);
+    this.loadFailed.set(loadFailed);
   }
 }

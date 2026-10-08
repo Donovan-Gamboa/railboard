@@ -21,9 +21,9 @@ export const BUILT_IN_COLUMNS: readonly Omit<Column, 'field'>[] = [
   { key: 'name', label: 'Name', shown: true, locked: true },
   { key: 'phone', label: 'Phone', shown: true, locked: false },
   { key: 'address', label: 'Address', shown: true, locked: false },
-  { key: 'productionDate', label: 'Production', shown: true, locked: false },
+  { key: 'productionDate', label: 'Production date', shown: true, locked: false },
   { key: 'priceCents', label: 'Price', shown: true, locked: false },
-  { key: 'signOffDate', label: 'Sign-off date', shown: false, locked: false },
+  { key: 'signOffDate', label: 'Sign off date', shown: false, locked: false },
   { key: 'notes', label: 'Notes', shown: false, locked: false },
   { key: 'days', label: 'Days in shop', shown: true, locked: true },
 ];
@@ -64,15 +64,22 @@ export function toChoices(columns: Column[]): ColumnChoice[] {
   return columns.map(({ key, shown }) => ({ key, shown }));
 }
 
-/** The saved setting. Anything unreadable is dropped, so a damaged setting means the usual layout, not a broken table. */
-export function parseColumns(text: string | undefined): ColumnChoice[] {
+/**
+ * The saved setting. Anything unreadable is dropped, so a damaged setting means the usual layout, not a broken table.
+ * `dropped` is called once when something saved was left out, so the caller can log it.
+ */
+export function parseColumns(text: string | undefined, dropped: () => void = () => {}): ColumnChoice[] {
+  if (text === undefined) return [];
   try {
-    const value: unknown = JSON.parse(text ?? '');
-    if (!Array.isArray(value)) return [];
-    return value
+    const value: unknown = JSON.parse(text);
+    if (!Array.isArray(value)) throw new Error('not a list');
+    const readable = value
       .filter((c): c is ColumnChoice => c !== null && typeof c === 'object' && typeof c.key === 'string' && typeof c.shown === 'boolean')
       .map(({ key, shown }) => ({ key, shown }));
+    if (readable.length < value.length) dropped();
+    return readable;
   } catch {
+    dropped();
     return [];
   }
 }

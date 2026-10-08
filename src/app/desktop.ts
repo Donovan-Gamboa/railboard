@@ -7,10 +7,19 @@ import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
 /** The only place that talks to Tauri window/OS APIs, so components stay testable without Tauri. */
 export interface DatabaseStatus {
-  /** new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. busy = it is there but can't be read right now. */
-  state: 'ok' | 'new' | 'missing' | 'damaged' | 'busy';
+  /**
+   * new = first launch (no jobs file, no backups). missing/damaged = the jobs file can't be used. busy = it is there but can't be read right now.
+   * unchecked = the check itself failed, unopened = the check passed but the file did not open; both set by the app, never sent by the Rust side.
+   */
+  state: 'ok' | 'new' | 'missing' | 'damaged' | 'busy' | 'unchecked' | 'unopened';
   /** Date (YYYY-MM-DD) of the newest backup that opens, when the jobs file doesn't. */
   latestBackup: string | null;
+}
+
+export interface BackupResult {
+  path: string;
+  /** The copy for Excel beside the backup could not be written (it is open in Excel). The backup itself is good. */
+  csvFailed: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -36,13 +45,13 @@ export class Desktop {
   }
 
   /** Copies the database to Documents\RailBoard Backups and keeps the newest 30. Null = no database yet. */
-  backup(fileName: string): Promise<string | null> {
-    return invoke<string | null>('backup_database', { fileName });
+  backup(fileName: string): Promise<BackupResult | null> {
+    return invoke<BackupResult | null>('backup_database', { fileName });
   }
 
   /** Copies the jobs before an update changes the database. null = no update is waiting. */
-  backupBeforeUpdate(fileName: string): Promise<string | null> {
-    return invoke<string | null>('backup_before_update', { fileName });
+  backupBeforeUpdate(fileName: string): Promise<BackupResult | null> {
+    return invoke<BackupResult | null>('backup_before_update', { fileName });
   }
 
   /** Must be asked before anything opens the database: opening a missing one creates an empty one. */

@@ -1,7 +1,7 @@
 <aside class="panel" aria-labelledby="panel-title">
   <header class="panel-head">
     <h2 id="panel-title" tabindex="-1">{{ job() ? 'Job ' + job()!.jobNumber : 'New job' }}</h2>
-    <p-button icon="pi pi-times" [text]="true" [rounded]="true" ariaLabel="Close" (onClick)="cancel()" />
+    <p-button label="Close" icon="pi pi-times" [text]="true" ariaLabel="Close" (onClick)="cancel()" />
   </header>
   @if (job()?.status === 'done') {
     <p class="done-note"><i class="pi pi-check-circle" aria-hidden="true"></i> Done{{ job()!.completedAt ? ' on ' + formatDate(job()!.completedAt) : ' (finish date not recorded)' }}</p>
@@ -19,10 +19,10 @@
       </div>
 
       <div class="field">
-        <label for="name">Customer name <span class="req" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
+        <label for="name">Name <span class="req" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
         <input pInputText id="name" formControlName="name" autocomplete="off" aria-required="true" [attr.aria-invalid]="invalid('name')" aria-describedby="name-error" />
         @if (invalid('name')) {
-          <small class="error" id="name-error">Customer name is required.</small>
+          <small class="error" id="name-error">Name is required.</small>
         }
       </div>
 

@@ -56,4 +56,14 @@ describe('columns', () => {
     expect(parseColumns('[{"key":"phone","shown":false,"extra":1},{"key":"days"}]')).toEqual([{ key: 'phone', shown: false }]);
     expect(customKey(7)).toBe('custom:7');
   });
+
+  it('says when a saved layout was dropped, in part or whole, so the caller can log it; nothing saved is not damage', () => {
+    const dropped = vi.fn();
+    parseColumns(undefined, dropped);
+    parseColumns('[]', dropped);
+    parseColumns('[{"key":"phone","shown":false}]', dropped);
+    expect(dropped).not.toHaveBeenCalled();
+    for (const bad of ['', 'not json', '{}', '[{"key":"phone","shown":false},{"key":"days"}]']) parseColumns(bad, dropped);
+    expect(dropped).toHaveBeenCalledTimes(4);
+  });
 });

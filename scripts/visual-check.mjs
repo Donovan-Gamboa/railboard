@@ -38,32 +38,26 @@ async function sql(query, values = []) {
   );
 }
 
-await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
-for (const [num, name, phone, prod] of demo) {
-  await sql(
-    'INSERT INTO jobs (job_number, name, phone, address, production_date, price_cents) VALUES ($1,$2,$3,$4,$5,$6)',
-    [num, name, phone, '123 Front St, Plainfield, NJ', prod, 250000],
-  );
+async function addDemoJobs() {
+  await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
+  for (const [num, name, phone, prod] of demo) {
+    await sql(
+      'INSERT INTO jobs (job_number, name, phone, address, production_date, price_cents) VALUES ($1,$2,$3,$4,$5,$6)',
+      [num, name, phone, '123 Front St, Plainfield, NJ', prod, 250000],
+    );
+  }
+  // M2: two shortcuts on DEMO-1, one to a file that is there and one, with a long path, to a file that isn't.
+  const [{ id: demoId }] = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT id FROM jobs WHERE job_number = 'DEMO-1'", values: [] }));
+  for (const path of [resolve('scripts/visual-check.mjs'), String.raw`C:\Users\Dad\Documents\Railing Contracts 2026\Plainfield\a-very-long-folder-name-to-check-wrapping\signed-contract-front-porch-railing.pdf`]) {
+    await sql('INSERT INTO attachments (job_id, path) VALUES ($1, $2)', [demoId, path]);
+  }
+  await page.reload();
+  await page.waitForSelector('tr.job-row');
 }
-// M2: two shortcuts on DEMO-1, one to a file that is there and one, with a long path, to a file that isn't.
-const [{ id: demoId }] = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:sql|select', { db: 'sqlite:railboard.db', query: "SELECT id FROM jobs WHERE job_number = 'DEMO-1'", values: [] }));
-for (const path of [resolve('scripts/visual-check.mjs'), String.raw`C:\Users\Dad\Documents\Railing Contracts 2026\Plainfield\a-very-long-folder-name-to-check-wrapping\signed-contract-front-porch-railing.pdf`]) {
-  await sql('INSERT INTO attachments (job_id, path) VALUES ($1, $2)', [demoId, path]);
-}
-await page.reload();
-await page.waitForSelector('tr.job-row');
-// Only the table's rows scroll; the window itself never does.
-const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-if (overflow > 0) throw new Error(`The whole window scrolls by ${overflow}px; only the table should.`);
-// Days in shop is the last column, so the table must never scroll sideways.
-const sideways = await page.evaluate(() => { const c = document.querySelector('.p-datatable-table-container'); return c.scrollWidth - c.clientWidth; });
-if (sideways > 0) throw new Error(`The table scrolls sideways by ${sideways}px, pushing Days in shop off-screen.`);
-// So nothing is under the pinned Days column and it has no shadow: the usual layout looks as it always did.
-const usualShadow = await page.evaluate(() => getComputedStyle(document.querySelector('tr.job-row td:last-child')).boxShadow);
-if (usualShadow !== 'none') throw new Error('Days in shop has a shadow in the usual layout.');
 
-// --seed: leave the demo jobs in place for manual testing and skip the screenshots.
+// --seed: leave the demo jobs in place for manual testing and skip the checks and screenshots.
 if (process.argv.includes('--seed')) {
+  await addDemoJobs();
   await browser.close();
   console.log('Demo jobs added (DEMO-1..DEMO-3).');
   process.exit(0);
@@ -79,6 +73,18 @@ async function restoreSettings() {
 }
 
 try {
+  // Inside the try: whatever fails from here on, the finally takes the demo jobs out again.
+  await addDemoJobs();
+  // Only the table's rows scroll; the window itself never does.
+  const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  if (overflow > 0) throw new Error(`The whole window scrolls by ${overflow}px; only the table should.`);
+  // Days in shop is the last column, so the table must never scroll sideways.
+  const sideways = await page.evaluate(() => { const c = document.querySelector('.p-datatable-table-container'); return c.scrollWidth - c.clientWidth; });
+  if (sideways > 0) throw new Error(`The table scrolls sideways by ${sideways}px, pushing Days in shop off-screen.`);
+  // So nothing is under the pinned Days column and it has no shadow: the usual layout looks as it always did.
+  const usualShadow = await page.evaluate(() => getComputedStyle(document.querySelector('tr.job-row td:last-child')).boxShadow);
+  if (usualShadow !== 'none') throw new Error('Days in shop has a shadow in the usual layout.');
+
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.screenshot({ path: `${OUT}/m1-open.png` });
   await page.click('[data-filter="late"]');
@@ -213,13 +219,19 @@ try {
   // M2 / P3-a: every focusable control shows a 3px ring.
   async function ring(selector, label) {
     await page.keyboard.press('Shift'); // after a mouse click, focus() alone is not :focus-visible
-    const width = await page.evaluate((s) => {
+    const [width, want] = await page.evaluate((s) => {
       const el = document.querySelector(s);
       el.focus({ focusVisible: true });
       const cs = getComputedStyle(el);
-      return cs.outlineStyle === 'none' ? '0px' : cs.outlineWidth;
+      // A display scaled to 125% draws 3px as 3 whole screen pixels and reports 2.4px, so ask it what a plain 3px outline reads as.
+      const plain = document.createElement('i');
+      plain.style.outline = '3px solid';
+      document.body.append(plain);
+      const want = getComputedStyle(plain).outlineWidth;
+      plain.remove();
+      return [cs.outlineStyle === 'none' ? '0px' : cs.outlineWidth, want];
     }, selector);
-    console.log(`focus ring ${width === '3px' ? 'OK  ' : 'FAIL'} ${width}  ${label}`);
+    console.log(`focus ring ${width === want ? 'OK  ' : 'FAIL'} ${width}  ${label}`);
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForSelector('tr.job-row');

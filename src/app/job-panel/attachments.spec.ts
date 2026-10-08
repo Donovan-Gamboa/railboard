@@ -155,6 +155,32 @@ describe('Attachments', () => {
     expect(text()).not.toContain('File not found');
   });
 
+  it('adds nothing, and says so, when the picked file is already with the job', async () => {
+    const { el, click, repo, desktop, toasts } = await render();
+    desktop.pickFile.mockResolvedValue(CONTRACT.toUpperCase()); // Windows does not tell capitals apart in a path
+    await click('Add file');
+    expect(repo.add).not.toHaveBeenCalled();
+    expect([...el.querySelectorAll('.name')].map((n) => n.textContent)).toEqual(['contract.pdf']);
+    expect(toasts).toHaveBeenCalledWith({ severity: 'info', summary: 'Already added', detail: 'contract.pdf is already with this job. Nothing was added.' });
+    expect(toasts).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the shortcut was removed, and that the file is still there', async () => {
+    const { click, toasts, confirmWith } = await render();
+    confirmWith('accept');
+    await click('Remove');
+    expect(toasts).toHaveBeenCalledWith({ severity: 'success', summary: 'Shortcut removed', detail: 'contract.pdf itself is still where it was.' });
+  });
+
+  it('says only that it could not be removed when the shortcut could not be removed', async () => {
+    const { click, repo, toasts, confirmWith } = await render();
+    repo.remove.mockRejectedValue('database is locked');
+    confirmWith('accept');
+    await click('Remove');
+    expect(toasts).toHaveBeenCalledTimes(1);
+    expect(toasts).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not remove the shortcut' }));
+  });
+
   it('removes only the shortcut, after asking', async () => {
     const { text, click, repo, desktop, confirmWith } = await render();
     const confirm = confirmWith('accept');
@@ -167,6 +193,15 @@ describe('Attachments', () => {
     expect(text()).toContain('No files yet.');
     // Nothing touches the file itself.
     expect(desktop.openFile).not.toHaveBeenCalled();
+  });
+
+  it('moves the cursor to Add file when the shortcut it was on is removed', async () => {
+    const { fixture, button, confirmWith } = await render();
+    confirmWith('accept');
+    button('Remove')!.focus();
+    button('Remove')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('Add file'));
   });
 
   it('keeps the shortcut when Dad answers Keep', async () => {
@@ -184,6 +219,22 @@ describe('Attachments', () => {
       summary: 'Could not add the file',
       data: expect.objectContaining({ logDetails: false }),
     }));
+  });
+
+  it("takes the last job's files off the screen, and does not say there are none, when a job's files cannot be loaded", async () => {
+    const { fixture, el, text, repo, desktop, toasts, click } = await render(7, [{ id: 1, jobId: 7, path: CONTRACT }, { id: 2, jobId: 8, path: PHOTO }]);
+    repo.list.mockRejectedValueOnce('database is locked');
+    desktop.pickFile.mockResolvedValue(null); // Add file, then Cancel: nothing added, the list is read again
+    fixture.componentRef.setInput('jobId', 8);
+    await fixture.whenStable();
+    expect(toasts).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not load the attachments' }));
+    expect(el.querySelectorAll('.name')).toHaveLength(0);
+    expect(text()).not.toContain('No files yet.');
+    expect(text()).toContain("This job's files could not be loaded. Close the job and open it again.");
+    // The next read that works shows the list again.
+    await click('Add file');
+    expect(text()).not.toContain('could not be loaded');
+    expect([...el.querySelectorAll('.name')].map((n) => n.textContent)).toEqual(['porch.jpg']);
   });
 
   it("shows the other job's files when another job is opened", async () => {

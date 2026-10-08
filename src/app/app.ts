@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, PendingTasks, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfirmationService, MessageService, ToastMessageOptions } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -8,30 +8,32 @@ import { InputIconModule } from '@openng/optimus-ui/inputicon';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { Toast, ToastModule } from '@openng/optimus-ui/toast';
 import { DatabaseStatus, Desktop } from './desktop';
-import { focusAfterDialog } from './dialog-focus';
+import { BusyFocus } from './busy-focus';
+import { focusAfterDialog, focusLost } from './dialog-focus';
+import { LoggingErrorHandler } from './error-logging';
 import { JobPanel } from './job-panel/job-panel';
-import { JobTable } from './job-table/job-table';
-import { todayIso } from './jobs/dates';
+import { DOUBLE_CLICK_MS, JobTable } from './job-table/job-table';
+import { pad2, todayIso } from './jobs/dates';
 import { FieldsStore } from './jobs/fields.store';
 import { FILTER_LABEL, FILTERS } from './jobs/filters';
 import { formatDate } from './jobs/format';
 import { Job } from './jobs/job';
+import { DB_LOADER } from './jobs/jobs.repository';
 import { JobsStore } from './jobs/jobs.store';
 import { buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
-import { NEXT_STEP, errorToast } from './toasts';
+import { NEXT_STEP, REOPEN, errorToast, excelCopyToast } from './toasts';
 
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
 }
 
 @Component({
   selector: 'app-root',
-  imports: [ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog],
+  imports: [BusyFocus, ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog],
   providers: [ConfirmationService, MessageService],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -44,25 +46,32 @@ function fileStamp(d: Date): string {
 export class App implements OnInit {
   protected readonly store = inject(JobsStore);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
   private readonly desktop = inject(Desktop);
+  private readonly openDb = inject(DB_LOADER);
   protected readonly settings = inject(SettingsStore);
   protected readonly fields = inject(FieldsStore);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly reportPdf = inject(ReportPdf);
+  /** What is read at start, in order, with the message a failed read leaves up. */
+  private readonly startReads = [
+    { summary: 'Could not load your settings', from: this.settings },
+    { summary: 'Could not load your fields', from: this.fields },
+    { summary: 'Could not load jobs', from: this.store },
+  ];
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
-  protected readonly emptyText = computed(() =>
-    this.store.jobs().length === 0
-      ? this.store.loadFailed()
-        ? 'Your jobs could not be loaded. Close RailBoard and open it again. If it happens again, call Donovan.'
-        : 'No jobs yet. Click Add Job to add your first one.'
-      : this.store.hiddenMatches()
-        ? 'No jobs in this list match your search, but other lists do. Click Show all jobs above.'
-        : this.store.searching()
-          ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
-          : 'No jobs in this list right now. Pick another list above.',
-  );
+  protected readonly emptyText = computed(() => {
+    if (this.store.jobs().length === 0) {
+      if (this.store.loadFailed()) return 'Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.';
+      return this.store.loaded() ? 'No jobs yet. Click Add Job to add your first one.' : 'Loading your jobs…';
+    }
+    if (this.store.hiddenMatches()) return 'No jobs in this list match your search, but other lists do. Click Show all jobs above.';
+    return this.store.searching()
+      ? 'No jobs in this list match your search. Check the spelling, or clear the search box.'
+      : 'No jobs in this list right now. Pick another list above.';
+  });
   /** The custom toast template replaces the default icon, so it picks its own. */
   protected readonly toastIcon: Record<string, string> = {
     success: 'pi pi-check-circle', info: 'pi pi-info-circle', warn: 'pi pi-exclamation-triangle', error: 'pi pi-times-circle',
@@ -73,6 +82,7 @@ export class App implements OnInit {
   private readonly injector = inject(Injector);
   private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('searchBox');
   protected readonly panel = viewChild(JobPanel);
+  private openedAt = 0;
   private readonly toast = viewChild.required(Toast);
   protected readonly narrow = signal(false);
   /** The panel covers the table (narrow window), so it acts as a drawer. */
@@ -88,6 +98,32 @@ export class App implements OnInit {
         this.desktop.log('error', details ? `${m.summary}: ${details}` : `${m.summary}`);
       }
     });
+    // An error nobody caught: one message, however many errors follow while it is showing.
+    effect(() => {
+      if (!this.unexpected()) return;
+      untracked(() => {
+        if (!this.toast().messages?.includes(this.unexpectedMessage)) this.messages.add(this.unexpectedMessage);
+      });
+    });
+    // A read that failed at start and works on a later try (Settings, Columns and fields, a saved job) takes its own
+    // "close and open it again" away. The ones that did not recover stay.
+    effect(() => {
+      const read = this.startReads.filter(({ from }) => from.loaded()).map(({ summary }) => summary);
+      if (!read.length) return;
+      untracked(() => {
+        const toast = this.toast();
+        for (const m of [...(toast.messages ?? [])]) {
+          if (m.detail === REOPEN && read.includes(`${m.summary}`)) toast.onMessageClose({ index: toast.messages!.indexOf(m), message: m });
+        }
+      });
+    });
+    this.confirmation.requireConfirmation$.pipe(takeUntilDestroyed()).subscribe((asked) => {
+      if (asked) this.asker = document.activeElement as HTMLElement | null;
+    });
+    // The screen replaces everything the cursor could be on: start at its heading.
+    effect(() => {
+      if (this.dbProblem()) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#problem-title')?.focus(), { injector: this.injector });
+    });
     // The panel floats below 77.5rem: 1240px at Normal, wider as the text grows. jsdom has no matchMedia.
     effect((onCleanup) => {
       const query = window.matchMedia?.(`(max-width: ${77.5 * this.settings.textPx()}px)`);
@@ -98,6 +134,14 @@ export class App implements OnInit {
       onCleanup(() => query.removeEventListener('change', onChange));
     });
   }
+
+  private readonly unexpected = inject(LoggingErrorHandler).unexpected;
+  private readonly unexpectedMessage: ToastMessageOptions = {
+    severity: 'error',
+    summary: 'RailBoard hit a problem',
+    detail: 'Close RailBoard and open it again. The jobs you already saved are safe. If it keeps happening, call Donovan.',
+    sticky: true,
+  };
 
   /** Set when the jobs file can't be opened at launch: the restore screen shows instead of the table. */
   protected readonly dbProblem = signal<DatabaseStatus | null>(null);
@@ -116,7 +160,10 @@ export class App implements OnInit {
           return;
         }
       } catch (e) {
-        this.messages.add(errorToast('Could not check the jobs file', e));
+        // Not checked is not "fine": opening a file that is missing would quietly start an empty one.
+        this.desktop.log('error', `Could not check the jobs file: ${e}`);
+        this.dbProblem.set({ state: 'unchecked', latestBackup: null });
+        return;
       }
       await this.start();
     });
@@ -125,13 +172,23 @@ export class App implements OnInit {
   /** The backups first: the first thing that opens the database also updates it. Then settings and jobs. */
   private async start(): Promise<void> {
     const today = todayIso();
+    let backedUp = false;
     await this.run('Could not back up the jobs', async () => {
       await this.desktop.backupBeforeUpdate(`railboard-${today}-before-update.db`);
-      await this.desktop.backup(`railboard-${today}.db`);
+      const saved = await this.desktop.backup(`railboard-${today}.db`);
+      backedUp = !!saved;
+      if (saved?.csvFailed) this.messages.add(excelCopyToast());
     });
-    await this.run('Could not load your settings', () => this.settings.load());
-    await this.run('Could not load your fields', () => this.fields.load());
-    await this.run('Could not load jobs', () => this.store.load());
+    try {
+      await this.openDb();
+    } catch (e) {
+      // One screen, not three messages over buttons that cannot work: the file is not tried again in this run.
+      this.desktop.log('error', `Could not open the jobs file: ${e}`);
+      // The screen may only promise the copy made a moment ago when that copy was written.
+      this.dbProblem.set({ state: 'unopened', latestBackup: backedUp ? today : null });
+      return;
+    }
+    for (const { summary, from } of this.startReads) await this.run(summary, () => from.load(), REOPEN);
   }
 
   protected async restore(): Promise<void> {
@@ -141,7 +198,12 @@ export class App implements OnInit {
       const date = await this.desktop.restoreLatestBackup(fileStamp(new Date()));
       this.dbProblem.set(null);
       await this.start();
+      if (this.dbProblem()) return;
       await this.run('Could not save the restore note', () => this.settings.setRestoredFrom(date));
+      // The Restore button left with its screen.
+      afterNextRender(() => {
+        if (focusLost()) this.searchBox().nativeElement.focus();
+      }, { injector: this.injector });
     } catch (e) {
       this.messages.add(errorToast('Could not restore the backup', e));
     } finally {
@@ -149,13 +211,29 @@ export class App implements OnInit {
     }
   }
 
-  protected dismissRestored(): Promise<void> {
-    return this.run('Could not save that', () => this.settings.setRestoredFrom(''));
+  protected async dismissRestored(): Promise<void> {
+    await this.run('Could not save that', () => this.settings.setRestoredFrom(''));
+    // The button leaves with its line.
+    afterNextRender(() => {
+      if (focusLost()) this.searchBox().nativeElement.focus();
+    }, { injector: this.injector });
+  }
+
+  /** Where the cursor was when the last question was asked. */
+  private asker: HTMLElement | null = null;
+
+  /** Every question, however it was answered: unless the answer put the cursor somewhere itself, it goes back to where it was. */
+  protected questionClosed(): void {
+    const asker = this.asker;
+    focusAfterDialog(() => {
+      if (focusLost() && asker?.isConnected) asker.focus();
+    });
   }
 
   protected async focusSearch(event: Event): Promise<void> {
     event.preventDefault(); // before any await, or the webview's own Find opens
     if (this.dbProblem()) return;
+    if (document.querySelector('.p-dialog-mask')) return; // Settings or a question is open: the search box is behind it
     if (this.floating()) {
       // The drawer makes the toolbar inert, so leave the drawer first (asking about unsaved changes).
       if (!(await this.canLeavePanel())) return;
@@ -182,10 +260,17 @@ export class App implements OnInit {
     }
     if (!(await this.canLeavePanel())) return;
     this.editing.set({ job });
-    // As a drawer the table goes inert, which would drop focus to the page: start at the panel's title.
-    if (this.floating()) {
-      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#panel-title')?.focus(), { injector: this.injector });
-    }
+    this.openedAt = performance.now();
+    // A new job starts with the cursor in Job #. An existing one opened as a drawer makes the table inert,
+    // which would drop focus to the page: start at the panel's title.
+    const first = job === null ? '#jobNumber' : this.floating() ? '#panel-title' : null;
+    // After Discard changes the question is still fading out.
+    if (first) afterNextRender(() => focusAfterDialog(() => this.host.nativeElement.querySelector<HTMLElement>(first)?.focus()), { injector: this.injector });
+  }
+
+  /** A click beside the drawer means Cancel, but not the second half of the double-click that opened it (spec §4). */
+  protected scrimClick(): void {
+    if (performance.now() - this.openedAt >= DOUBLE_CLICK_MS) this.panel()?.cancel();
   }
 
   /** Focus returns to the job's row, or to Add Job if that row isn't showing (new, deleted, filtered out). */
@@ -215,18 +300,26 @@ export class App implements OnInit {
       this.messages.add({
         severity: 'success',
         summary: done ? `Job ${job.jobNumber} marked done` : `Job ${job.jobNumber} is open again`,
-        detail: done ? 'It is in the Done list now.' : undefined,
-        data: undoing ? undefined : { undo: () => this.setDone(job, !done, true) },
+        detail: done ? 'It is in the Done list now. To bring it back later, untick it there.' : undefined,
+        data: undoing ? undefined : { undo: () => this.setDone(job, !done, true), job: job.jobNumber },
+        life: undoing ? undefined : 20000, // a message with Undo on it stays long enough to read it and reach the button
       });
     });
   }
 
   /** The new message replaces this one, so the old "marked done" never sits beside "open again". */
-  protected undo(m: ToastMessageOptions): void {
+  protected async undo(m: ToastMessageOptions): Promise<void> {
     const toast = this.toast();
     const index = toast.messages?.indexOf(m) ?? -1;
     if (index >= 0) toast.onMessageClose({ index, message: m });
-    m.data.undo();
+    await m.data.undo();
+    // The Undo button leaves with its message: go to the job it brought back, or to search when this list does not show it.
+    afterNextRender(() => {
+      if (!focusLost() && !document.activeElement?.closest('.p-toast')) return;
+      const el = this.host.nativeElement;
+      const row = [...el.querySelectorAll<HTMLElement>('tr.job-row')].find((r) => r.dataset['job'] === m.data.job);
+      (this.floating() ? el.querySelector<HTMLElement>('#panel-title') : (row?.querySelector<HTMLElement>('.done-box') ?? this.searchBox().nativeElement))?.focus();
+    }, { injector: this.injector });
   }
 
   protected readonly settingsOpen = signal(false);
@@ -240,14 +333,15 @@ export class App implements OnInit {
 
   protected onSettingsClosed(): void {
     const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.topbar button')].at(-1);
-    afterNextRender(() => focusAfterDialog(() => button?.focus()), { injector: this.injector });
+    // Settings itself is the one leaving, with any question that was over it.
+    afterNextRender(() => focusAfterDialog(() => button?.focus(), '.p-dialog-mask'), { injector: this.injector });
   }
 
   protected readonly reporting = signal(false);
 
   /** Spec §6: the PDF first (no email without its attachment), then the email, then the folder with the PDF selected. */
   protected async emailReport(): Promise<void> {
-    if (this.reporting()) return;
+    if (this.reporting() || this.store.loadFailed()) return; // a report from a list that did not load would be wrong
     this.reporting.set(true);
     try {
       this.store.refreshToday(); // the window may have kept focus overnight
@@ -264,7 +358,7 @@ export class App implements OnInit {
         });
         return;
       }
-      this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late`);
+      this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late, ${report.dateUnread.length} date unread`);
       this.messages.add({
         severity: 'success',
         summary: 'Report ready',
@@ -293,11 +387,12 @@ export class App implements OnInit {
     this.messages.add({ severity: 'success', summary: `Deleted job ${jobNumber}` });
   }
 
-  protected async run(summary: string, action: () => Promise<void>): Promise<void> {
+  protected async run(summary: string, action: () => Promise<void>, detail?: string): Promise<void> {
     try {
       await action();
     } catch (e) {
-      this.messages.add(errorToast(summary, e));
+      const toast = errorToast(summary, e);
+      this.messages.add(detail ? { ...toast, detail } : toast);
     }
   }
 }

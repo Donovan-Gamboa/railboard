@@ -29,9 +29,11 @@
           </li>
         }
       </ul>
+    } @else if (loadFailed()) {
+      <p class="hint" role="status">This job's files could not be loaded. Close the job and open it again.</p>
     } @else {
       <p class="hint">No files yet.</p>
     }
-    <p-button type="button" label="Add file…" icon="pi pi-paperclip" severity="secondary" [outlined]="true" (onClick)="add()" />
+    <p-button type="button" class="add-file" label="Add file…" icon="pi pi-paperclip" severity="secondary" [outlined]="true" (onClick)="add()" />
   }
 </section>

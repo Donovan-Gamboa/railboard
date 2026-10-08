@@ -51,11 +51,13 @@ describe('FieldsStore', () => {
     expect(store.loaded()).toBe(true);
   });
 
-  it('says how many jobs use a field, and reloads after removing it', async () => {
+  it('says how many jobs use a field, and drops a removed field without reading the list again', async () => {
     const { repo, store } = setup();
+    await store.load();
     expect(await store.countUsed(1)).toBe(2);
+    repo.list.mockRejectedValue('database is locked'); // a removal that worked must not fail on a re-read
     await store.remove(1);
     expect(repo.remove).toHaveBeenCalledWith(1);
-    expect(repo.list).toHaveBeenCalledTimes(1);
+    expect(store.fields()).toEqual([]);
   });
 });

@@ -36,6 +36,12 @@ describe('reportDocument', () => {
     expect(texts(doc()['content'])).toEqual(expect.arrayContaining(['122 days · Very late', '30 days · Late', '5 days · On track']));
   });
 
+  it('says "1 day" for a job one day in the shop', () => {
+    const all = texts(doc([makeJob({ id: 4, jobNumber: 'J4', name: 'Dan Brown', productionDate: '2026-09-30' })])['content']);
+    expect(all).toContain('1 day · On track');
+    expect(all).not.toContain('1 days · On track');
+  });
+
   it('gives late jobs their address and notes, and never a price', () => {
     const all = texts(doc()['content']);
     expect(all).toEqual(expect.arrayContaining(['9 Oak Ave', 'waiting on glass', '09/01/2026']));
@@ -46,8 +52,18 @@ describe('reportDocument', () => {
   it('has these columns and no others', () => {
     const tables = doc()['content'] as { table?: { headerRows?: number; body: { text: string }[][] } }[];
     const titles = tables.filter((n) => n.table?.headerRows).map((n) => n.table!.body[0].map((cell) => cell.text));
-    const full = ['Job #', 'Customer', 'Address', 'Production date', 'Days in shop', 'Notes'];
+    const full = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', 'Notes'];
     expect(titles).toEqual([full, full, full.slice(0, 5)]);
+  });
+
+  it('counts an open job whose production date cannot be read, and names it under the three counts by number only', () => {
+    const line = 'Days not counted, because the production date cannot be read: J4.';
+    expect(texts(doc()['content'])).not.toContain(line);
+    const all = texts(doc([...jobs, makeJob({ id: 4, jobNumber: 'J4', name: 'Dee Unread', productionDate: '202-09-20' })])['content']);
+    expect(all.slice(all.indexOf('Open jobs') - 1, all.indexOf('Open jobs') + 1)).toEqual(['4', 'Open jobs']);
+    // Straight after the third box, before the first list.
+    expect(all.slice(all.indexOf(line) - 1, all.indexOf(line) + 2)).toEqual(['Late', line, 'VERY LATE · 90 days or more · 1 job']);
+    expect(all.join(' ')).not.toContain('Dee Unread');
   });
 
   it('says None. for a level with no jobs', () => {

@@ -21,6 +21,11 @@ describe('filters', () => {
     expect(rows[4].level).toBeNull();
   });
 
+  it('keeps a job whose stored date cannot be read, with no number, instead of emptying the list', () => {
+    const jobs = [makeJob({ id: 9, productionDate: '202-09-20' }), makeJob({ id: 2, productionDate: '2026-09-01' })];
+    expect(toRows(jobs, TODAY).map((r) => r.days)).toEqual([null, 29]);
+  });
+
   it('filters by chip, with Late including Very late', () => {
     expect(ids('open')).toEqual([1, 2, 3, 4]);
     expect(ids('late')).toEqual([2, 3]);
@@ -43,6 +48,12 @@ describe('filters', () => {
     expect(matchesSearch(rows[1], '732-555')).toBe(true);
     expect(matchesSearch(rows[1], '(732) 555-0000')).toBe(true);
     expect(matchesSearch(rows[1], '7325550')).toBe(true);
+  });
+
+  it('finds a phone kept as typed by its digits', () => {
+    const [short] = toRows([makeJob({ phone: '555-0199 ext 4' })], TODAY);
+    expect(matchesSearch(short, '5550199')).toBe(true);
+    expect(matchesSearch(short, '555 0199')).toBe(true);
   });
 
   it('does not match phones on one or two stray digits', () => {

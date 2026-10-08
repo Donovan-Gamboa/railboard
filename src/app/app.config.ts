@@ -6,7 +6,7 @@ import { LoggingErrorHandler } from './error-logging';
 
 // One accent app-wide: blue, so green only ever means "On track".
 // Shade 700 (= --rb-accent) keeps white button text above 4.5:1; Aura's default 500 doesn't.
-// The same reason moves danger buttons and success toast text to shade 700.
+// The same reason moves danger buttons and success and warning toast text to shade 700.
 const RailBoardPreset = definePreset(Aura, {
   semantic: {
     // Same ring as our own controls (.chip, .name-btn): 3px, --rb-focus. Aura's default is a 1px ring.
@@ -30,14 +30,14 @@ const RailBoardPreset = definePreset(Aura, {
         },
       },
     },
-    toast: { colorScheme: { light: { success: { color: '{green.700}', detailColor: '{green.800}' } } } },
+    toast: { colorScheme: { light: { success: { color: '{green.700}', detailColor: '{green.800}' }, warn: { color: '{yellow.700}' }, error: { color: '{red.700}' } } } },
   },
 });
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    { provide: ErrorHandler, useClass: LoggingErrorHandler },
+    { provide: ErrorHandler, useExisting: LoggingErrorHandler },
     provideOptimus({
       // Light only: the dark selector is a class we never add.
       theme: { preset: RailBoardPreset, options: { darkModeSelector: '.rb-dark' } },

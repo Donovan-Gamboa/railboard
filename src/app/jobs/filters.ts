@@ -8,10 +8,17 @@ export const FILTERS: Filter[] = ['open', 'late', 'very-late', 'done', 'all'];
 export const FILTER_LABEL: Record<Filter, string> = { open: 'Open', ...LEVEL_LABEL, done: 'Done', all: 'All' };
 
 export function toRows(jobs: Job[], today: string): JobRow[] {
-  return jobs.map((job) => ({ ...job, days: daysInShop(job, today), level: levelOf(job, today) }));
+  return jobs.map((job) => {
+    try {
+      return { ...job, days: daysInShop(job, today), level: levelOf(job, today) };
+    } catch {
+      // One stored date that cannot be read must not empty the whole list: the row stays, with no number, to be opened and fixed.
+      return { ...job, days: null, level: null };
+    }
+  });
 }
 
-export function matchesFilter(row: JobRow, filter: Filter): boolean {
+function matchesFilter(row: JobRow, filter: Filter): boolean {
   switch (filter) {
     case 'open':
       return row.status === 'open';
@@ -35,7 +42,7 @@ export function matchesSearch(row: JobRow, query: string, fields: CustomField[] 
   const text = [row.jobNumber, row.name, row.address, row.notes, formatPhone(row.phone), ...custom].join(' ').toLowerCase();
   if (text.includes(q)) return true;
   const qDigits = digitsOnly(q);
-  return qDigits.length >= 3 && row.phone.includes(qDigits);
+  return qDigits.length >= 3 && digitsOnly(row.phone).includes(qDigits);
 }
 
 export function visibleRows(rows: JobRow[], filter: Filter, query: string, fields: CustomField[] = []): JobRow[] {

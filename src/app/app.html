@@ -3,7 +3,7 @@
   @if (!dbProblem()) {
     <div class="topbar-actions">
       <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
-      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting()" (onClick)="emailReport()" />
+      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting()" [disabled]="store.loadFailed()" (onClick)="emailReport()" />
       <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
     </div>
   }
@@ -11,10 +11,19 @@
 
 @if (dbProblem(); as problem) {
 <main class="problem" aria-labelledby="problem-title">
-  <h2 id="problem-title">RailBoard can't open your jobs</h2>
+  <h2 id="problem-title" tabindex="-1">RailBoard can't open your jobs</h2>
   @if (problem.state === 'busy') {
-    <p>The jobs file is there, but RailBoard can't read it right now. Another program may be using it.</p>
+    <p>The jobs file is there, but RailBoard can't read it right now. Another program may be using it. Nothing in it was changed.</p>
     <p>Close RailBoard, wait a minute, then open it again. If it still won't open, call Donovan.</p>
+  } @else if (problem.state === 'unchecked') {
+    <p>RailBoard could not check the jobs file, so it did not open it. Nothing in it was changed.</p>
+    <p>Close RailBoard and open it again. If it still won't open, call Donovan.</p>
+  } @else if (problem.state === 'unopened') {
+    <p>The jobs file is there, but RailBoard could not open it.</p>
+    @if (problem.latestBackup) {
+      <p>RailBoard saved a backup of your jobs just before it tried to open the file. It is in Documents\RailBoard Backups.</p>
+    }
+    <p>Close RailBoard and open it again. If it still won't open, call Donovan.</p>
   } @else {
     <p>The jobs file on this laptop is {{ problem.state }}.</p>
     @if (problem.latestBackup; as date) {
@@ -55,7 +64,7 @@
     />
   </p-iconfield>
   <!-- Always rendered, so screen readers announce the count when it changes. -->
-  <div class="search-more">
+  <div class="search-more" [class.searching]="store.searching()">
     <span role="status">
       @if (store.hiddenMatches(); as n) {
         {{ n }} more {{ n === 1 ? 'match' : 'matches' }} in other lists.
@@ -65,6 +74,13 @@
       <p-button label="Show all jobs" icon="pi pi-list" size="small" [outlined]="true" (onClick)="store.filter.set('all'); searchBox.focus()" />
     }
   </div>
+  <!-- A change was saved but the list could not be read again. With no jobs at all, the table's own words say it. -->
+  @if (store.loadFailed() && store.jobs().length) {
+    <div class="restored stale" role="alert">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report and Import are off until then.</span>
+    </div>
+  }
   @if (settings.restoredFrom(); as date) {
     <div class="restored" role="status">
       <i class="pi pi-info-circle" aria-hidden="true"></i>
@@ -85,7 +101,7 @@
     (doneChange)="setDone($event.job, $event.done)"
   />
   @if (floating()) {
-    <div class="scrim" (click)="panel()?.cancel()" aria-hidden="true"></div>
+    <div class="scrim" (click)="scrimClick()" aria-hidden="true"></div>
   }
   @if (editing(); as e) {
     <app-job-panel [job]="e.job" (saved)="onSaved($event)" (deleted)="onDeleted($event)" (closed)="close()" />
@@ -114,5 +130,5 @@
     }
   </ng-template>
 </p-toast>
-<p-confirmdialog />
+<p-confirmdialog (onHide)="questionClosed()" />
 <app-settings-dialog [(visible)]="settingsOpen" (closed)="onSettingsClosed()" />

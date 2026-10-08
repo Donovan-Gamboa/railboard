@@ -28,7 +28,8 @@ body {
 
 /* Focus rings for plain elements, matching the theme's focusRing token. */
 summary:focus-visible,
-#panel-title:focus-visible {
+#panel-title:focus-visible,
+#problem-title:focus-visible {
   outline: 3px solid var(--rb-focus);
   outline-offset: 2px;
 }

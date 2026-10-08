@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Desktop } from '../desktop';
 import { SettingsRepository } from './settings.repository';
 import { SettingsStore } from './settings.store';
 
@@ -33,11 +34,13 @@ describe('SettingsStore', () => {
     expect(repo.set).toHaveBeenCalledWith('textSize', 'large');
   });
 
-  it('keeps the new size on screen even if saving fails, and passes the error on', async () => {
+  it('goes back to the size that is saved when the new one cannot be saved, and passes the error on', async () => {
     const { store, repo } = setup();
+    await store.setTextSize('large');
     repo.set.mockRejectedValue(new Error('database is locked'));
-    await expect(store.setTextSize('large')).rejects.toThrow('database is locked');
-    expect(store.textSize()).toBe('large');
+    await expect(store.setTextSize('extra-large')).rejects.toThrow('database is locked');
+    expect(store.textSize()).toBe('large'); // or the next launch would shrink the screen with no warning
+    expect(document.documentElement.style.fontSize).toBe('18px');
   });
 
   it('remembers which backup the jobs were restored from until it is dismissed', async () => {
@@ -57,6 +60,20 @@ describe('SettingsStore', () => {
     const b = setup({ columns: '{{{' });
     await b.store.load();
     expect(b.store.columns()).toEqual([]);
+  });
+
+  it('logs that a damaged column layout was dropped, and nothing when the layout reads fine or was never saved', async () => {
+    const log = vi.fn();
+    const load = async (saved: Record<string, string>) => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [{ provide: SettingsRepository, useValue: { all: async () => saved } }, { provide: Desktop, useValue: { log } }] });
+      await TestBed.inject(SettingsStore).load();
+    };
+    await load({});
+    await load({ columns: '[{"key":"phone","shown":false}]' });
+    expect(log).not.toHaveBeenCalled();
+    await load({ columns: '{{{' });
+    expect(log.mock.calls).toEqual([['error', 'the saved column layout could not be read in full; the usual layout is used for the rest']]);
   });
 
   it('saves the columns as one setting', async () => {

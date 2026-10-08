@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import * as XLSX from 'xlsx';
-import { Desktop } from '../desktop';
+import { BackupResult, Desktop } from '../desktop';
 import { ImportJob } from '../import/old-jobs';
 import { ColumnChoice } from '../jobs/columns';
 import { CustomField, FieldType } from '../jobs/custom-fields';
-import { CustomFieldsRepository } from '../jobs/custom-fields.repository';
+import { CustomFieldsRepository, FieldHalfRemovedError } from '../jobs/custom-fields.repository';
 import { FieldsStore } from '../jobs/fields.store';
 import { JobsRepository } from '../jobs/jobs.repository';
 import { JobsStore } from '../jobs/jobs.store';
@@ -37,7 +37,7 @@ describe('SettingsDialog', () => {
     // Already in RailBoard: the file's J1, the same except that the file says Done.
     const j1 = makeJob({ id: 1, jobNumber: 'j1', name: 'Bo Diaz', phone: '', address: '', signOffDate: null, productionDate: '2026-09-11', priceCents: 90000 });
     const repo = { list: vi.fn(async () => [j1]), importJobs: vi.fn(async (_jobs: readonly ImportJob[]) => {}) };
-    const desktop = { backup: vi.fn(async (_name: string): Promise<string | null> => 'C:\\backups\\x.db'), log: vi.fn() };
+    const desktop = { backup: vi.fn(async (_name: string): Promise<BackupResult | null> => ({ path: 'C:\\backups\\x.db', csvFailed: false })), log: vi.fn() };
     const fieldsRepo = {
       list: vi.fn(async (): Promise<CustomField[]> => [{ id: 1, label: 'Colour', type: 'text' }]),
       add: vi.fn(async (_label: string, _type: FieldType) => {}),
@@ -92,6 +92,55 @@ describe('SettingsDialog', () => {
     radios[2].click();
     await vi.waitFor(() => expect(settingsRepo.set).toHaveBeenCalledWith('textSize', 'extra-large'));
     expect(document.documentElement.style.fontSize).toBe('20px');
+  });
+
+  it('puts the dot back on the saved text size when the new one cannot be saved', async () => {
+    const { settingsRepo, add, fixture } = await render();
+    settingsRepo.set.mockRejectedValue('database is locked');
+    const radios = () => [...document.querySelectorAll<HTMLInputElement>('.p-dialog input[name="text-size"]')];
+    radios()[2].click();
+    await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not save the text size' })));
+    await fixture.whenStable();
+    expect(document.documentElement.style.fontSize).toBe('16px');
+    expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
+  });
+
+  describe('opened after a launch where the settings could not be read', () => {
+    const reopen = async ({ fixture }: Mocks) => {
+      fixture.componentRef.setInput('visible', false);
+      await fixture.whenStable();
+      TestBed.inject(SettingsStore).loaded.set(false);
+      TestBed.inject(SettingsStore).bossEmail.set('');
+      fixture.componentRef.setInput('visible', true);
+      await fixture.whenStable();
+    };
+    const email = () => document.querySelector<HTMLInputElement>('.p-dialog #boss-email')!;
+
+    it('reads them again, so the saved email shows', async () => {
+      const m = await render();
+      m.settingsRepo.all.mockResolvedValue({ bossEmail: 'boss@example.com' });
+      await reopen(m);
+      await vi.waitFor(() => expect(email().value).toBe('boss@example.com'));
+      expect(m.body()).not.toContain('could not be read');
+      expect(m.add).not.toHaveBeenCalled();
+    });
+
+    it('says the page shows the usual settings when they still cannot be read, and an empty Save email removes nothing', async () => {
+      const m = await render();
+      m.settingsRepo.all.mockRejectedValue('database is locked');
+      await reopen(m);
+      await vi.waitFor(() => expect(m.desktop.log).toHaveBeenCalledWith('error', 'Could not load your settings: database is locked'));
+      await m.fixture.whenStable();
+      // The launch message and the line below already say it: opening Settings again adds nothing to dismiss.
+      await reopen(m);
+      await reopen(m);
+      expect(m.settingsRepo.all).toHaveBeenCalledTimes(4);
+      expect(m.add).not.toHaveBeenCalled();
+      expect(m.body()).toContain('Your saved settings could not be read, so this page shows the usual ones. Close RailBoard and open it again.');
+      await m.click('Save email');
+      expect(m.settingsRepo.set).not.toHaveBeenCalled();
+      expect(m.body()).not.toContain('Email removed.');
+    });
   });
 
   it('shows what an import will do before writing anything', async () => {
@@ -160,7 +209,7 @@ describe('SettingsDialog', () => {
   ])('refuses %s in plain words and writes nothing', async (_what, file) => {
     const { choose, add, repo, desktop, body } = await render();
     await choose(file());
-    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'This is not the old jobs file' }));
+    expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'This is not the old jobs file', detail: 'It does not hold the list of jobs, so nothing was imported. Pick the jobs.xlsx file from the old app.' }));
     expect(body()).toContain('Pick the jobs.xlsx file');
     expect(repo.importJobs).not.toHaveBeenCalled();
     expect(desktop.backup).not.toHaveBeenCalled();
@@ -188,6 +237,42 @@ describe('SettingsDialog', () => {
     expect(body()).not.toContain('weekly');
   });
 
+  it('turns Import off, and says why, while the jobs failed to load', async () => {
+    const { fixture, body } = await render();
+    const importButton = () => [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes('Import from Excel'))!;
+    expect(importButton().disabled).toBe(false);
+    TestBed.inject(JobsStore).loadFailed.set(true);
+    await fixture.whenStable();
+    expect(importButton().disabled).toBe(true);
+    expect(body()).toContain('Import is off because your jobs could not be loaded. Close RailBoard and open it again.');
+  });
+
+  it('has a Close button with the word on it, on every view', async () => {
+    const { fixture, click } = await render();
+    const close = () => [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.trim() === 'Close');
+    expect(close()).toBeDefined();
+    await click('Change columns…');
+    expect(close()).toBeDefined();
+    close()!.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.visible()).toBe(false);
+  });
+
+  it('names the view in the title of the dialog, and does not show that name twice', async () => {
+    const { click, choose } = await render();
+    const title = () => document.querySelector('.p-dialog-title')!.textContent!.trim();
+    expect(title()).toBe('Settings');
+    await click('Change columns…');
+    expect(title()).toBe('Columns and fields');
+    expect(document.getElementById('columns-title')!.classList).toContain('sr-only');
+    await click('Back to Settings');
+    expect(title()).toBe('Settings');
+    await choose(xlsx(GOOD));
+    expect(title()).toBe('Import from Excel');
+    await click('Cancel');
+    expect(title()).toBe('Settings');
+  });
+
   it('goes back to Settings on Cancel without importing', async () => {
     const { click, choose, repo, body } = await render();
     await choose(xlsx(GOOD));
@@ -207,11 +292,45 @@ describe('SettingsDialog', () => {
       expect(add).toHaveBeenLastCalledWith({ severity: 'success', summary: 'Backup saved', detail: 'It is in Documents\\RailBoard Backups.' });
     });
 
+    it('says the backup is saved and its copy for Excel is not, with what to do', async () => {
+      const { click, add } = await render(({ desktop }) => desktop.backup.mockResolvedValue({ path: 'C:\\backups\\x.db', csvFailed: true }));
+      await click('Back up now');
+      await vi.waitFor(() => expect(add).toHaveBeenCalled());
+      expect(add).toHaveBeenLastCalledWith({
+        severity: 'warn',
+        summary: 'Backup saved, but not the copy for Excel',
+        detail: 'Your jobs are backed up in Documents\\RailBoard Backups. The copy you can open in Excel was not saved. If that copy is open in Excel, close it there, then press Back up now in Settings.',
+        sticky: true,
+      });
+    });
+
     it('says so in plain words when the backup fails', async () => {
       const { click, add } = await render(({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
       await click('Back up now');
       await vi.waitFor(() => expect(add).toHaveBeenCalled());
       expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not back up the jobs', sticky: true }));
+    });
+
+    it('gives the cursor back to the button when the backup is over', async () => {
+      const { desktop } = await render();
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')];
+      const button = buttons.find((b) => b.textContent!.includes('Back up now'))!;
+      desktop.backup.mockImplementation(async () => {
+        await vi.waitFor(() => expect(button.disabled).toBe(true)); // a busy button is switched off,
+        // and a real window then drops the cursor. jsdom ignores blur() on a button that is switched off, so drop it from another one.
+        const other = buttons.find((b) => b !== button && !b.disabled)!;
+        other.focus();
+        other.blur();
+        expect(document.activeElement).toBe(document.body);
+        return { path: 'C:\\backups\\x.db', csvFailed: false };
+      });
+      button.focus();
+      button.click();
+      await vi.waitFor(() => expect(desktop.backup.mock.settledResults[0]?.type).toBe('fulfilled'));
+      await vi.waitFor(() => {
+        expect(button.disabled).toBe(false);
+        expect(document.activeElement).toBe(button);
+      });
     });
 
     it('does not claim a backup when there is no database yet', async () => {
@@ -259,6 +378,103 @@ describe('SettingsDialog', () => {
       expect(error.getAttribute('role')).toBe('alert');
       expect(field().getAttribute('aria-invalid')).toBe('true');
       expect(settingsRepo.set).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(field()); // the cursor is where the fix is typed, not on the button
+    });
+
+    const answer = (yes: boolean) => {
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      confirm.mockImplementationOnce((c) => {
+        // As in a real window: the question is a second dialog, still fading out when its button answers.
+        const mask = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'p-dialog-mask' }));
+        mask.appendChild(Object.assign(document.createElement('div'), { className: 'p-confirmdialog' }));
+        setTimeout(() => mask.remove(), 50);
+        (yes ? c.accept! : c.reject!)();
+        return TestBed.inject(ConfirmationService);
+      });
+      return confirm;
+    };
+
+    it('asks before closing with an address that was typed and not saved, and Keep editing puts the cursor back in the box', async () => {
+      const { fixture, click, settingsRepo } = await render();
+      type('boss@example.com');
+      const confirm = answer(false);
+      await click('Close');
+      expect(confirm.mock.calls[0][0]).toMatchObject({
+        header: 'Unsaved email',
+        message: "You changed the boss's email but did not save it. Discard your changes?",
+        acceptButtonProps: { label: 'Discard changes' },
+        rejectButtonProps: { label: 'Keep editing' },
+      });
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+      await vi.waitFor(() => expect(document.activeElement).toBe(field()));
+
+      answer(true);
+      await click('Close');
+      expect(fixture.componentInstance.visible()).toBe(false);
+      expect(settingsRepo.set).not.toHaveBeenCalled();
+    });
+
+    it('asks on Escape too, and Escape with nothing unsaved closes as before', async () => {
+      const { fixture } = await render();
+      const escape = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await fixture.whenStable();
+      };
+      type('boss@example.com');
+      const confirm = answer(false);
+      await escape();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+
+      type('');
+      await escape();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(false);
+    });
+
+    it('asks from the columns view too, and Keep editing goes back to the box on the Settings page', async () => {
+      const { fixture, click } = await render();
+      type('boss@example.com');
+      await click('Change columns…');
+      answer(false);
+      await click('Close');
+      await fixture.whenStable();
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+      await vi.waitFor(() => expect(document.activeElement).toBe(field()));
+    });
+
+    it('asks when an import closes Settings with an address that was not saved', async () => {
+      const { fixture, click, choose, repo } = await render();
+      type('boss@example.com');
+      await choose(xlsx(GOOD));
+      const confirm = answer(false);
+      await click('Import 2 jobs');
+      await vi.waitFor(() => expect(repo.importJobs).toHaveBeenCalled());
+      await fixture.whenStable();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.visible()).toBe(true);
+      expect(field().value).toBe('boss@example.com');
+    });
+
+    it('closes without a question once the address is saved', async () => {
+      const { fixture, click } = await render();
+      const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
+      type(' boss@example.com ');
+      await click('Save email');
+      await click('Close');
+      expect(confirm).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.visible()).toBe(false);
+    });
+
+    it('does nothing on Save email when the box is empty and no email is saved: a click by mistake removed nothing', async () => {
+      const { click, settingsRepo, body } = await render();
+      type('  ');
+      await click('Save email');
+      expect(settingsRepo.set).not.toHaveBeenCalled();
+      expect(body()).not.toContain('Email removed.');
     });
 
     it('lets the address be removed', async () => {
@@ -312,6 +528,19 @@ describe('SettingsDialog', () => {
       expect(savedColumns(settingsRepo).find((c) => c.key === 'notes')).toEqual({ key: 'notes', shown: true });
     });
 
+    it('tells a screen reader what a tick or an untick did to the table', async () => {
+      const { click, fixture } = await render();
+      await click('Change columns');
+      const status = () => document.querySelector('.p-dialog [role="status"].sr-only')!.textContent;
+      const box = rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      for (const [checked, said] of [[true, 'Now showing Notes in the table.'], [false, 'No longer showing Notes in the table.']] as const) {
+        box.checked = checked;
+        box.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+        expect(status()).toContain(said);
+      }
+    });
+
     it('moves a column, keeps the cursor on the button, and says where the column is now', async () => {
       const { click, fixture, settingsRepo } = await render();
       await click('Change columns');
@@ -333,7 +562,7 @@ describe('SettingsDialog', () => {
     });
 
     it('goes back to the usual layout only after a yes, and keeps the fields', async () => {
-      const { click, fixture, settingsRepo, fieldsRepo } = await render(({ settingsRepo }) => {
+      const { click, fixture, settingsRepo, fieldsRepo, add } = await render(({ settingsRepo }) => {
         settingsRepo.all.mockResolvedValue({ columns: '[{"key":"days","shown":true},{"key":"phone","shown":false}]' });
       });
       const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm');
@@ -342,11 +571,13 @@ describe('SettingsDialog', () => {
       confirm.mockImplementationOnce(() => TestBed.inject(ConfirmationService));
       await click('Reset to the usual layout');
       expect(settingsRepo.set).not.toHaveBeenCalledWith('columns', expect.anything());
+      expect(add).not.toHaveBeenCalled();
       expect(confirm.mock.calls[0][0].message).toContain('Your own fields and everything typed in them stay.');
       confirm.mockImplementationOnce((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
       await click('Reset to the usual layout');
       await fixture.whenStable();
       expect(settingsRepo.set).toHaveBeenCalledWith('columns', '[]');
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'The table is back to the usual layout', detail: 'Your own fields and what is typed in them are still here.' });
       expect(order().at(-1)).toBe('days');
       expect(order()).toContain('custom:1');
       expect(fieldsRepo.remove).not.toHaveBeenCalled();
@@ -385,6 +616,7 @@ describe('SettingsDialog', () => {
       await vi.waitFor(() => expect(add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not save the columns' })));
       await fixture.whenStable();
       expect(rowOf('notes').querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+      expect(document.querySelector('.p-dialog [role="status"].sr-only')!.textContent).not.toContain('showing Notes');
     });
 
     it('says so, and leaves the list alone, when a change cannot be saved', async () => {
@@ -438,6 +670,25 @@ describe('SettingsDialog', () => {
       expect(logged(desktop)).not.toContain('Gate code');
     });
 
+    it('adds the field once when Add field is clicked twice, with one message and no error', async () => {
+      const { click, fixture, fieldsRepo, add } = await render();
+      await click('Change columns');
+      typeInto('#new-field-name', 'Gate code');
+      await fixture.whenStable();
+      const button = [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes('Add field'))!;
+      button.click();
+      button.click(); // while the first is still being saved
+      await fixture.whenStable();
+      expect(fieldsRepo.add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: 'Added Gate code' }));
+
+      typeInto('#new-field-name', 'Paid');
+      await fixture.whenStable();
+      await click('Add field'); // and the button works again afterwards
+      expect(fieldsRepo.add).toHaveBeenLastCalledWith('Paid', 'text');
+    });
+
     it('refuses a name that is empty, already used or built in, and says why', async () => {
       const { click, fieldsRepo } = await render();
       await click('Change columns');
@@ -454,11 +705,32 @@ describe('SettingsDialog', () => {
       const input = document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       expect(input.getAttribute('aria-describedby')).toContain('new-field-error');
-      expect(input.maxLength).toBe(40);
+    });
+
+    it('says so when a name is over 40 characters, and never cuts what was typed', async () => {
+      const { fixture, click, fieldsRepo } = await render();
+      await click('Change columns');
+      const long = 'Colour of the top rail and the posts as agreed';
+      const said = `That name is ${long.length} characters long. Use 40 or fewer.`;
+      const input = document.querySelector<HTMLInputElement>('.p-dialog #new-field-name')!;
+      expect(input.maxLength).toBe(-1); // no limit on the box: a limit cuts the name without a word
+      typeInto('#new-field-name', long);
+      await click('Add field');
+      expect(document.querySelector('.p-dialog #new-field-error')!.textContent).toContain(said);
+      expect(input.value).toBe(long);
+      expect(fieldsRepo.add).not.toHaveBeenCalled();
+      rowButton('custom:1', 'Rename').click();
+      await fixture.whenStable();
+      expect(document.querySelector<HTMLInputElement>('.p-dialog #rename-1')!.maxLength).toBe(-1);
+      typeInto('#rename-1', long);
+      rowButton('custom:1', 'Save name').click();
+      await fixture.whenStable();
+      expect(rowOf('custom:1').textContent).toContain(said);
+      expect(fieldsRepo.rename).not.toHaveBeenCalled();
     });
 
     it('renames a field in place and puts the cursor back on Rename', async () => {
-      const { fixture, click, fieldsRepo } = await render();
+      const { fixture, click, fieldsRepo, add } = await render();
       await click('Change columns');
       rowButton('custom:1', 'Rename').click();
       await fixture.whenStable();
@@ -468,12 +740,14 @@ describe('SettingsDialog', () => {
       await fixture.whenStable();
       expect(rowOf('custom:1').textContent).toContain('RailBoard already has a field called Days in shop.');
       expect(fieldsRepo.rename).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalled();
       typeInto('#rename-1', 'Color');
       fieldsRepo.list.mockResolvedValue([{ id: 1, label: 'Color', type: 'text' }]);
       rowButton('custom:1', 'Save name').click();
       await fixture.whenStable();
       expect(fieldsRepo.rename).toHaveBeenCalledWith(1, 'Color');
       expect(rowOf('custom:1').textContent).toContain('Color');
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'Renamed to Color', detail: 'The table and the job panel use the new name.' });
       await vi.waitFor(() => expect(document.activeElement).toBe(rowButton('custom:1', 'Rename')));
     });
 
@@ -525,8 +799,73 @@ describe('SettingsDialog', () => {
       expect(order()).toContain('custom:1');
     });
 
+    const removeColour = async (m: Mocks) => {
+      vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
+      await m.click('Change columns');
+      rowButton('custom:1', 'Remove').focus(); // a real click leaves the cursor on the button
+      rowButton('custom:1', 'Remove').click();
+      await vi.waitFor(() => expect(m.fieldsRepo.remove).toHaveBeenCalledWith(1));
+      await m.fixture.whenStable();
+    };
+
+    it('says the values are already gone, and how to finish, when removing the field stops half-way', async () => {
+      const m = await render(({ fieldsRepo }) => {
+        fieldsRepo.countUsed.mockResolvedValue(3);
+        fieldsRepo.remove.mockRejectedValue(new FieldHalfRemovedError('database is locked'));
+      });
+      await removeColour(m);
+      expect(m.add).toHaveBeenCalledWith({
+        severity: 'error',
+        summary: 'Could not finish removing the field',
+        detail: 'It is still listed, but what was typed in it has been removed from every job. Press Remove again to finish. A backup from just before is in Documents\\RailBoard Backups.',
+        sticky: true,
+        data: { details: 'database is locked', logDetails: false },
+      });
+      expect(m.repo.list).toHaveBeenCalledTimes(2); // the jobs are read again: their values are gone
+      expect(order()).toContain('custom:1');
+    });
+
+    it('says only "could not remove" when it stops half-way on a field no job used: nothing was lost', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.remove.mockRejectedValue(new FieldHalfRemovedError('database is locked')));
+      await removeColour(m);
+      // Details holds the database's reason, not "its values are removed": this field had none.
+      expect(m.add).toHaveBeenCalledWith(
+        expect.objectContaining({ summary: 'Could not remove the field', detail: 'Try again. If it keeps happening, call Donovan.', data: { details: 'database is locked', logDetails: false } }),
+      );
+    });
+
+    it('puts the cursor on the heading after a field with values is removed, when the question is gone before the work is done', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.countUsed.mockResolvedValue(3));
+      await removeColour(m);
+      expect(document.querySelector('.p-confirmdialog')).toBeNull(); // only Settings is open by now
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
+    });
+
+    it('waits for the question to leave before it moves the cursor there, since a fading question takes the cursor back', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.countUsed.mockResolvedValue(3));
+      const question = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'p-dialog-mask' }));
+      question.appendChild(Object.assign(document.createElement('div'), { className: 'p-confirmdialog' }));
+      await removeColour(m);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(document.activeElement!.id).not.toBe('columns-title');
+      question.remove();
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
+    });
+
+    it('says the field was removed when it was, even if nothing can be read again afterwards', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.countUsed.mockResolvedValue(3));
+      m.fieldsRepo.list.mockRejectedValue('database is locked');
+      m.repo.list.mockRejectedValue('database is locked');
+      await removeColour(m);
+      expect(m.add).toHaveBeenCalledTimes(1);
+      expect(m.add).toHaveBeenCalledWith({ severity: 'success', summary: 'Removed Colour', detail: 'It is gone from 3 jobs. A backup was saved first.' });
+      expect(order()).not.toContain('custom:1');
+      expect(document.querySelector('.p-dialog [role="status"]')!.textContent).toContain('Removed Colour.');
+      expect(TestBed.inject(JobsStore).loadFailed()).toBe(true); // the main window says the list may be out of date
+    });
+
     it('skips the backup when no job uses the field, and says so in the question', async () => {
-      const { click, fixture, fieldsRepo, desktop } = await render();
+      const { click, fixture, fieldsRepo, desktop, add } = await render();
       const confirm = vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
       await click('Change columns');
       rowButton('custom:1', 'Remove').click();
@@ -534,6 +873,7 @@ describe('SettingsDialog', () => {
       await fixture.whenStable();
       expect(confirm.mock.calls[0][0].message).toBe('No job has anything in this field.');
       expect(desktop.backup).not.toHaveBeenCalled();
+      expect(add).toHaveBeenCalledWith({ severity: 'success', summary: 'Removed Colour', detail: 'No job had anything in it.' });
     });
   });
 });

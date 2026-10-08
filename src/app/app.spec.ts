@@ -2,12 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Mock } from 'vitest';
-import { DatabaseStatus, Desktop } from './desktop';
+import { sqliteDb } from '../testing/sqlite-db';
+import { BackupResult, DatabaseStatus, Desktop } from './desktop';
+import { LoggingErrorHandler } from './error-logging';
 import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
 import { CustomField } from './jobs/custom-fields';
 import { CustomFieldsRepository } from './jobs/custom-fields.repository';
-import { JobsRepository } from './jobs/jobs.repository';
+import { DB_LOADER, JobsRepository, SqlDb } from './jobs/jobs.repository';
 import { makeJob } from './jobs/testing';
 import { ReportPdf } from './report/report-pdf';
 import { SettingsRepository } from './settings/settings.repository';
@@ -18,7 +20,9 @@ describe('App', () => {
       makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
       makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
     ],
-    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo'] }) => void = () => {},
+    arrange: (mocks: { desktop: Mocks['desktop']; repo: Mocks['repo']; settingsRepo: Mocks['settingsRepo']; fieldsRepo: Mocks['fieldsRepo']; openDb: Mocks['openDb'] }) => void = () => {},
+    /** Given, the repositories are the real ones on top of it and `jobs` is not used. */
+    db?: SqlDb,
   ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 30, 9, 0));
@@ -35,8 +39,8 @@ describe('App', () => {
       }),
       openUrl: vi.fn(),
       log: vi.fn(),
-      backup: vi.fn(async (_fileName: string): Promise<string | null> => 'C:\\backups\\x.db'),
-      backupBeforeUpdate: vi.fn(async (_fileName: string): Promise<string | null> => null),
+      backup: vi.fn(async (_fileName: string): Promise<BackupResult | null> => ({ path: 'C:\\backups\\x.db', csvFailed: false })),
+      backupBeforeUpdate: vi.fn(async (_fileName: string): Promise<BackupResult | null> => null),
       databaseStatus: vi.fn(async (): Promise<DatabaseStatus> => ({ state: 'ok', latestBackup: null })),
       restoreLatestBackup: vi.fn(async (_stamp: string) => '2026-09-28'),
       pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
@@ -44,23 +48,29 @@ describe('App', () => {
       showInFolder: vi.fn(async (_path: string) => {}),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
-    const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []) };
+    const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []), countUsed: vi.fn(async (_id: number) => 0) };
     const pdf = { render: vi.fn(async (_doc: Record<string, unknown>) => new Uint8Array([0x25, 0x50, 0x44, 0x46])) };
-    arrange({ desktop, repo, settingsRepo, fieldsRepo });
+    const openDb = vi.fn(async () => db ?? ({} as SqlDb));
+    arrange({ desktop, repo, settingsRepo, fieldsRepo, openDb });
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        { provide: JobsRepository, useValue: repo },
+        { provide: DB_LOADER, useValue: openDb },
         { provide: Desktop, useValue: desktop },
-        { provide: SettingsRepository, useValue: settingsRepo },
-        { provide: CustomFieldsRepository, useValue: fieldsRepo },
-        { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
         { provide: ReportPdf, useValue: pdf },
+        ...(db
+          ? []
+          : [
+              { provide: JobsRepository, useValue: repo },
+              { provide: SettingsRepository, useValue: settingsRepo },
+              { provide: CustomFieldsRepository, useValue: fieldsRepo },
+              { provide: AttachmentsRepository, useValue: { list: vi.fn(async () => []) } },
+            ]),
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, fieldsRepo, pdf, canClose: () => canClose() };
+    return { fixture, el: fixture.nativeElement as HTMLElement, repo, desktop, settingsRepo, fieldsRepo, pdf, openDb, canClose: () => canClose() };
   }
 
   type Mocks = Awaited<ReturnType<typeof render>>;
@@ -101,6 +111,25 @@ describe('App', () => {
     expect(desktop.log.mock.calls.flat().join(' ')).not.toContain('Elm');
   });
 
+  it('shows one plain message when something fails that nobody caught, without the error text', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { fixture } = await render();
+      const handler = TestBed.inject(LoggingErrorHandler);
+      handler.handleError(new Error('Not a YYYY-MM-DD date: 202-09-20'));
+      await fixture.whenStable();
+      handler.handleError(new Error('again'));
+      await fixture.whenStable();
+      const toasts = [...document.querySelectorAll('.p-toast-message')];
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0].textContent).toContain('RailBoard hit a problem');
+      expect(toasts[0].textContent).toContain('Close RailBoard and open it again. The jobs you already saved are safe. If it keeps happening, call Donovan.');
+      expect(toasts[0].textContent).not.toContain('202-09-20');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("backs up the database before loading jobs, named by today's local date", async () => {
     const { desktop, repo } = await render();
     expect(desktop.backup).toHaveBeenCalledWith('railboard-2026-09-30.db');
@@ -109,14 +138,134 @@ describe('App', () => {
 
   it('does not call the table empty when the jobs could not be loaded', async () => {
     const { el } = await render(undefined, ({ repo }) => repo.list.mockRejectedValue('database is locked'));
-    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded. Close RailBoard and open it again. If it happens again, call Donovan.');
+    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.');
     expect(el.querySelector('.empty')!.textContent).not.toContain('No jobs yet');
+    expect(el.querySelector('.stale')).toBeNull(); // the table already says it
+  });
+
+  it('says the change was saved and the list may be out of date when it cannot be read again afterwards', async () => {
+    const { fixture, el, repo } = await render();
+    repo.list.mockRejectedValueOnce('database is locked');
+    (el.querySelector('input.done-box') as HTMLInputElement).click();
+    await fixture.whenStable();
+    const summaries = [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    expect(summaries).toEqual([expect.stringMatching(/^Job J\d marked done$/)]);
+    expect(el.querySelector('.stale')!.textContent).toContain(
+      'This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report and Import are off until then.',
+    );
+    expect(el.querySelector('.stale')!.getAttribute('role')).toBe('alert');
+  });
+
+  it.each([
+    ['at the start', () => {}],
+    ['after a change', (el: HTMLElement) => (el.querySelector('input.done-box') as HTMLInputElement).click()],
+  ])('turns Email Report off while the jobs failed to load %s', async (_when, act) => {
+    const { fixture, el, repo, desktop } = await render(undefined, ({ repo }) => {
+      if (_when === 'at the start') repo.list.mockRejectedValue('database is locked');
+    });
+    repo.list.mockRejectedValue('database is locked');
+    act(el);
+    await fixture.whenStable();
+    const button = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!;
+    expect(button.disabled).toBe(true);
+    button.click();
+    await fixture.whenStable();
+    expect(desktop.saveReport).not.toHaveBeenCalled();
+  });
+
+  describe('on a real database', () => {
+    const type = (el: HTMLElement, id: string, value: string) => {
+      const input = el.querySelector(`#${id}`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const save = (el: HTMLElement) => (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const rowText = (el: HTMLElement, jobNumber: string) => el.querySelector(`tr.job-row[data-job="${jobNumber}"]`)?.textContent ?? '';
+    const toasts = (el: HTMLElement) => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    const saved = (db: SqlDb) => db.select('SELECT job_number, name, production_date, notes, status FROM jobs');
+
+    it('saves a new job, then a change to it, from Add Job to the table and the database', async () => {
+      const db = sqliteDb();
+      const { fixture, el } = await render(undefined, undefined, db);
+      expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+
+      (el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'jobNumber', 'J0042');
+      type(el, 'name', 'Ann Lee');
+      type(el, 'productionDate', '9/20/26');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Lee'));
+      expect(toasts(el)).toEqual(['Saved job J0042']);
+      expect(el.querySelector('app-job-panel')).toBeNull();
+      expect(await saved(db)).toEqual([{ job_number: 'J0042', name: 'Ann Lee', production_date: '2026-09-20', notes: '', status: 'open' }]);
+
+      (el.querySelector('tr.job-row[data-job="J0042"] .name-btn') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'name', 'Ann Park');
+      type(el, 'notes', 'Black rail');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Park'));
+      expect(await saved(db)).toEqual([{ job_number: 'J0042', name: 'Ann Park', production_date: '2026-09-20', notes: 'Black rail', status: 'open' }]);
+    });
+
+    it('still saves a new job after the jobs failed to load, then shows the list and turns Email Report back on', async () => {
+      const db = sqliteDb();
+      const read = db.select;
+      let locked = true;
+      db.select = ((sql: string, values?: unknown[]) =>
+        locked && sql === 'SELECT * FROM jobs' ? Promise.reject('database is locked') : read(sql, values)) as SqlDb['select'];
+      const { fixture, el } = await render(undefined, undefined, db);
+      const emailReport = () => [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!;
+      expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded');
+      expect(emailReport().disabled).toBe(true);
+
+      locked = false;
+      (el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'jobNumber', 'J0042');
+      type(el, 'name', 'Ann Lee');
+      type(el, 'productionDate', '9/20/26');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Lee'));
+      expect(toasts(el)).toContain('Saved job J0042');
+      expect(el.querySelector('.stale')).toBeNull(); // with rows showing, this is where "could not read the jobs" would be said
+      expect(emailReport().disabled).toBe(false);
+    });
+
+    it('takes "Could not load jobs" away once a saved job reads the list, and leaves the two that did not recover', async () => {
+      const db = sqliteDb();
+      const read = db.select;
+      const locked = new Set(['settings', 'custom_fields', 'jobs']);
+      db.select = ((sql: string, values?: unknown[]) =>
+        locked.has(/FROM (\w+)/.exec(sql)![1]) ? Promise.reject('database is locked') : read(sql, values)) as SqlDb['select'];
+      const { fixture, el } = await render(undefined, undefined, db);
+      await vi.waitFor(() => expect(toasts(el)).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
+
+      locked.delete('jobs');
+      (el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'jobNumber', 'J0042');
+      type(el, 'name', 'Ann Lee');
+      type(el, 'productionDate', '9/20/26');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Lee'));
+      await vi.waitFor(() => expect(toasts(el)).toEqual(['Could not load your settings', 'Could not load your fields', 'Saved job J0042']));
+    });
   });
 
   it('still shows the jobs when the backup fails, and says so', async () => {
     const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockRejectedValue('disk full'));
     expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not back up the jobs'));
+  });
+
+  it('says so, and still shows the jobs, when the backup is saved but its copy for Excel is not', async () => {
+    const { el } = await render(undefined, ({ desktop }) => desktop.backup.mockResolvedValue({ path: 'C:\\backups\\x.db', csvFailed: true }));
+    expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
+    await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Backup saved, but not the copy for Excel'));
+    expect(document.querySelector('.p-toast-detail')!.textContent).toContain('If that copy is open in Excel, close it there, then press Back up now in Settings.');
+    expect(document.querySelector('.p-toast-message-error')).toBeNull(); // the jobs are backed up: this is not a failure
   });
 
   it('backs up before anything opens the database', async () => {
@@ -137,6 +286,45 @@ describe('App', () => {
     const { el } = await render(undefined, ({ fieldsRepo }) => fieldsRepo.list.mockRejectedValue('no such table'));
     expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not load your fields'));
+  });
+
+  it('says to close and reopen when a load at start fails: nothing on screen can try it again', async () => {
+    await render(undefined, ({ repo, settingsRepo, fieldsRepo }) => {
+      repo.list.mockRejectedValue('database is locked');
+      settingsRepo.all.mockRejectedValue('database is locked');
+      fieldsRepo.list.mockRejectedValue('database is locked');
+    });
+    const texts = (css: string) => [...document.querySelectorAll(css)].map((n) => n.textContent);
+    await vi.waitFor(() => expect(texts('.p-toast-summary')).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
+    expect(texts('.p-toast-detail')).toEqual(Array(3).fill('Close RailBoard and open it again. If it keeps happening, call Donovan.'));
+  });
+
+  describe('a load that failed at start and works on a later try', () => {
+    const summaries = () => [...document.querySelectorAll('.p-toast-summary')].map((n) => n.textContent!.trim());
+    const click = async (fixture: Mocks['fixture'], root: ParentNode, label: string) => {
+      [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes(label))!.click();
+      await fixture.whenStable();
+    };
+    const failOnce = ({ repo, settingsRepo, fieldsRepo }: Pick<Mocks, 'repo' | 'settingsRepo' | 'fieldsRepo'>) => {
+      repo.list.mockRejectedValue('database is locked');
+      settingsRepo.all.mockRejectedValueOnce('database is locked');
+      fieldsRepo.list.mockRejectedValueOnce('database is locked');
+    };
+
+    it('takes "Could not load your settings" away once Settings has read them, and leaves the other two', async () => {
+      const { fixture, el } = await render(undefined, failOnce);
+      await vi.waitFor(() => expect(summaries()).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
+      await click(fixture, el, 'Settings');
+      await vi.waitFor(() => expect(summaries()).toEqual(['Could not load your fields', 'Could not load jobs']));
+    });
+
+    it('takes "Could not load your fields" away too once Columns and fields has read them, and leaves the jobs one', async () => {
+      const { fixture, el } = await render(undefined, failOnce);
+      await vi.waitFor(() => expect(summaries()).toHaveLength(3));
+      await click(fixture, el, 'Settings');
+      await click(fixture, document, 'Change columns');
+      await vi.waitFor(() => expect(summaries()).toEqual(['Could not load jobs']));
+    });
   });
 
   it('moves from the search box to the first job with Down arrow', async () => {
@@ -174,6 +362,16 @@ describe('App', () => {
     expect(document.activeElement).toBe(el.querySelector('.topbar button'));
   });
 
+  it('shows a question with its two labelled answers and no X', async () => {
+    const { fixture, el } = await render();
+    (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el.querySelector('app-job-panel .delete button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const shown = [...document.querySelectorAll<HTMLButtonElement>('.p-confirmdialog button')].filter((b) => getComputedStyle(b).display !== 'none');
+    expect(shown.map((b) => b.textContent!.trim()).sort()).toEqual(['Delete', 'Keep']);
+  });
+
   it('puts the cursor back where it was after Keep editing, by button or Escape', async () => {
     const { fixture, el } = await render();
     (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
@@ -204,6 +402,32 @@ describe('App', () => {
   it('tells a first-time user how to add a job', async () => {
     const { el } = await render([]);
     expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+  });
+
+  it('says the jobs are loading while they are read, never "No jobs yet"', async () => {
+    let whileReading: string | null | undefined;
+    const { el } = await render([], ({ repo }) =>
+      repo.list.mockImplementation(async () => {
+        whileReading = document.querySelector('.empty')?.textContent;
+        return [];
+      }),
+    );
+    expect(whileReading).toContain('Loading your jobs…');
+    expect(whileReading).not.toContain('No jobs yet');
+    expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet. Click Add Job to add your first one.');
+  });
+
+  it('keeps room for the "more matches" line while a search is typed, so ticking Done does not push the table down', async () => {
+    const { fixture, el } = await render();
+    const line = el.querySelector<HTMLElement>('.search-more')!;
+    expect(getComputedStyle(line).position).toBe('absolute'); // no search: out of the way
+    const search = el.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'alice';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(line.textContent!.trim()).toBe(''); // nothing to say yet
+    expect(getComputedStyle(line).position).not.toBe('absolute');
+    expect(getComputedStyle(line).minHeight).not.toBe('');
   });
 
   it('shows filter chips with counts', async () => {
@@ -312,7 +536,8 @@ describe('App', () => {
 
     expect(repo.setDone).toHaveBeenCalledWith(2, true, '2026-09-30');
     const toast = add.mock.calls.at(-1)![0];
-    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now.' });
+    // The message says how to get the job back once Undo has gone, and Undo stays long enough to read it and reach it.
+    expect(toast).toMatchObject({ severity: 'success', summary: 'Job J2 marked done', detail: 'It is in the Done list now. To bring it back later, untick it there.', life: 20000 });
     expect(toast.sticky).toBeFalsy(); // unticking in the Done list still undoes it, so a timer takes nothing away
 
     await toast.data.undo();
@@ -320,21 +545,56 @@ describe('App', () => {
     const back = add.mock.calls.at(-1)![0];
     expect(back).toMatchObject({ summary: 'Job J2 is open again' });
     expect(back.sticky).toBeFalsy(); // times out like any other message
+    expect(back.life).toBeUndefined(); // no Undo button on it, so the usual time
+  });
+
+  it('marks one job done when the second half of a double-click lands on the next Done box while the first is still being saved', async () => {
+    const { fixture, el, repo } = await render();
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    let saved!: () => void;
+    repo.setDone.mockImplementation(() => new Promise<void>((resolve) => (saved = resolve)));
+    const boxes = el.querySelectorAll<HTMLInputElement>('input.done-box');
+    boxes[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    boxes[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 })); // the job that slides under the pointer
+    saved();
+    await fixture.whenStable();
+    expect(repo.setDone).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks two jobs done, with a message each, when Space is pressed on one Done box and straight away on the next', async () => {
+    const { fixture, el, repo } = await render();
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const boxes = el.querySelectorAll<HTMLInputElement>('input.done-box');
+    boxes[0].click(); // Space on a checkbox is a click with no click count, as click() is
+    boxes[1].click();
+    await fixture.whenStable();
+    expect(repo.setDone).toHaveBeenCalledTimes(2);
+    expect(add.mock.calls.map(([m]) => m.summary).sort()).toEqual(['Job J1 marked done', 'Job J2 marked done']);
   });
 
   it('treats the floating panel as a drawer on a narrow window', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const now = vi.spyOn(performance, 'now');
     try {
       const { fixture, el } = await render();
+      now.mockReturnValue(1000);
       (el.querySelector('tr.job-row') as HTMLElement).click();
       await fixture.whenStable();
       expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(true);
       expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(true);
+      // The second half of a double-click on the row lands on the dimmed area: the job must stay open.
+      now.mockReturnValue(1300);
+      (el.querySelector('.scrim') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+      now.mockReturnValue(2000);
       (el.querySelector('.scrim') as HTMLElement).click();
       await fixture.whenStable();
       expect(el.querySelector('app-job-panel')).toBeNull();
       expect(el.querySelector('app-job-table')!.hasAttribute('inert')).toBe(false);
     } finally {
+      now.mockRestore();
       vi.unstubAllGlobals();
     }
   });
@@ -348,6 +608,26 @@ describe('App', () => {
       open.click();
       await fixture.whenStable();
       expect(document.activeElement).toBe(el.querySelector('app-job-panel h2'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('puts the cursor in Job # when Add Job is clicked, beside the table and as a drawer', async () => {
+    const { fixture, el } = await render();
+    const addJob = el.querySelector('.topbar button') as HTMLButtonElement;
+    addJob.focus();
+    addJob.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('#jobNumber'));
+    TestBed.resetTestingModule();
+
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      const drawer = await render();
+      (drawer.el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await drawer.fixture.whenStable();
+      expect(document.activeElement).toBe(drawer.el.querySelector('#jobNumber'));
     } finally {
       vi.unstubAllGlobals();
     }
@@ -451,6 +731,123 @@ describe('App', () => {
     expect(document.querySelector('.p-dialog')?.textContent ?? '').not.toContain('Bring in jobs');
   });
 
+  describe('the cursor after a question, a message or a busy button', () => {
+    const masksLeft = (count: number) => vi.waitFor(() => expect(document.querySelectorAll('.p-dialog-mask')).toHaveLength(count), { timeout: 2000 });
+    const answer = (which: 'accept' | 'reject') => {
+      const button = document.querySelector(`.p-confirmdialog-${which}-button`) as HTMLButtonElement;
+      button.focus(); // as in a real window
+      button.click();
+    };
+    const button = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes(label))!;
+    const press = async (fixture: Mocks['fixture'], b: HTMLButtonElement) => {
+      b.focus();
+      b.click();
+      await fixture.whenStable();
+    };
+
+    it('goes back to Delete after Keep, after Escape, and after a delete that failed', async () => {
+      const { fixture, el, repo } = await render();
+      (el.querySelector('tr.job-row[data-job="J2"] .name-btn') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      const del = el.querySelector('app-job-panel .delete button') as HTMLButtonElement;
+
+      await press(fixture, del);
+      answer('reject');
+      await masksLeft(0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(del));
+
+      await press(fixture, del);
+      (document.activeElement as HTMLElement).blur(); // the dialog has focus in a real window
+      document.querySelector('.p-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await masksLeft(0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(del));
+
+      repo.remove.mockRejectedValue('database is locked');
+      await press(fixture, del);
+      answer('accept');
+      await masksLeft(0);
+      await vi.waitFor(() => expect(document.activeElement).toBe(del));
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+    });
+
+    it('goes back to the button that asked in Settings, and to the heading after Reset', async () => {
+      const { fixture, el } = await render(undefined, ({ fieldsRepo }) => fieldsRepo.list.mockResolvedValue([{ id: 1, label: 'Colour', type: 'text' }]));
+      button(el, 'Settings').click();
+      await fixture.whenStable();
+      button(document, 'Change columns').click();
+      await fixture.whenStable();
+
+      const reset = button(document, 'Reset to the usual layout');
+      await press(fixture, reset);
+      answer('reject');
+      await masksLeft(1);
+      await vi.waitFor(() => expect(document.activeElement).toBe(reset));
+
+      const remove = document.querySelector('li[data-column="custom:1"] .remove button') as HTMLButtonElement;
+      await press(fixture, remove);
+      await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-reject-button')).not.toBeNull());
+      answer('reject');
+      await masksLeft(1);
+      await vi.waitFor(() => expect(document.activeElement).toBe(remove));
+
+      await press(fixture, reset);
+      answer('accept');
+      await masksLeft(1);
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
+    });
+
+    it('goes to the job that Undo brought back', async () => {
+      const { fixture, el, repo } = await render();
+      const alice = makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' });
+      const bob = makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' });
+      repo.list.mockResolvedValue([alice]);
+      (el.querySelector('tr.job-row[data-job="J2"] input.done-box') as HTMLInputElement).click();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(button(el.querySelector('.p-toast')!, 'Undo')).toBeTruthy());
+
+      repo.list.mockResolvedValue([alice, bob]);
+      await press(fixture, button(el.querySelector('.p-toast')!, 'Undo'));
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('tr.job-row[data-job="J2"] input.done-box')), { timeout: 2000 });
+    });
+
+    it('goes to the search box after Dismiss on the restored line', async () => {
+      const { fixture, el } = await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ restoredFrom: '2026-09-28' }));
+      await press(fixture, button(el.querySelector('.restored')!, 'Dismiss'));
+      expect(el.querySelector('.restored')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('input[type="search"]'));
+    });
+
+    it("starts on the heading of the can't-open screen, and goes back to Restore when it fails", async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' }));
+      expect(document.activeElement).toBe(el.querySelector('#problem-title'));
+
+      const restore = button(el, 'Restore the backup');
+      desktop.restoreLatestBackup.mockImplementation(async () => {
+        await vi.waitFor(() => expect(restore.disabled).toBe(true)); // a busy button is switched off,
+        // and a real window then drops the cursor. jsdom ignores blur() on a button that is switched off, so drop it from the heading.
+        const heading = el.querySelector<HTMLElement>('#problem-title')!;
+        heading.focus();
+        heading.blur();
+        expect(document.activeElement).toBe(document.body);
+        throw 'the backup is locked';
+      });
+      await press(fixture, restore);
+      await vi.waitFor(() => expect(desktop.restoreLatestBackup.mock.settledResults[0]?.type).toBe('rejected'));
+      expect(desktop.restoreLatestBackup.mock.settledResults[0].value).toBe('the backup is locked');
+      await vi.waitFor(() => {
+        expect(restore.disabled).toBe(false);
+        expect(document.activeElement).toBe(restore);
+      });
+    });
+
+    it('goes to the search box after a restore that worked, since the Restore button left with its screen', async () => {
+      const { fixture, el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' }));
+      await press(fixture, button(el, 'Restore the backup'));
+      await vi.waitFor(() => expect(el.querySelector('.restored')).not.toBeNull());
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('input[type="search"]')));
+    });
+  });
+
   describe('Ctrl+F while the panel floats over the table', () => {
     const narrow = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1240'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     const ctrlF = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, cancelable: true }));
@@ -482,8 +879,42 @@ describe('App', () => {
     });
   });
 
+  describe('Ctrl+F while a dialog is open', () => {
+    const ctrlF = () => {
+      const event = new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, cancelable: true });
+      document.dispatchEvent(event);
+      return event;
+    };
+    const dialogButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.p-dialog button')].find((b) => b.textContent!.includes(label))!;
+
+    it('leaves the cursor in Settings, and still keeps the webview\'s own Find shut', async () => {
+      const { fixture, el } = await render();
+      ([...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Settings'))!).click();
+      await fixture.whenStable();
+      const inside = dialogButton('Back up now');
+      inside.focus();
+      expect(ctrlF().defaultPrevented).toBe(true);
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(inside);
+    });
+
+    it('leaves the cursor on a question', async () => {
+      const { fixture, el } = await render();
+      (el.querySelector('tr.job-row .name-btn') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      (el.querySelector('app-job-panel .delete button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      const keep = document.querySelector('.p-confirmdialog-reject-button') as HTMLButtonElement;
+      keep.focus();
+      ctrlF();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(keep);
+      expect(el.querySelector('app-job-panel')).not.toBeNull();
+    });
+  });
+
   describe("when the jobs file won't open", () => {
-    const damaged = ({ desktop }: { desktop: { databaseStatus: Mock } }) =>
+    const damaged =({ desktop }: { desktop: { databaseStatus: Mock } }) =>
       desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' });
     const restoreButton = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('main.problem button')].find((b) => b.textContent!.includes('Restore'));
     const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
@@ -534,7 +965,7 @@ describe('App', () => {
 
     it('offers no restore when the file is only busy, and opens nothing', async () => {
       const { el, repo, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'busy', latestBackup: null }));
-      expect(text(el)).toContain("The jobs file is there, but RailBoard can't read it right now. Another program may be using it.");
+      expect(text(el)).toContain("The jobs file is there, but RailBoard can't read it right now. Another program may be using it. Nothing in it was changed.");
       expect(text(el)).toContain("Close RailBoard, wait a minute, then open it again. If it still won't open, call Donovan.");
       expect(text(el)).not.toContain('backup');
       expect(restoreButton(el)).toBeUndefined();
@@ -557,10 +988,54 @@ describe('App', () => {
       expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
     });
 
-    it('opens normally when the check itself fails, and says so', async () => {
-      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockRejectedValue('no such command'));
-      expect(el.querySelectorAll('tr.job-row')).toHaveLength(2);
-      await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not check the jobs file'));
+    it('opens nothing when the check itself fails: a file that was not checked is not taken for a good one', async () => {
+      const { el, repo, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockRejectedValue('no such command'));
+      expect(text(el)).toContain("RailBoard can't open your jobs");
+      expect(text(el)).toContain('RailBoard could not check the jobs file, so it did not open it. Nothing in it was changed.');
+      expect(text(el)).toContain("Close RailBoard and open it again. If it still won't open, call Donovan.");
+      expect(restoreButton(el)).toBeUndefined();
+      expect(repo.list).not.toHaveBeenCalled();
+      expect(desktop.backup).not.toHaveBeenCalled();
+      expect(desktop.backupBeforeUpdate).not.toHaveBeenCalled();
+      expect(desktop.log).toHaveBeenCalledWith('error', 'Could not check the jobs file: no such command');
+    });
+
+    it('shows one screen when the jobs file does not open, and reads nothing from it', async () => {
+      const { el, repo, desktop, settingsRepo, fieldsRepo } = await render(undefined, ({ openDb }) => openDb.mockRejectedValue('while executing migration 2: disk full'));
+      expect(text(el)).toContain("RailBoard can't open your jobs");
+      expect(text(el)).toContain('The jobs file is there, but RailBoard could not open it.');
+      expect(text(el)).toContain("Close RailBoard and open it again. If it still won't open, call Donovan.");
+      expect(restoreButton(el)).toBeUndefined();
+      expect(desktop.backup).toHaveBeenCalled(); // the copy comes before the file is opened
+      expect(text(el)).toContain('RailBoard saved a backup of your jobs just before it tried to open the file. It is in Documents\\RailBoard Backups.');
+      expect(settingsRepo.all).not.toHaveBeenCalled();
+      expect(fieldsRepo.list).not.toHaveBeenCalled();
+      expect(repo.list).not.toHaveBeenCalled();
+      expect(document.querySelector('.p-toast-summary')).toBeNull();
+      expect(desktop.log).toHaveBeenCalledWith('error', 'Could not open the jobs file: while executing migration 2: disk full');
+    });
+
+    it.each([
+      ['failed', (desktop: Mocks['desktop']) => desktop.backup.mockRejectedValue('disk full')],
+      ['found no file to copy', (desktop: Mocks['desktop']) => desktop.backup.mockResolvedValue(null)],
+      ['was never reached', (desktop: Mocks['desktop']) => desktop.backupBeforeUpdate.mockRejectedValue('disk full')],
+    ])('promises no backup on that screen when the backup at this launch %s', async (_what, arrange) => {
+      const { el } = await render(undefined, ({ desktop, openDb }) => {
+        arrange(desktop);
+        openDb.mockRejectedValue('database is locked');
+      });
+      expect(text(el)).toContain('The jobs file is there, but RailBoard could not open it.');
+      expect(text(el)).not.toContain('backup');
+    });
+
+    it('writes no restore note when the restored file does not open', async () => {
+      const { el, settingsRepo } = await render(undefined, (mocks) => {
+        damaged(mocks);
+        mocks.openDb.mockRejectedValue('database is locked');
+      });
+      restoreButton(el)!.click();
+      await vi.waitFor(() => expect(text(el)).toContain('The jobs file is there, but RailBoard could not open it.'));
+      expect(settingsRepo.set).not.toHaveBeenCalled();
     });
   });
 
@@ -588,7 +1063,17 @@ describe('App', () => {
       await vi.waitFor(() => expect(summaries(el)).toEqual(['Report ready']));
       expect(el.querySelector('.p-toast-detail')!.textContent).toContain('Drag the selected PDF into the email, then press Send.');
       // Counts only in the log: no names.
-      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 2 open, 0 very late, 1 late');
+      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 2 open, 0 very late, 1 late, 0 date unread');
+    });
+
+    it('logs how many open jobs had a production date it could not read: a number, never which jobs', async () => {
+      const { fixture, el, desktop } = await render([
+        makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
+        makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
+        makeJob({ id: 3, jobNumber: 'J3', name: 'Cy', productionDate: '202-09-20' }),
+      ]);
+      await clickReport(fixture, el);
+      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 3 open, 0 very late, 1 late, 1 date unread');
     });
 
     it('keeps the next step on screen until Dad closes it: the email and the folder open on top of it', async () => {
