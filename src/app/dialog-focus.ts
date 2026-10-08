@@ -1,13 +1,12 @@
 /**
- * A closing dialog pulls focus back until its fade-out ends, so wait for its mask to go first.
- * A question over Settings is two masks: one fewer is enough.
+ * A closing dialog pulls focus back until its fade-out ends, so wait for it to leave the page first.
+ * It waits for the one that is leaving (the question, unless told otherwise) and not for a count of open dialogs,
+ * so it does not matter whether this is called before, during or after the fade.
  */
-export function focusAfterDialog(focus: () => void): void {
-  const masks = () => document.querySelectorAll('.p-dialog-mask').length;
-  const open = masks();
-  if (!open) return focus();
+export function focusAfterDialog(focus: () => void, leaving = '.p-confirmdialog'): void {
+  if (!document.querySelector(leaving)) return focus();
   const watch = new MutationObserver(() => {
-    if (masks() >= open) return;
+    if (document.querySelector(leaving)) return;
     watch.disconnect();
     focus();
   });

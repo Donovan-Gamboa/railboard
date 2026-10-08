@@ -313,7 +313,8 @@ export class App implements OnInit {
 
   protected onSettingsClosed(): void {
     const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.topbar button')].at(-1);
-    afterNextRender(() => focusAfterDialog(() => button?.focus()), { injector: this.injector });
+    // Settings itself is the one leaving, with any question that was over it.
+    afterNextRender(() => focusAfterDialog(() => button?.focus(), '.p-dialog-mask'), { injector: this.injector });
   }
 
   protected readonly reporting = signal(false);

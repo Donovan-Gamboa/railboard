@@ -386,6 +386,7 @@ describe('SettingsDialog', () => {
       confirm.mockImplementationOnce((c) => {
         // As in a real window: the question is a second dialog, still fading out when its button answers.
         const mask = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'p-dialog-mask' }));
+        mask.appendChild(Object.assign(document.createElement('div'), { className: 'p-confirmdialog' }));
         setTimeout(() => mask.remove(), 50);
         (yes ? c.accept! : c.reject!)();
         return TestBed.inject(ConfirmationService);
@@ -801,6 +802,7 @@ describe('SettingsDialog', () => {
     const removeColour = async (m: Mocks) => {
       vi.spyOn(TestBed.inject(ConfirmationService), 'confirm').mockImplementation((c) => { c.accept!(); return TestBed.inject(ConfirmationService); });
       await m.click('Change columns');
+      rowButton('custom:1', 'Remove').focus(); // a real click leaves the cursor on the button
       rowButton('custom:1', 'Remove').click();
       await vi.waitFor(() => expect(m.fieldsRepo.remove).toHaveBeenCalledWith(1));
       await m.fixture.whenStable();
@@ -830,6 +832,24 @@ describe('SettingsDialog', () => {
       expect(m.add).toHaveBeenCalledWith(
         expect.objectContaining({ summary: 'Could not remove the field', detail: 'Try again. If it keeps happening, call Donovan.', data: { details: 'database is locked', logDetails: false } }),
       );
+    });
+
+    it('puts the cursor on the heading after a field with values is removed, when the question is gone before the work is done', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.countUsed.mockResolvedValue(3));
+      await removeColour(m);
+      expect(document.querySelector('.p-confirmdialog')).toBeNull(); // only Settings is open by now
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
+    });
+
+    it('waits for the question to leave before it moves the cursor there, since a fading question takes the cursor back', async () => {
+      const m = await render(({ fieldsRepo }) => fieldsRepo.countUsed.mockResolvedValue(3));
+      const question = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'p-dialog-mask' }));
+      question.appendChild(Object.assign(document.createElement('div'), { className: 'p-confirmdialog' }));
+      await removeColour(m);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(document.activeElement!.id).not.toBe('columns-title');
+      question.remove();
+      await vi.waitFor(() => expect(document.activeElement!.id).toBe('columns-title'));
     });
 
     it('says the field was removed when it was, even if nothing can be read again afterwards', async () => {
