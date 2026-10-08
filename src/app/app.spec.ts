@@ -1063,7 +1063,17 @@ describe('App', () => {
       await vi.waitFor(() => expect(summaries(el)).toEqual(['Report ready']));
       expect(el.querySelector('.p-toast-detail')!.textContent).toContain('Drag the selected PDF into the email, then press Send.');
       // Counts only in the log: no names.
-      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 2 open, 0 very late, 1 late');
+      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 2 open, 0 very late, 1 late, 0 date unread');
+    });
+
+    it('logs how many open jobs had a production date it could not read: a number, never which jobs', async () => {
+      const { fixture, el, desktop } = await render([
+        makeJob({ id: 1, jobNumber: 'J1', name: 'Alice', productionDate: '2026-09-25' }),
+        makeJob({ id: 2, jobNumber: 'J2', name: 'Bob', productionDate: '2026-09-01' }),
+        makeJob({ id: 3, jobNumber: 'J3', name: 'Cy', productionDate: '202-09-20' }),
+      ]);
+      await clickReport(fixture, el);
+      expect(desktop.log).toHaveBeenCalledWith('info', 'report: 3 open, 0 very late, 1 late, 1 date unread');
     });
 
     it('keeps the next step on screen until Dad closes it: the email and the folder open on top of it', async () => {

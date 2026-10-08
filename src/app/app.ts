@@ -358,7 +358,7 @@ export class App implements OnInit {
         });
         return;
       }
-      this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late`);
+      this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late, ${report.dateUnread.length} date unread`);
       this.messages.add({
         severity: 'success',
         summary: 'Report ready',
