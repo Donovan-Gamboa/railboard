@@ -268,6 +268,17 @@ describe('App', () => {
     await vi.waitFor(() => expect(document.querySelector('.p-toast-summary')?.textContent).toContain('Could not load your fields'));
   });
 
+  it('says to close and reopen when a load at start fails: nothing on screen can try it again', async () => {
+    await render(undefined, ({ repo, settingsRepo, fieldsRepo }) => {
+      repo.list.mockRejectedValue('database is locked');
+      settingsRepo.all.mockRejectedValue('database is locked');
+      fieldsRepo.list.mockRejectedValue('database is locked');
+    });
+    const texts = (css: string) => [...document.querySelectorAll(css)].map((n) => n.textContent);
+    await vi.waitFor(() => expect(texts('.p-toast-summary')).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
+    expect(texts('.p-toast-detail')).toEqual(Array(3).fill('Close RailBoard and open it again. If it keeps happening, call Donovan.'));
+  });
+
   it('moves from the search box to the first job with Down arrow', async () => {
     const { el } = await render();
     const search = el.querySelector('input[type="search"]') as HTMLInputElement;

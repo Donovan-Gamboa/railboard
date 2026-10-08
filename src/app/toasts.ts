@@ -2,6 +2,8 @@ import { ToastMessageOptions } from '@openng/optimus-ui/api';
 import { JobGoneError } from './jobs/job-db';
 
 export const NEXT_STEP = 'Try again. If it keeps happening, call Donovan.';
+/** For a load at start: nothing on screen can try that again. */
+export const REOPEN = 'Close RailBoard and open it again. If it keeps happening, call Donovan.';
 
 /** The backup is good and its copy for Excel is not: a warning that names both halves, never an error. */
 export function excelCopyToast(): ToastMessageOptions {

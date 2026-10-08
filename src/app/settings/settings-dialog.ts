@@ -153,7 +153,8 @@ export class SettingsDialog {
       try {
         await this.settings.load();
       } catch (e) {
-        this.messages.add(errorToast('Could not load your settings', e));
+        // No message: the launch showed one, and the line on this page says it each time it is opened.
+        this.desktop.log('error', `Could not load your settings: ${e}`);
       }
     }
     this.email.set(this.settings.bossEmail());

@@ -24,7 +24,7 @@ import { buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
-import { NEXT_STEP, errorToast, excelCopyToast } from './toasts';
+import { NEXT_STEP, REOPEN, errorToast, excelCopyToast } from './toasts';
 
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
@@ -166,9 +166,9 @@ export class App implements OnInit {
       this.dbProblem.set({ state: 'unopened', latestBackup: null });
       return;
     }
-    await this.run('Could not load your settings', () => this.settings.load());
-    await this.run('Could not load your fields', () => this.fields.load());
-    await this.run('Could not load jobs', () => this.store.load());
+    await this.run('Could not load your settings', () => this.settings.load(), REOPEN);
+    await this.run('Could not load your fields', () => this.fields.load(), REOPEN);
+    await this.run('Could not load jobs', () => this.store.load(), REOPEN);
   }
 
   protected async restore(): Promise<void> {
@@ -362,11 +362,12 @@ export class App implements OnInit {
     this.messages.add({ severity: 'success', summary: `Deleted job ${jobNumber}` });
   }
 
-  protected async run(summary: string, action: () => Promise<void>): Promise<void> {
+  protected async run(summary: string, action: () => Promise<void>, detail?: string): Promise<void> {
     try {
       await action();
     } catch (e) {
-      this.messages.add(errorToast(summary, e));
+      const toast = errorToast(summary, e);
+      this.messages.add(detail ? { ...toast, detail } : toast);
     }
   }
 }

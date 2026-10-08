@@ -129,8 +129,13 @@ describe('SettingsDialog', () => {
       const m = await render();
       m.settingsRepo.all.mockRejectedValue('database is locked');
       await reopen(m);
-      await vi.waitFor(() => expect(m.add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: 'Could not load your settings' })));
+      await vi.waitFor(() => expect(m.desktop.log).toHaveBeenCalledWith('error', 'Could not load your settings: database is locked'));
       await m.fixture.whenStable();
+      // The launch message and the line below already say it: opening Settings again adds nothing to dismiss.
+      await reopen(m);
+      await reopen(m);
+      expect(m.settingsRepo.all).toHaveBeenCalledTimes(4);
+      expect(m.add).not.toHaveBeenCalled();
       expect(m.body()).toContain('Your saved settings could not be read, so this page shows the usual ones. Close RailBoard and open it again.');
       await m.click('Save email');
       expect(m.settingsRepo.set).not.toHaveBeenCalled();
