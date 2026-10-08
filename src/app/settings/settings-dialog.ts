@@ -385,7 +385,7 @@ export class SettingsDialog {
         await this.store.reload();
         this.messages.add({ ...errorToast('Could not finish removing the field', e.cause, false), detail: HALF_REMOVED });
       } else {
-        this.messages.add(errorToast('Could not remove the field', e, false));
+        this.messages.add(errorToast('Could not remove the field', e instanceof FieldHalfRemovedError ? e.cause : e, false));
       }
       return;
     }

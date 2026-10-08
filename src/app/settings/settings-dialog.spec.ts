@@ -826,7 +826,10 @@ describe('SettingsDialog', () => {
     it('says only "could not remove" when it stops half-way on a field no job used: nothing was lost', async () => {
       const m = await render(({ fieldsRepo }) => fieldsRepo.remove.mockRejectedValue(new FieldHalfRemovedError('database is locked')));
       await removeColour(m);
-      expect(m.add).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Could not remove the field', detail: 'Try again. If it keeps happening, call Donovan.' }));
+      // Details holds the database's reason, not "its values are removed": this field had none.
+      expect(m.add).toHaveBeenCalledWith(
+        expect.objectContaining({ summary: 'Could not remove the field', detail: 'Try again. If it keeps happening, call Donovan.', data: { details: 'database is locked', logDetails: false } }),
+      );
     });
 
     it('says the field was removed when it was, even if nothing can be read again afterwards', async () => {
