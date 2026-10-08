@@ -47,19 +47,23 @@ export class JobTable {
 
   /** When each job's Done box was last ticked, by job id. */
   private readonly lastDoneClick = new Map<number, number>();
+  /** When a Done box, on any job, was last ticked. */
+  private lastTick = -DOUBLE_CLICK_MS;
 
   /** The checkbox only reflects saved state; it flips when the store reloads. */
   protected toggleDone(event: Event, job: JobRow): void {
     event.preventDefault();
     event.stopPropagation();
+    const now = performance.now();
     // The first tick takes the row out of the list and the next job slides under the pointer:
     // the second half of a double-click must not tick that one too. The browser counts the clicks (Space counts as none),
-    // so Space on the next job and a separate click on another job still go through.
-    if ((event as MouseEvent).detail > 1) return;
+    // so Space on the next job and a separate click on another job still go through. The clock caps it at half a second:
+    // Windows can be set to count a slower pair as a double-click, and a click that late is meant.
+    if ((event as MouseEvent).detail > 1 && now - this.lastTick < DOUBLE_CLICK_MS) return;
     // A second click or Space on the same job within half a second is one tick, not a tick and an untick.
-    const now = performance.now();
     if (now - (this.lastDoneClick.get(job.id) ?? -DOUBLE_CLICK_MS) < DOUBLE_CLICK_MS) return;
     this.lastDoneClick.set(job.id, now);
+    this.lastTick = now;
     this.doneChange.emit({ job, done: job.status !== 'done' });
   }
 }

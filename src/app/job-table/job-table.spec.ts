@@ -171,10 +171,10 @@ describe('JobTable', () => {
       now.mockReturnValue(1100);
       mouseClick(next, 2);
       expect(done).toHaveBeenCalledTimes(1);
-      // A slow double-click is still one: the count says so, not the clock.
-      now.mockReturnValue(5000);
+      // The clock caps it: Windows set to a slow double-click still calls a click 700 ms later the second of two, and he meant it.
+      now.mockReturnValue(1700);
       mouseClick(next, 2);
-      expect(done).toHaveBeenCalledTimes(1);
+      expect(done.mock.calls.map(([e]) => e.job.jobNumber)).toEqual(['J2', 'J3']);
     });
   });
 
