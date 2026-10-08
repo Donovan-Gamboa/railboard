@@ -10,6 +10,8 @@ export interface Report {
   veryLate: JobRow[];
   late: JobRow[];
   onTrack: JobRow[];
+  /** Open jobs whose production date cannot be read: counted in `open`, with no days to give them a level (see toRows). */
+  dateUnread: JobRow[];
 }
 
 /** Longest in the shop first; the same number of days reads in job-number order (J2 before J10). */
@@ -20,7 +22,13 @@ function worstFirst(a: JobRow, b: JobRow): number {
 export function buildReport(rows: readonly JobRow[], date: string): Report {
   const at = (level: Level) => rows.filter((r) => r.level === level).sort(worstFirst);
   const [veryLate, late, onTrack] = [at('very-late'), at('late'), at('on-track')];
-  return { date, open: veryLate.length + late.length + onTrack.length, veryLate, late, onTrack };
+  const dateUnread = rows.filter((r) => r.status === 'open' && !r.level).sort(worstFirst);
+  return { date, open: veryLate.length + late.length + onTrack.length + dateUnread.length, veryLate, late, onTrack, dateUnread };
+}
+
+/** Job numbers only: the boss sees why the lists below hold fewer jobs than the count. */
+export function dateUnreadLine(r: Report): string {
+  return `Days not counted, because the production date cannot be read: ${r.dateUnread.map((j) => j.jobNumber).join(', ')}.`;
 }
 
 export function summaryLine(r: Report): string {
@@ -41,6 +49,7 @@ function fits(lines: string[], ending: string): boolean {
 
 export function reportEmail(r: Report): { subject: string; body: string } {
   const lines = [summaryLine(r)];
+  if (r.dateUnread.length) lines.push(dateUnreadLine(r));
   for (const [title, jobs] of [[VERY_LATE, r.veryLate], [LATE, r.late]] as const) {
     // A name is one line: a line break typed into it must not break the list.
     if (jobs.length) lines.push('', title, ...jobs.map((j) => `${j.jobNumber}  ${j.name.replace(/\s+/g, ' ')}  ${j.days} days`));

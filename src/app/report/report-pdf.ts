@@ -3,7 +3,7 @@ import { fromIso } from '../jobs/dates';
 import { formatDate } from '../jobs/format';
 import { JobRow, Level } from '../jobs/job';
 import { LEVEL_LABEL } from '../jobs/levels';
-import { Report } from './report';
+import { Report, dateUnreadLine } from './report';
 
 /** A pdfmake document definition. */
 export type PdfDocument = Record<string, unknown>;
@@ -77,6 +77,7 @@ export function reportDocument(r: Report): PdfDocument {
         layout: 'noBorders',
         margin: [0, 12, 0, 4],
       },
+      ...(r.dateUnread.length ? [{ text: dateUnreadLine(r), margin: [0, 4, 0, 0] }] : []),
       ...section('very-late', r.veryLate, false),
       ...section('late', r.late, false),
       ...section('on-track', r.onTrack, true),

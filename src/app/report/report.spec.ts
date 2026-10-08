@@ -24,6 +24,28 @@ describe('buildReport', () => {
   });
 });
 
+describe('an open job whose production date cannot be read', () => {
+  const unread = (id: number, name?: string) => ({ ...job(id, 0, name), productionDate: '202-09-20' });
+
+  it('is counted as open, as the Open list counts it, and kept apart from the three levels', () => {
+    const r = report(job(1, 5), unread(12), unread(3), { ...unread(9), status: 'done' as const });
+    expect(r.open).toBe(3);
+    expect(r.dateUnread.map((j) => j.jobNumber)).toEqual(['J3', 'J12']);
+    expect(summaryLine(r)).toBe('3 open jobs · 0 very late · 0 late');
+  });
+
+  it('is named under the summary of the email, by job number only', () => {
+    const { body } = reportEmail(report(job(2, 30, 'Bob Jones'), unread(12, 'Dee Unread'), unread(3)));
+    expect(body.split('\r\n').slice(0, 4)).toEqual([
+      '3 open jobs · 0 very late · 1 late',
+      'Days not counted, because the production date cannot be read: J3, J12.',
+      '',
+      'Late (21 to 89 days)',
+    ]);
+    expect(body).not.toContain('Dee Unread');
+  });
+});
+
 describe('summaryLine', () => {
   it('counts open, very late and late', () => {
     expect(summaryLine(report(job(1, 5), job(2, 30), job(3, 95)))).toBe('3 open jobs · 1 very late · 1 late');

@@ -34,11 +34,15 @@ export class JobTable {
   protected readonly lateDays = LATE_AFTER_DAYS;
   protected readonly veryLateDays = VERY_LATE_AFTER_DAYS;
 
+  /** An open job with no level has a production date that cannot be read (see toRows). */
+  protected readonly checkDate = 'Check production date';
+  /** The legend explains that label only while a job shows it. */
+  protected readonly dateUnread = computed(() => this.rows().some((r) => r.status === 'open' && !r.level));
+
   /** The body template's row is untyped, so the Level lookup lives here. */
   protected levelText(row: JobRow): string {
     if (row.level) return LEVEL_LABEL[row.level];
-    // An open job with no level has a production date that cannot be read (see toRows).
-    return row.status === 'done' ? 'Done' : 'Check the date';
+    return row.status === 'done' ? 'Done' : this.checkDate;
   }
 
   private lastDoneClick = -DOUBLE_CLICK_MS;

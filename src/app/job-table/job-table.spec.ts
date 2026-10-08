@@ -22,7 +22,18 @@ describe('JobTable', () => {
 
   it('asks to check the date of an open job whose date cannot be read, and does not call it Done', async () => {
     const el: HTMLElement = (await render([makeJob({ id: 4, jobNumber: 'J4', productionDate: '202-09-20' })])).nativeElement;
-    expect(el.querySelector('tr.job-row .days-pill')!.textContent!.trim()).toBe('Check the date');
+    expect(el.querySelector('tr.job-row .days-pill')!.textContent!.trim()).toBe('Check production date');
+  });
+
+  it('explains that label in the legend, with what to do, only while such a job is in the list', async () => {
+    const legend = (el: HTMLElement) => el.querySelector('details.legend')!.textContent!.replace(/\s+/g, ' ');
+    expect(legend((await render()).nativeElement)).not.toContain('Check production date');
+    TestBed.resetTestingModule();
+    const el: HTMLElement = (await render([makeJob({ id: 4, jobNumber: 'J4', productionDate: '202-09-20' })])).nativeElement;
+    expect(legend(el)).toContain("Check production date RailBoard cannot read this job's production date, so it cannot count the days. Click the job and enter the date again.");
+    // A done job with such a date reads Done, and needs no line.
+    TestBed.resetTestingModule();
+    expect(legend((await render([makeJob({ id: 5, jobNumber: 'J5', productionDate: '202-09-20', status: 'done' })])).nativeElement)).not.toContain('Check production date');
   });
 
   it('shows days as a big number with its level label', async () => {

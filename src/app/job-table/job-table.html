@@ -7,6 +7,9 @@
       <li><span class="days-pill" data-level="late"><span class="days-label">Late</span></span> {{ lateDays }} days or more in the shop</li>
       <li><span class="days-pill" data-level="very-late"><span class="days-label">Very late</span></span> {{ veryLateDays }} days or more in the shop</li>
       <li><span class="days-pill" data-level="done"><span class="days-label">Done</span></span> finished; the number stops counting. Jobs brought in from the old app have no finish date, so they show no number.</li>
+      @if (dateUnread()) {
+        <li><span class="days-pill" data-level="done"><span class="days-label">{{ checkDate }}</span></span> RailBoard cannot read this job's production date, so it cannot count the days. Click the job and enter the date again.</li>
+      }
     </ul>
   </details>
 </div>

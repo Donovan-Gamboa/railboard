@@ -56,6 +56,15 @@ describe('reportDocument', () => {
     expect(titles).toEqual([full, full, full.slice(0, 5)]);
   });
 
+  it('counts an open job whose production date cannot be read, and names it under the three counts by number only', () => {
+    const line = 'Days not counted, because the production date cannot be read: J4.';
+    expect(texts(doc()['content'])).not.toContain(line);
+    const all = texts(doc([...jobs, makeJob({ id: 4, jobNumber: 'J4', name: 'Dee Unread', productionDate: '202-09-20' })])['content']);
+    expect(all.slice(all.indexOf('Open jobs') - 1, all.indexOf('Open jobs') + 1)).toEqual(['4', 'Open jobs']);
+    expect(all).toContain(line);
+    expect(all.join(' ')).not.toContain('Dee Unread');
+  });
+
   it('says None. for a level with no jobs', () => {
     expect(texts(doc([jobs[0]])['content']).filter((t) => t === 'None.')).toHaveLength(2);
     expect(texts(doc([])['content']).filter((t) => t === 'None.')).toHaveLength(3);
