@@ -21,10 +21,32 @@ describe('LoggingErrorHandler', () => {
     expect(line).not.toContain('202-09-20');
   });
 
-  it('logs only the type of a thrown value that is not an Error', () => {
+  it('logs a plain-text error, which is what Tauri and the database reject with', () => {
     const { handler, log } = setup();
-    handler.handleError('UNIQUE constraint failed: 555-0100');
-    expect(log).toHaveBeenCalledWith('error', 'Unexpected error: string');
+    handler.handleError('error returned from database: (code: 2067) UNIQUE constraint failed: jobs.job_number');
+    expect(log).toHaveBeenCalledWith('error', 'Unexpected error: error returned from database: (code: 2067) UNIQUE constraint failed: jobs.job_number');
+  });
+
+  it.each([
+    ['could not open "C:\\Users\\zz\\jobs.db"', 'could not open'],
+    ["no value for 'ZZ typed text'", 'no value for'],
+    ['failed to read C:\\Users\\zz\\notes.txt', 'failed to read C:'],
+    ['no such file: /home/zz/notes.txt', 'no such file:'],
+    ['x'.repeat(300), 'x'.repeat(120)],
+  ])('cuts that text at its first quote mark or slash, and at 120 characters, so no path or quoted value is logged: %s', (thrown, logged) => {
+    const { handler, log } = setup();
+    handler.handleError(thrown);
+    expect(log).toHaveBeenCalledWith('error', `Unexpected error: ${logged}`);
+  });
+
+  it.each([
+    [42, 'number'],
+    [{ name: 'ZZ' }, 'object'],
+    ['"all of it is quoted"', 'string'],
+  ])('logs only the type of anything else that was thrown: %s', (thrown, logged) => {
+    const { handler, log } = setup();
+    handler.handleError(thrown);
+    expect(log).toHaveBeenCalledWith('error', `Unexpected error: ${logged}`);
   });
 
   it('counts the errors, so the screen can say something went wrong', () => {
