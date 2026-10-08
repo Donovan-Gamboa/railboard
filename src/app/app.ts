@@ -53,6 +53,12 @@ export class App implements OnInit {
   protected readonly fields = inject(FieldsStore);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly reportPdf = inject(ReportPdf);
+  /** What is read at start, in order, with the message a failed read leaves up. */
+  private readonly startReads = [
+    { summary: 'Could not load your settings', from: this.settings },
+    { summary: 'Could not load your fields', from: this.fields },
+    { summary: 'Could not load jobs', from: this.store },
+  ];
 
   protected readonly filters = FILTERS;
   protected readonly filterLabel = FILTER_LABEL;
@@ -97,6 +103,18 @@ export class App implements OnInit {
       if (!this.unexpected()) return;
       untracked(() => {
         if (!this.toast().messages?.includes(this.unexpectedMessage)) this.messages.add(this.unexpectedMessage);
+      });
+    });
+    // A read that failed at start and works on a later try (Settings, Columns and fields, a saved job) takes its own
+    // "close and open it again" away. The ones that did not recover stay.
+    effect(() => {
+      const read = this.startReads.filter(({ from }) => from.loaded()).map(({ summary }) => summary);
+      if (!read.length) return;
+      untracked(() => {
+        const toast = this.toast();
+        for (const m of [...(toast.messages ?? [])]) {
+          if (m.detail === REOPEN && read.includes(`${m.summary}`)) toast.onMessageClose({ index: toast.messages!.indexOf(m), message: m });
+        }
       });
     });
     this.confirmation.requireConfirmation$.pipe(takeUntilDestroyed()).subscribe((asked) => {
@@ -170,9 +188,7 @@ export class App implements OnInit {
       this.dbProblem.set({ state: 'unopened', latestBackup: backedUp ? today : null });
       return;
     }
-    await this.run('Could not load your settings', () => this.settings.load(), REOPEN);
-    await this.run('Could not load your fields', () => this.fields.load(), REOPEN);
-    await this.run('Could not load jobs', () => this.store.load(), REOPEN);
+    for (const { summary, from } of this.startReads) await this.run(summary, () => from.load(), REOPEN);
   }
 
   protected async restore(): Promise<void> {

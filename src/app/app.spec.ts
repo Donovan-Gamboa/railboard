@@ -232,6 +232,26 @@ describe('App', () => {
       expect(el.querySelector('.stale')).toBeNull(); // with rows showing, this is where "could not read the jobs" would be said
       expect(emailReport().disabled).toBe(false);
     });
+
+    it('takes "Could not load jobs" away once a saved job reads the list, and leaves the two that did not recover', async () => {
+      const db = sqliteDb();
+      const read = db.select;
+      const locked = new Set(['settings', 'custom_fields', 'jobs']);
+      db.select = ((sql: string, values?: unknown[]) =>
+        locked.has(/FROM (\w+)/.exec(sql)![1]) ? Promise.reject('database is locked') : read(sql, values)) as SqlDb['select'];
+      const { fixture, el } = await render(undefined, undefined, db);
+      await vi.waitFor(() => expect(toasts(el)).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
+
+      locked.delete('jobs');
+      (el.querySelector('.topbar button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      type(el, 'jobNumber', 'J0042');
+      type(el, 'name', 'Ann Lee');
+      type(el, 'productionDate', '9/20/26');
+      save(el);
+      await vi.waitFor(() => expect(rowText(el, 'J0042')).toContain('Ann Lee'));
+      await vi.waitFor(() => expect(toasts(el)).toEqual(['Could not load your settings', 'Could not load your fields', 'Saved job J0042']));
+    });
   });
 
   it('still shows the jobs when the backup fails, and says so', async () => {
@@ -277,6 +297,34 @@ describe('App', () => {
     const texts = (css: string) => [...document.querySelectorAll(css)].map((n) => n.textContent);
     await vi.waitFor(() => expect(texts('.p-toast-summary')).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
     expect(texts('.p-toast-detail')).toEqual(Array(3).fill('Close RailBoard and open it again. If it keeps happening, call Donovan.'));
+  });
+
+  describe('a load that failed at start and works on a later try', () => {
+    const summaries = () => [...document.querySelectorAll('.p-toast-summary')].map((n) => n.textContent!.trim());
+    const click = async (fixture: Mocks['fixture'], root: ParentNode, label: string) => {
+      [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes(label))!.click();
+      await fixture.whenStable();
+    };
+    const failOnce = ({ repo, settingsRepo, fieldsRepo }: Pick<Mocks, 'repo' | 'settingsRepo' | 'fieldsRepo'>) => {
+      repo.list.mockRejectedValue('database is locked');
+      settingsRepo.all.mockRejectedValueOnce('database is locked');
+      fieldsRepo.list.mockRejectedValueOnce('database is locked');
+    };
+
+    it('takes "Could not load your settings" away once Settings has read them, and leaves the other two', async () => {
+      const { fixture, el } = await render(undefined, failOnce);
+      await vi.waitFor(() => expect(summaries()).toEqual(['Could not load your settings', 'Could not load your fields', 'Could not load jobs']));
+      await click(fixture, el, 'Settings');
+      await vi.waitFor(() => expect(summaries()).toEqual(['Could not load your fields', 'Could not load jobs']));
+    });
+
+    it('takes "Could not load your fields" away too once Columns and fields has read them, and leaves the jobs one', async () => {
+      const { fixture, el } = await render(undefined, failOnce);
+      await vi.waitFor(() => expect(summaries()).toHaveLength(3));
+      await click(fixture, el, 'Settings');
+      await click(fixture, document, 'Change columns');
+      await vi.waitFor(() => expect(summaries()).toEqual(['Could not load jobs']));
+    });
   });
 
   it('moves from the search box to the first job with Down arrow', async () => {
