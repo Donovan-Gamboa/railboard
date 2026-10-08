@@ -35,7 +35,7 @@ export class JobTable {
   protected readonly veryLateDays = VERY_LATE_AFTER_DAYS;
 
   /** An open job with no level has a production date that cannot be read (see toRows). */
-  protected readonly checkDate = 'Check production date';
+  protected readonly checkDate = 'Check the date';
   /** The legend explains that label only while a job shows it. */
   protected readonly dateUnread = computed(() => this.rows().some((r) => r.status === 'open' && !r.level));
 
