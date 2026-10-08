@@ -12,16 +12,6 @@ export interface SqlDb {
 
 export const DB_URL = 'sqlite:railboard.db';
 
-/** Keeps a promise once it is made, but forgets it if it fails, so the next call tries again. */
-function keepUnlessFailed<T>(make: () => Promise<T>): () => Promise<T> {
-  let kept: Promise<T> | undefined;
-  return () =>
-    (kept ??= make().catch((e: unknown) => {
-      kept = undefined;
-      throw e;
-    }));
-}
-
 /**
  * Keeps the first try, failed or not. The plugin takes the update steps (migrations) off its list before it
  * runs them, so a second Database.load after a failed first one would open the file with the steps skipped.
@@ -48,7 +38,7 @@ const IMPORT_CHUNK = 2000;
 /** The only place that runs SQL. */
 @Injectable({ providedIn: 'root' })
 export class JobsRepository {
-  private readonly db = keepUnlessFailed(inject(DB_LOADER));
+  private readonly db = inject(DB_LOADER);
 
   private readonly desktop = inject(Desktop);
   /** How many damaged jobs the log already knows about: every change reads the list again. */

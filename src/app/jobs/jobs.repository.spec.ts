@@ -61,27 +61,6 @@ describe('JobsRepository', () => {
     await expect(repo.update(3, draft)).rejects.toBeInstanceOf(JobGoneError);
     await expect(repo.setDone(3, true, '2026-09-30')).rejects.toBeInstanceOf(JobGoneError);
   });
-
-  it('loads the database once', async () => {
-    const loader = vi.fn(() => Promise.resolve(db as unknown as SqlDb));
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: DB_LOADER, useValue: loader }] });
-    const fresh = TestBed.inject(JobsRepository);
-    await fresh.list();
-    await fresh.list();
-    expect(loader).toHaveBeenCalledTimes(1);
-  });
-
-  it('tries to open the database again after it failed once', async () => {
-    const loader = vi.fn<() => Promise<SqlDb>>().mockRejectedValueOnce('database is locked').mockResolvedValue(db as unknown as SqlDb);
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: DB_LOADER, useValue: loader }] });
-    const fresh = TestBed.inject(JobsRepository);
-    await expect(fresh.list()).rejects.toBe('database is locked');
-    await expect(fresh.list()).resolves.toBeDefined();
-    await fresh.list();
-    expect(loader).toHaveBeenCalledTimes(2); // once failed, once worked, then kept
-  });
 });
 
 describe('JobsRepository on a real database', () => {

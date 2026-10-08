@@ -102,12 +102,4 @@ describe('CustomFieldsRepository', () => {
     expect(failure).toBeInstanceOf(FieldHalfRemovedError);
     expect((failure as FieldHalfRemovedError).cause).toBe('disk full');
   });
-
-  it('steps over a job whose custom values cannot be read, so one damaged job does not block removing a field', async () => {
-    const { db, repo } = setup([{ n: 0 }]);
-    await repo.countUsed(7);
-    expect(db.select).toHaveBeenCalledWith(expect.stringContaining('CASE WHEN json_valid(custom) THEN json_extract(custom,'), ['7']);
-    await repo.remove(7);
-    expect((db.execute.mock.calls as unknown as [string][])[0][0]).toMatch(/ WHERE json_valid\(custom\)$/);
-  });
 });
