@@ -899,7 +899,7 @@ describe('App', () => {
 
     it('offers no restore when the file is only busy, and opens nothing', async () => {
       const { el, repo, desktop } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'busy', latestBackup: null }));
-      expect(text(el)).toContain("The jobs file is there, but RailBoard can't read it right now. Another program may be using it.");
+      expect(text(el)).toContain("The jobs file is there, but RailBoard can't read it right now. Another program may be using it. Nothing in it was changed.");
       expect(text(el)).toContain("Close RailBoard, wait a minute, then open it again. If it still won't open, call Donovan.");
       expect(text(el)).not.toContain('backup');
       expect(restoreButton(el)).toBeUndefined();
@@ -941,11 +941,25 @@ describe('App', () => {
       expect(text(el)).toContain("Close RailBoard and open it again. If it still won't open, call Donovan.");
       expect(restoreButton(el)).toBeUndefined();
       expect(desktop.backup).toHaveBeenCalled(); // the copy comes before the file is opened
+      expect(text(el)).toContain('RailBoard saved a backup of your jobs just before it tried to open the file. It is in Documents\\RailBoard Backups.');
       expect(settingsRepo.all).not.toHaveBeenCalled();
       expect(fieldsRepo.list).not.toHaveBeenCalled();
       expect(repo.list).not.toHaveBeenCalled();
       expect(document.querySelector('.p-toast-summary')).toBeNull();
       expect(desktop.log).toHaveBeenCalledWith('error', 'Could not open the jobs file: while executing migration 2: disk full');
+    });
+
+    it.each([
+      ['failed', (desktop: Mocks['desktop']) => desktop.backup.mockRejectedValue('disk full')],
+      ['found no file to copy', (desktop: Mocks['desktop']) => desktop.backup.mockResolvedValue(null)],
+      ['was never reached', (desktop: Mocks['desktop']) => desktop.backupBeforeUpdate.mockRejectedValue('disk full')],
+    ])('promises no backup on that screen when the backup at this launch %s', async (_what, arrange) => {
+      const { el } = await render(undefined, ({ desktop, openDb }) => {
+        arrange(desktop);
+        openDb.mockRejectedValue('database is locked');
+      });
+      expect(text(el)).toContain('The jobs file is there, but RailBoard could not open it.');
+      expect(text(el)).not.toContain('backup');
     });
 
     it('writes no restore note when the restored file does not open', async () => {

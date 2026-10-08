@@ -13,13 +13,16 @@
 <main class="problem" aria-labelledby="problem-title">
   <h2 id="problem-title" tabindex="-1">RailBoard can't open your jobs</h2>
   @if (problem.state === 'busy') {
-    <p>The jobs file is there, but RailBoard can't read it right now. Another program may be using it.</p>
+    <p>The jobs file is there, but RailBoard can't read it right now. Another program may be using it. Nothing in it was changed.</p>
     <p>Close RailBoard, wait a minute, then open it again. If it still won't open, call Donovan.</p>
   } @else if (problem.state === 'unchecked') {
     <p>RailBoard could not check the jobs file, so it did not open it. Nothing in it was changed.</p>
     <p>Close RailBoard and open it again. If it still won't open, call Donovan.</p>
   } @else if (problem.state === 'unopened') {
     <p>The jobs file is there, but RailBoard could not open it.</p>
+    @if (problem.latestBackup) {
+      <p>RailBoard saved a backup of your jobs just before it tried to open the file. It is in Documents\RailBoard Backups.</p>
+    }
     <p>Close RailBoard and open it again. If it still won't open, call Donovan.</p>
   } @else {
     <p>The jobs file on this laptop is {{ problem.state }}.</p>

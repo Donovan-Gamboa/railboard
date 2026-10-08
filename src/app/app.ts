@@ -154,16 +154,20 @@ export class App implements OnInit {
   /** The backups first: the first thing that opens the database also updates it. Then settings and jobs. */
   private async start(): Promise<void> {
     const today = todayIso();
+    let backedUp = false;
     await this.run('Could not back up the jobs', async () => {
       await this.desktop.backupBeforeUpdate(`railboard-${today}-before-update.db`);
-      if ((await this.desktop.backup(`railboard-${today}.db`))?.csvFailed) this.messages.add(excelCopyToast());
+      const saved = await this.desktop.backup(`railboard-${today}.db`);
+      backedUp = !!saved;
+      if (saved?.csvFailed) this.messages.add(excelCopyToast());
     });
     try {
       await this.openDb();
     } catch (e) {
       // One screen, not three messages over buttons that cannot work: the file is not tried again in this run.
       this.desktop.log('error', `Could not open the jobs file: ${e}`);
-      this.dbProblem.set({ state: 'unopened', latestBackup: null });
+      // The screen may only promise the copy made a moment ago when that copy was written.
+      this.dbProblem.set({ state: 'unopened', latestBackup: backedUp ? today : null });
       return;
     }
     await this.run('Could not load your settings', () => this.settings.load(), REOPEN);
