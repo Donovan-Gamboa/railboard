@@ -30,7 +30,7 @@ const RailBoardPreset = definePreset(Aura, {
         },
       },
     },
-    toast: { colorScheme: { light: { success: { color: '{green.700}', detailColor: '{green.800}' }, warn: { color: '{yellow.700}' } } } },
+    toast: { colorScheme: { light: { success: { color: '{green.700}', detailColor: '{green.800}' }, warn: { color: '{yellow.700}' }, error: { color: '{red.700}' } } } },
   },
 });
 
