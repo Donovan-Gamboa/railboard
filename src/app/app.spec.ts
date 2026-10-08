@@ -500,18 +500,29 @@ describe('App', () => {
     expect(back.life).toBeUndefined(); // no Undo button on it, so the usual time
   });
 
-  it('marks one job done when a second click lands on the next Done box while the first is still being saved', async () => {
+  it('marks one job done when the second half of a double-click lands on the next Done box while the first is still being saved', async () => {
     const { fixture, el, repo } = await render();
     const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
     let saved!: () => void;
     repo.setDone.mockImplementation(() => new Promise<void>((resolve) => (saved = resolve)));
     const boxes = el.querySelectorAll<HTMLInputElement>('input.done-box');
-    boxes[0].click();
-    boxes[1].click(); // the job that slides under the pointer
+    boxes[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    boxes[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 })); // the job that slides under the pointer
     saved();
     await fixture.whenStable();
     expect(repo.setDone).toHaveBeenCalledTimes(1);
     expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks two jobs done, with a message each, when Space is pressed on one Done box and straight away on the next', async () => {
+    const { fixture, el, repo } = await render();
+    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const boxes = el.querySelectorAll<HTMLInputElement>('input.done-box');
+    boxes[0].click(); // Space on a checkbox is a click with no click count, as click() is
+    boxes[1].click();
+    await fixture.whenStable();
+    expect(repo.setDone).toHaveBeenCalledTimes(2);
+    expect(add.mock.calls.map(([m]) => m.summary).sort()).toEqual(['Job J1 marked done', 'Job J2 marked done']);
   });
 
   it('treats the floating panel as a drawer on a narrow window', async () => {

@@ -117,13 +117,25 @@ describe('JobTable', () => {
     }
   });
 
-  it('ignores the second half of a double-click on a Done box, which would tick the job that slides under the pointer', async () => {
-    const now = vi.spyOn(performance, 'now');
-    try {
-      const fixture = await render();
+  describe('a second click on a Done box', () => {
+    const two = [makeJob({ id: 2, jobNumber: 'J2', productionDate: '2026-09-01' }), makeJob({ id: 3, jobNumber: 'J3', productionDate: '2026-09-02' })];
+    // click() and Space carry no click count; a mouse click carries 1, and the second half of a double-click 2.
+    const mouseClick = (box: HTMLElement, count: number) => box.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: count }));
+    let now: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      now = vi.spyOn(performance, 'now');
+    });
+    afterEach(() => now.mockRestore());
+
+    async function boxes() {
+      const fixture = await render(two);
       const done = vi.fn();
       fixture.componentInstance.doneChange.subscribe(done);
-      const box = fixture.nativeElement.querySelector('input.done-box') as HTMLElement;
+      return { done, boxes: fixture.nativeElement.querySelectorAll('input.done-box') as NodeListOf<HTMLElement> };
+    }
+
+    it('is ignored on the same job within half a second', async () => {
+      const { done, boxes: [box] } = await boxes();
       now.mockReturnValue(1000);
       box.click();
       now.mockReturnValue(1400);
@@ -132,9 +144,38 @@ describe('JobTable', () => {
       now.mockReturnValue(1900);
       box.click();
       expect(done).toHaveBeenCalledTimes(2);
-    } finally {
-      now.mockRestore();
-    }
+    });
+
+    it('ticks the next job too when it is Space on that job, however quick', async () => {
+      const { done, boxes: [first, next] } = await boxes();
+      now.mockReturnValue(1000);
+      first.click();
+      now.mockReturnValue(1100);
+      next.click();
+      expect(done.mock.calls.map(([e]) => e.job.jobNumber).sort()).toEqual(['J2', 'J3']);
+    });
+
+    it('ticks another job when it is a separate mouse click on that job, however quick', async () => {
+      const { done, boxes: [first, next] } = await boxes();
+      now.mockReturnValue(1000);
+      mouseClick(first, 1);
+      now.mockReturnValue(1100);
+      mouseClick(next, 1);
+      expect(done).toHaveBeenCalledTimes(2);
+    });
+
+    it('is ignored when it is the second half of a double-click, which would tick the job that slides under the pointer', async () => {
+      const { done, boxes: [first, next] } = await boxes();
+      now.mockReturnValue(1000);
+      mouseClick(first, 1);
+      now.mockReturnValue(1100);
+      mouseClick(next, 2);
+      expect(done).toHaveBeenCalledTimes(1);
+      // A slow double-click is still one: the count says so, not the clock.
+      now.mockReturnValue(5000);
+      mouseClick(next, 2);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('names the Done box the same whether it is ticked or not', async () => {
