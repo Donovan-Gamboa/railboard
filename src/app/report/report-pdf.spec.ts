@@ -61,7 +61,8 @@ describe('reportDocument', () => {
     expect(texts(doc()['content'])).not.toContain(line);
     const all = texts(doc([...jobs, makeJob({ id: 4, jobNumber: 'J4', name: 'Dee Unread', productionDate: '202-09-20' })])['content']);
     expect(all.slice(all.indexOf('Open jobs') - 1, all.indexOf('Open jobs') + 1)).toEqual(['4', 'Open jobs']);
-    expect(all).toContain(line);
+    // Straight after the third box, before the first list.
+    expect(all.slice(all.indexOf(line) - 1, all.indexOf(line) + 2)).toEqual(['Late', line, 'VERY LATE · 90 days or more · 1 job']);
     expect(all.join(' ')).not.toContain('Dee Unread');
   });
 

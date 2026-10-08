@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import Database from '@tauri-apps/plugin-sql';
 import { sqliteDb } from '../../testing/sqlite-db';
 import { Desktop } from '../desktop';
 import { JobDraft } from './job';
-import { DB_LOADER, JobsRepository, SqlDb, openOnce } from './jobs.repository';
+import { DB_LOADER, DB_URL, JobsRepository, SqlDb, openOnce } from './jobs.repository';
 import { DuplicateJobNumberError, JobGoneError } from './job-db';
 
 const draft = {
@@ -137,5 +138,13 @@ describe('openOnce', () => {
     await expect(open()).rejects.toBe('while executing migration 2');
     await expect(open()).rejects.toBe('while executing migration 2');
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("is what the app's own loader is made with: every spec above brings its own", async () => {
+    const load = vi.spyOn(Database, 'load').mockRejectedValue('while executing migration 2');
+    const open = TestBed.inject(DB_LOADER);
+    await Promise.allSettled([open(), open()]);
+    expect(load.mock.calls).toEqual([[DB_URL]]);
+    load.mockRestore();
   });
 });

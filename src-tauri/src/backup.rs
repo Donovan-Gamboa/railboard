@@ -770,6 +770,13 @@ mod tests {
     assert_eq!(sent, serde_json::json!({ "path": "p", "csvFailed": true }));
   }
 
+  #[test]
+  fn the_status_goes_to_the_screen_with_the_keys_it_reads() {
+    // The screen reads `latestBackup`. Spelled any other way, the could-not-open screen never offers the copy to restore.
+    let sent = serde_json::to_value(Status { state: "damaged", latest_backup: Some("2026-09-28".into()) }).unwrap();
+    assert_eq!(sent, serde_json::json!({ "state": "damaged", "latestBackup": "2026-09-28" }));
+  }
+
   #[tokio::test]
   async fn the_csv_keeps_the_raw_column_when_the_fields_cannot_be_read() {
     let dir = temp_dir("csv-custom-raw");
