@@ -780,6 +780,13 @@ describe('App', () => {
         expect(document.activeElement).toBe(restore);
       });
     });
+
+    it('goes to the search box after a restore that worked, since the Restore button left with its screen', async () => {
+      const { fixture, el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' }));
+      await press(fixture, button(el, 'Restore the backup'));
+      await vi.waitFor(() => expect(el.querySelector('.restored')).not.toBeNull());
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('input[type="search"]')));
+    });
   });
 
   describe('Ctrl+F while the panel floats over the table', () => {

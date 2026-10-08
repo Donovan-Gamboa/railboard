@@ -184,6 +184,10 @@ export class App implements OnInit {
       await this.start();
       if (this.dbProblem()) return;
       await this.run('Could not save the restore note', () => this.settings.setRestoredFrom(date));
+      // The Restore button left with its screen.
+      afterNextRender(() => {
+        if (focusLost()) this.searchBox().nativeElement.focus();
+      }, { injector: this.injector });
     } catch (e) {
       this.messages.add(errorToast('Could not restore the backup', e));
     } finally {
