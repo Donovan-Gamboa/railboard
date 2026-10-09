@@ -25,8 +25,8 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | Stack | Tauri 2 + Angular (latest stable, standalone, signals, strict TS) + Optimus UI (MIT fork of PrimeNG 21; PrimeNG 22+ needs an expiring license key) |
 | Storage | Local SQLite via the Tauri SQL plugin, schema migrations built in. The database is the only place the app reads and writes; the old Excel file is imported once (§8) and a CSV is only ever a readable copy (§7) |
 | Phone sync | Out of scope. All SQL lives in repository services (`*.repository.ts`) so a later move to Supabase (for a phone app) is contained. That would be its own milestone after 5 |
-| Platform | Windows only, NSIS installer, not code-signed (Donovan does the first install and clicks through SmartScreen) |
-| Updates | Tauri updater plugin reading `latest.json` from a **public** GitHub repo's Releases. On launch: "Update available — Install now / Later" |
+| Platform | Windows only (Dad's laptop runs Windows 11), NSIS installer, installed for his Windows user only so neither the install nor an update asks for an admin password. Not code-signed (Donovan does the first install and clicks through SmartScreen) |
+| Updates | Tauri updater plugin reading `latest.json` from the Releases of a **public** repo that holds only installers (`Donovan-Gamboa/railboard-releases`); the code repo stays private (changed 2026-10-08). Checked at launch only. A line at the top of the window, not a pop-up: "A new version of RailBoard is ready." with Install now / Later. No internet shows nothing |
 | Theme | Light only, F&C logo + accent colour, English only |
 | Text size | Setting: Normal / Large / Extra large. Scales root font size; layout reflows |
 | Name | RailBoard |
@@ -39,12 +39,12 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | UI framework | Angular, standalone components + signals |
 | UI components | Optimus UI `@openng/optimus-ui` (table with sort, reorder and show/hide columns; date picker; dialogs; side drawer) |
 | Database | `@tauri-apps/plugin-sql` (SQLite) |
-| Updates | `@tauri-apps/plugin-updater` + `plugin-process` (relaunch) |
+| Updates | `@tauri-apps/plugin-updater`. `plugin-process` (relaunch) only if the M5 rehearsal shows the installer does not reopen RailBoard by itself |
 | Logs | `@tauri-apps/plugin-log` |
 | File picker, folders, mailto | `plugin-dialog`, `plugin-fs`, `plugin-opener` |
 | PDF | pdfmake (declarative tables, runs in the UI) |
 | Excel import | SheetJS Community Edition, installed from cdn.sheetjs.com (its npm copy is outdated) |
-| Problem-report zip | small Rust command using the `zip` crate |
+| Problem report | small Rust command that writes one text file (changed 2026-10-08 from a zip: one file is as easy to attach and needs no extra library) |
 | One window only | `tauri-plugin-single-instance` |
 | Tests | Vitest (logic), Playwright over CDP (visual) |
 
@@ -133,7 +133,7 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 - Boss's email address.
 - Import from Excel… (§8).
 - Back up now (§7).
-- Help: About (version), Report a problem (§9).
+- About (version) and Report a problem (§9) are on the Help page (§12), not in Settings (changed 2026-10-08: one home for each).
 
 ## 6. Report
 
@@ -214,7 +214,7 @@ Location → address, Production Date, Price, Notes, Job Number, Status).
 ## 9. Remote support
 
 - An app log file, via the Tauri log plugin: start-up, backups, restores, import counts, and every error Dad is shown. It never holds customer data (no names, phones, addresses or file names), so it is safe to send.
-- **Report a problem** zips the logs plus version and OS info to the Desktop (never the database, so no customer data). It then opens an email to Donovan and opens the folder with the zip selected.
+- **Report a problem** (on the Help page) writes one text file to the Desktop: the RailBoard version, the Windows and WebView2 version, and the logs (never the database, so no customer data). It then opens an email to Donovan and opens the Desktop with the file selected. The Help button stays on screen when the jobs can't be opened, because that is when it is needed most.
 
 ## 10. Out of scope (add when asked)
 
@@ -258,11 +258,12 @@ Each milestone ends with tests plus build passing, a visual check, and a report 
 4. **Flexibility**, in two parts, each reported separately (plan `2026-10-02-railboard-m4-flexibility.md`):
    - 4a: the launch backup before the tables change, custom fields in the database, the side panel and search
    - 4b: every field as a column, the Columns and fields list in Settings (show, hide, move, reset; add, rename, remove fields), custom fields in the CSV copy
-5. **Shipping**:
-   - F&C branding
-   - a Help button next to Settings, opening one page (added 2026-10-01): how to add, change, find and finish a job and undo; what the colours mean; where the backups are and how to get one back; Report a problem; About
-   - updater signing keys (kept out of git) and the GitHub Releases pipeline
-   - NSIS installer
-   - first real install with dad
+5. **Shipping** (plan `2026-10-08-railboard-m5-shipping.md`), in this order (reordered 2026-10-08):
+   - the commit history under Donovan's GitHub email
+   - updates: the updater, its signing key (kept out of git), and a release script on Donovan's machine that publishes to GitHub Releases (changed from "the GitHub Releases pipeline": no build server holds the key)
+   - a rehearsal of the first update on Donovan's machine
+   - a Help button next to Settings, opening one page (added 2026-10-01). First: Report a problem and About. After dad has used the app: how to add, change, find and finish a job and undo; what the colours mean; where the backups are and how to get one back
+   - NSIS installer and the first real install with dad (2026-10-17), then the first real update on his laptop (2026-10-18)
+   - F&C branding, once Donovan has the F&C material
 
-**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, attachments (add, open, remove, and a file that is no longer where it was), custom fields (each kind saved and read back, a removed field's leftovers ignored, unreadable saved values), and the column list (saved order, always-shown columns, a stale or unreadable saved list). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests plus `tauri build`.
+**Verification**: unit tests (Vitest) for Days in Shop and the level rules (every row of the Levels table), the report summary, the import parser (including bad rows), importing twice (nothing changes), backup rotation, restore (damaged database set aside, newest good backup used), the CSV copy, attachments (add, open, remove, and a file that is no longer where it was), custom fields (each kind saved and read back, a removed field's leftovers ignored, unreadable saved values), and the column list (saved order, always-shown columns, a stale or unreadable saved list). Visual checks run Playwright against the Tauri webview over CDP (WebView2 remote debugging port) at Normal and Extra-large text sizes. `.claude/verify.json` runs the Angular tests, the Angular build and the Rust tests. The installer is built by the release script, which runs the same tests first (changed 2026-10-08: a signed installer needs the key, and the gate must run without it).
