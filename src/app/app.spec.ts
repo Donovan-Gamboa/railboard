@@ -1214,7 +1214,8 @@ describe('App', () => {
       await press(fixture, el, 'Install now');
       const wait = el.querySelector('[data-update-wait]')!;
       expect(wait.querySelector('h2')!.textContent).toBe('Getting the new version…');
-      expect(wait.textContent).toContain('Starting…');
+      expect(wait.textContent).toContain('Downloading…');
+      expect(wait.textContent).toContain('On a slow connection this can take a few minutes. It stops by itself if it takes too long.');
       expect(el.querySelector('[data-update]')).toBeNull();
       expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(true);
       bytes(25, 100);

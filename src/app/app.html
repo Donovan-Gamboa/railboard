@@ -25,8 +25,9 @@
   <div class="update-wait" data-update-wait role="status" aria-labelledby="update-wait-title">
     <h2 id="update-wait-title" tabindex="-1">Getting the new version…</h2>
     <progress max="100" [attr.value]="update.percent()" aria-labelledby="update-wait-title"></progress>
-    <p>{{ update.percent() === null ? 'Starting…' : update.percent() + '%' }}</p>
+    <p>{{ update.percent() === null ? 'Downloading…' : update.percent() + '%' }}</p>
     <p>RailBoard will close and open again by itself. Your jobs stay as they are.</p>
+    <p>On a slow connection this can take a few minutes. It stops by itself if it takes too long.</p>
   </div>
 }
 
