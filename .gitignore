@@ -63,3 +63,7 @@ docs/screenshots/
 
 # Dad's real job data (customer names/phones). Never commit.
 /private/
+
+# updater signing keys never live here
+*.key
+*.key.pub

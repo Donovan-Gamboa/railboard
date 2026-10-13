@@ -29,8 +29,11 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 # Already built for tauri-plugin-dialog: the message box for a start that fails before there is a window.
 rfd = { version = "0.16", default-features = false }
+# Already built for Tauri. tauri::generate_context!() names it once tauri.conf.json has a "plugins" section; the tests read JSON with it too.
+serde_json = "1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
-# Already built for Tauri: the test of the keys a backup's result is sent to the screen with.
-serde_json = "1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
