@@ -218,6 +218,16 @@ export class App implements OnInit {
     await this.update.install();
   }
 
+  protected updateLater(): void {
+    this.update.later();
+    // The button leaves with its line. The can't-open screen has no search box.
+    afterNextRender(() => {
+      if (!focusLost()) return;
+      if (this.dbProblem()) this.host.nativeElement.querySelector<HTMLElement>('#problem-title')?.focus();
+      else this.searchBox().nativeElement.focus();
+    }, { injector: this.injector });
+  }
+
   protected async restore(): Promise<void> {
     if (this.restoring()) return;
     this.restoring.set(true);

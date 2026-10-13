@@ -1181,6 +1181,24 @@ describe('App', () => {
       expect(el.querySelector('[data-update]')).toBeNull();
     });
 
+    it('puts the cursor in the search box after Later, since the button left with its line', async () => {
+      const { fixture, el } = await render(undefined, newer());
+      button(el, 'Later')!.focus(); // as in a real window
+      await press(fixture, el, 'Later');
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('input[type="search"]')));
+    });
+
+    it("puts the cursor on the heading after Later on the can't-open screen, which has no search box", async () => {
+      const { fixture, el } = await render(undefined, (mocks) => {
+        newer()(mocks);
+        mocks.desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: null });
+      });
+      button(el, 'Later')!.focus();
+      await press(fixture, el, 'Later');
+      expect(el.querySelector('[data-update]')).toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(el.querySelector('#problem-title')));
+    });
+
     it('still offers it when the jobs cannot be opened', async () => {
       const { el } = await render(undefined, (mocks) => {
         newer()(mocks);
