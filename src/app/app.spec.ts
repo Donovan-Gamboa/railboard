@@ -1210,7 +1210,7 @@ describe('App', () => {
       await press(fixture, el, 'Install now');
       const banner = el.querySelector('[data-update]')!;
       expect(banner.getAttribute('role')).toBe('alert');
-      expect(banner.textContent).toContain('The new version could not be downloaded. Nothing was changed. Press Install now to try again, or leave it for another day.');
+      expect(banner.textContent).toContain('The new version could not be installed. Your jobs stay as they are. Check that the laptop is online, then press Install now. If it keeps happening, press Later and call Donovan.');
       expect(el.querySelector('[data-update-wait]')).toBeNull();
       expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(false);
       expect(document.activeElement).toBe(button(el, 'Install now'));

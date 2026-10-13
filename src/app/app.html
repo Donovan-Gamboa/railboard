@@ -15,7 +15,7 @@
     @if (update.state() === 'ready') {
       <span><strong>A new version of RailBoard is ready.</strong> Installing takes about a minute. RailBoard closes and opens again by itself. Your jobs stay as they are.</span>
     } @else {
-      <span><strong>The new version could not be downloaded.</strong> Nothing was changed. Press Install now to try again, or leave it for another day.</span>
+      <span><strong>The new version could not be installed.</strong> Your jobs stay as they are. Check that the laptop is online, then press Install now. If it keeps happening, press Later and call Donovan.</span>
     }
     <p-button #installButton label="Install now" icon="pi pi-download" size="small" (onClick)="installUpdate()" />
     <p-button label="Later" icon="pi pi-clock" size="small" [outlined]="true" (onClick)="update.later()" />
