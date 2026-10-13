@@ -110,4 +110,39 @@ describe('Desktop', () => {
     });
     await expect(new Desktop().findUpdate()).rejects.toThrow();
   });
+
+  it('reports each piece of the download against its full size, and gives up after five minutes', async () => {
+    type Sent = { onEvent: { onmessage: (event: unknown) => void }; timeout: number };
+    let timeout = 0;
+    mockIPC((cmd, args) => {
+      if (cmd === 'plugin:updater|check') return { rid: 1, currentVersion: '0.1.0', version: '0.1.1', rawJson: {} };
+      if (cmd !== 'plugin:updater|download_and_install') return undefined;
+      const sent = args as Sent;
+      timeout = sent.timeout;
+      sent.onEvent.onmessage({ event: 'Started', data: { contentLength: 100 } });
+      sent.onEvent.onmessage({ event: 'Progress', data: { chunkLength: 40 } });
+      sent.onEvent.onmessage({ event: 'Progress', data: { chunkLength: 60 } });
+      sent.onEvent.onmessage({ event: 'Finished' });
+      return undefined;
+    });
+    const onBytes = vi.fn();
+    const update = await new Desktop().findUpdate();
+    await update!.install(onBytes);
+    expect(onBytes.mock.calls).toEqual([[40, 100], [60, 100]]);
+    expect(timeout).toBe(300_000);
+  });
+
+  it('reports the pieces with no full size when GitHub does not send one', async () => {
+    mockIPC((cmd, args) => {
+      if (cmd === 'plugin:updater|check') return { rid: 1, currentVersion: '0.1.0', version: '0.1.1', rawJson: {} };
+      if (cmd !== 'plugin:updater|download_and_install') return undefined;
+      const { onEvent } = args as { onEvent: { onmessage: (event: unknown) => void } };
+      onEvent.onmessage({ event: 'Started', data: {} });
+      onEvent.onmessage({ event: 'Progress', data: { chunkLength: 40 } });
+      return undefined;
+    });
+    const onBytes = vi.fn();
+    await (await new Desktop().findUpdate())!.install(onBytes);
+    expect(onBytes.mock.calls).toEqual([[40, null]]);
+  });
 });
