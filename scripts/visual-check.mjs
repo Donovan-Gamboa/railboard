@@ -336,11 +336,27 @@ try {
     await verdicts(`${size}, the failed banner`, '[data-update]', banner);
     say(`${size}: the cursor is on Install now after a failed download`, await page.evaluate(() => document.activeElement?.textContent.trim() === 'Install now'));
     await page.screenshot({ path: `${OUT}/m5-update-failed-${size}.png` });
+    // The failed words are the longest line the banner holds: look where they wrap the most.
+    await page.setViewportSize({ width: 900, height: 800 });
+    await settle();
+    await verdicts(`${size} @ 900, the failed banner`, '[data-update]', banner);
+    await page.screenshot({ path: `${OUT}/m5-update-failed-${size}-900.png` });
+    await page.setViewportSize({ width: 1400, height: 900 });
+    // Later from the keyboard: the button leaves with its line, and the cursor must not drop to the page.
+    const later = async () => {
+      await page.focus('[data-update] button:has-text("Later")');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-update]', { state: 'detached' });
+      await page.waitForTimeout(200);
+      return page.evaluate(() => document.activeElement?.id || document.activeElement?.type || document.activeElement?.tagName);
+    };
+    say(`${size}: the cursor is in the search box after Later`, (await later()) === 'search');
 
     await fake({ cantOpen: true }, 'main.problem');
     await settle();
     await verdicts(`${size}, banner over the can't-open screen`, '[data-update]', banner);
     await page.screenshot({ path: `${OUT}/m5-update-cant-open-${size}.png` });
+    say(`${size}: the cursor is on the can't-open heading after Later`, (await later()) === 'problem-title');
 
     await fake(null, 'tr.job-row');
   }
