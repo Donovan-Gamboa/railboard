@@ -93,4 +93,21 @@ describe('Desktop', () => {
     expect(() => new Desktop().log('info', 'x')).not.toThrow();
     await new Promise((r) => setTimeout(r)); // an unhandled rejection here would fail the run
   });
+
+  it('says there is no update when this is the newest version', async () => {
+    mockIPC((cmd) => (cmd === 'plugin:updater|check' ? null : undefined));
+    await expect(new Desktop().findUpdate()).resolves.toBeNull();
+  });
+
+  it('gives the version of a newer RailBoard', async () => {
+    mockIPC((cmd) => (cmd === 'plugin:updater|check' ? { rid: 1, currentVersion: '0.1.0', version: '0.1.1', rawJson: {} } : undefined));
+    await expect(new Desktop().findUpdate()).resolves.toMatchObject({ version: '0.1.1' });
+  });
+
+  it('passes on a check that failed, so the caller decides what to say', async () => {
+    mockIPC((cmd) => {
+      if (cmd === 'plugin:updater|check') throw new Error('no internet');
+    });
+    await expect(new Desktop().findUpdate()).rejects.toThrow();
+  });
 });
