@@ -72,6 +72,29 @@ async function restoreSettings() {
   if (saved.length) await sql("INSERT INTO settings (key, value) VALUES ('textSize', $1)", [saved[0].value]);
 }
 
+// M5: GitHub's answers, faked. Tauri sends each command with fetch, so a wrapped fetch can answer in its place.
+// Off unless sessionStorage has rbFake, and gone when this script disconnects.
+await page.addInitScript(() => {
+  const fake = JSON.parse(sessionStorage.getItem('rbFake') ?? 'null');
+  if (!fake) return;
+  const real = window.fetch;
+  const answer = (body, kind = 'ok') => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Tauri-Response': kind, 'content-type': 'application/json' } }));
+  window.fetch = (url, init) => {
+    const command = decodeURIComponent(String(url).split('ipc.localhost/')[1] ?? '');
+    if (command === 'plugin:updater|check') return answer({ rid: 1, currentVersion: '0.1.0', version: '9.9.9', rawJson: {} });
+    if (command === 'database_status' && fake.cantOpen) return answer({ state: 'damaged', latestBackup: null });
+    if (command === 'plugin:updater|download_and_install') {
+      if (fake.fail) return answer('timed out', 'error');
+      // 40 of 100 bytes, then nothing more: the wait stays up.
+      const channel = Number(JSON.parse(init.body).onEvent.split(':')[1]);
+      const events = [{ event: 'Started', data: { contentLength: 100 } }, { event: 'Progress', data: { chunkLength: 40 } }];
+      events.forEach((message, index) => window.__TAURI_INTERNALS__.runCallback(channel, { message, index }));
+      return new Promise(() => {});
+    }
+    return real(url, init);
+  };
+});
+
 try {
   // Inside the try: whatever fails from here on, the finally takes the demo jobs out again.
   await addDemoJobs();
@@ -212,6 +235,7 @@ try {
     console.log(`${size}: hovered row cell = ${hover[0]}, pinned Days cell = ${hover[1]}`);
     await page.screenshot({ path: `${OUT}/m4-many-columns-${size}.png` });
     await sql("DELETE FROM settings WHERE key = 'columns'");
+    await updateViews(size);
   }
   await restoreSettings();
   await page.reload();
@@ -232,6 +256,93 @@ try {
       return [cs.outlineStyle === 'none' ? '0px' : cs.outlineWidth, want];
     }, selector);
     console.log(`focus ring ${width === want ? 'OK  ' : 'FAIL'} ${width}  ${label}`);
+    return width === want;
+  }
+
+  // M5: the update banner and the wait, on the fake answers above.
+  function say(what, ok) {
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`);
+  }
+  /** Every button in `box` is inside the window, nothing scrolls sideways, and the weakest of `texts` still reads at 4.5 to 1. */
+  async function verdicts(view, box, texts) {
+    const seen = await page.evaluate(([box, texts]) => {
+      const rgb = (colour) => {
+        if (!colour.startsWith('rgb')) throw new Error(`Cannot read the colour ${colour}`);
+        return colour.match(/[\d.]+/g).map(Number);
+      };
+      const light = (c) => c.slice(0, 3).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      // The first background that is not see-through, going up from the text.
+      const behind = (el) => {
+        for (; el; el = el.parentElement) {
+          const c = rgb(getComputedStyle(el).backgroundColor);
+          if (c[3] !== 0) return c;
+        }
+        return [255, 255, 255];
+      };
+      const contrast = (el) => {
+        const [a, b] = [light(rgb(getComputedStyle(el).color)), light(behind(el))].sort((x, y) => y - x);
+        return (a + 0.05) / (b + 0.05);
+      };
+      const buttons = [...document.querySelectorAll(`${box} button`)].map((b) => b.getBoundingClientRect());
+      return {
+        contrast: Math.min(...[...document.querySelectorAll(texts)].map(contrast)),
+        inside: buttons.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight),
+        sideways: document.documentElement.scrollWidth - innerWidth,
+      };
+    }, [box, texts]);
+    say(`${view}: buttons inside the window, no sideways scroll`, seen.inside && seen.sideways <= 0);
+    say(`${view}: weakest text is ${seen.contrast.toFixed(1)} to 1`, seen.contrast >= 4.5);
+  }
+  async function updateViews(size) {
+    const fake = async (answers, shows) => {
+      await page.evaluate((a) => (a ? sessionStorage.setItem('rbFake', JSON.stringify(a)) : sessionStorage.removeItem('rbFake')), answers);
+      await page.reload();
+      await page.waitForSelector(shows);
+      if (answers) await page.waitForSelector('[data-update]');
+    };
+    // A button that has just appeared fades into its colours, and a hovered one has others.
+    const settle = async () => {
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(400);
+    };
+    const banner = '[data-update] span, [data-update] button';
+    const install = '[data-update] button:has-text("Install now")';
+
+    await fake({}, 'tr.job-row');
+    for (const width of [1400, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settle();
+      await verdicts(`${size} @ ${width}, banner over the table`, '[data-update]', banner);
+      await page.screenshot({ path: `${OUT}/m5-update-banner-${size}-${width}.png` });
+    }
+    await page.setViewportSize({ width: 1400, height: 900 });
+    say(`${size}: focus ring on Install now`, await ring('[data-update] button', 'Install now'));
+
+    await page.click(install);
+    await page.waitForSelector('[data-update-wait]');
+    await page.waitForFunction(() => document.querySelector('[data-update-wait]').textContent.includes('40%'));
+    await verdicts(`${size}, the wait at 40%`, '[data-update-wait]', '[data-update-wait] h2, [data-update-wait] p');
+    say(`${size}: the wait has the cursor and covers the window`, await page.evaluate(() => {
+      const wait = document.querySelector('[data-update-wait]').getBoundingClientRect();
+      return document.activeElement?.id === 'update-wait-title' && wait.width === innerWidth && wait.height === innerHeight;
+    }));
+    say(`${size}: focus ring on the wait's heading`, await ring('#update-wait-title', 'Getting the new version'));
+    await page.screenshot({ path: `${OUT}/m5-update-wait-${size}.png` });
+
+    await fake({ fail: true }, 'tr.job-row');
+    await page.click(install);
+    await page.waitForSelector('[data-update][role="alert"]');
+    await settle();
+    await verdicts(`${size}, the failed banner`, '[data-update]', banner);
+    say(`${size}: the cursor is on Install now after a failed download`, await page.evaluate(() => document.activeElement?.textContent.trim() === 'Install now'));
+    await page.screenshot({ path: `${OUT}/m5-update-failed-${size}.png` });
+
+    await fake({ cantOpen: true }, 'main.problem');
+    await settle();
+    await verdicts(`${size}, banner over the can't-open screen`, '[data-update]', banner);
+    await page.screenshot({ path: `${OUT}/m5-update-cant-open-${size}.png` });
+
+    await fake(null, 'tr.job-row');
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForSelector('tr.job-row');
@@ -250,6 +361,10 @@ try {
   await page.click('.p-toast-message button:has-text("Undo")');
   await page.waitForTimeout(500);
 } finally {
+  // A faked can't-open screen never opened the database: get the real window back before the SQL below.
+  await page.evaluate(() => sessionStorage.removeItem('rbFake'));
+  await page.reload();
+  await page.waitForSelector('tr.job-row');
   await restoreSettings();
   await sql("DELETE FROM jobs WHERE job_number LIKE 'DEMO-%'");
   await sql("DELETE FROM custom_fields WHERE label LIKE '(check) %'");

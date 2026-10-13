@@ -1,9 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { App } from './app';
 import { Mock } from 'vitest';
 import { sqliteDb } from '../testing/sqlite-db';
-import { BackupResult, DatabaseStatus, Desktop } from './desktop';
+import { AppUpdate, BackupResult, DatabaseStatus, Desktop } from './desktop';
 import { LoggingErrorHandler } from './error-logging';
 import { errorToast } from './toasts';
 import { AttachmentsRepository } from './job-panel/attachments.repository';
@@ -46,6 +46,8 @@ describe('App', () => {
       pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
       saveReport: vi.fn(async (fileName: string, _pdf: Uint8Array) => `C:\\Users\\Dad\\Documents\\RailBoard Reports\\${fileName}`),
       showInFolder: vi.fn(async (_path: string) => {}),
+      findUpdate: vi.fn(async (): Promise<AppUpdate | null> => null),
+      appVersion: vi.fn(async () => '0.1.0'),
     };
     const settingsRepo = { all: vi.fn(async (): Promise<Record<string, string>> => ({})), set: vi.fn(async (_key: string, _value: string) => {}) };
     const fieldsRepo = { list: vi.fn(async (): Promise<CustomField[]> => []), countUsed: vi.fn(async (_id: number) => 0) };
@@ -1137,6 +1139,117 @@ describe('App', () => {
     it('is not offered while the jobs cannot be opened', async () => {
       const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: null }));
       expect(el.querySelector('.topbar')!.textContent).not.toContain('Email Report');
+    });
+  });
+
+  describe('a newer version', () => {
+    const never = () => new Promise<void>(() => {});
+    const newer =
+      (install: AppUpdate['install'] = never) =>
+      ({ desktop }: { desktop: { findUpdate: Mock } }) =>
+        desktop.findUpdate.mockResolvedValue({ version: '0.1.1', install });
+    const button = (el: HTMLElement, label: string) => [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === label);
+    const press = async (fixture: ComponentFixture<App>, el: HTMLElement, label: string) => {
+      button(el, label)!.click();
+      await fixture.whenStable();
+    };
+
+    it('offers it in a banner with Install now and Later', async () => {
+      const { el } = await render(undefined, newer());
+      const banner = el.querySelector('[data-update]')!;
+      expect(banner.getAttribute('role')).toBe('status');
+      expect(banner.textContent).toContain('A new version of RailBoard is ready.');
+      expect(banner.textContent).toContain('Installing takes about a minute. RailBoard closes and opens again by itself. Your jobs stay as they are.');
+      expect(button(el, 'Install now')).toBeTruthy();
+      expect(button(el, 'Later')).toBeTruthy();
+    });
+
+    it('shows no banner when this is the newest version', async () => {
+      const { el } = await render();
+      expect(el.querySelector('[data-update]')).toBeNull();
+    });
+
+    it('shows nothing when it cannot ask, and the jobs still load', async () => {
+      const { el } = await render([], ({ desktop }) => desktop.findUpdate.mockRejectedValue(new Error('no internet')));
+      expect(el.querySelector('[data-update]')).toBeNull();
+      expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet');
+    });
+
+    it('Later takes the banner away', async () => {
+      const { fixture, el } = await render(undefined, newer());
+      await press(fixture, el, 'Later');
+      expect(el.querySelector('[data-update]')).toBeNull();
+    });
+
+    it('still offers it when the jobs cannot be opened', async () => {
+      const { el } = await render(undefined, (mocks) => {
+        newer()(mocks);
+        mocks.desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: null });
+      });
+      expect(el.querySelector('.problem')).not.toBeNull();
+      expect(el.querySelector('[data-update]')).not.toBeNull();
+    });
+
+    it('covers the window while it downloads, and says how far it is', async () => {
+      let bytes!: (chunk: number, total: number | null) => void;
+      const { fixture, el } = await render(undefined, newer((onBytes) => ((bytes = onBytes), never())));
+      await press(fixture, el, 'Install now');
+      const wait = el.querySelector('[data-update-wait]')!;
+      expect(wait.querySelector('h2')!.textContent).toBe('Getting the new version…');
+      expect(wait.textContent).toContain('Starting…');
+      expect(el.querySelector('[data-update]')).toBeNull();
+      expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(true);
+      bytes(25, 100);
+      await fixture.whenStable();
+      expect(wait.textContent).toContain('25%');
+      expect(wait.querySelector('progress')!.getAttribute('value')).toBe('25');
+    });
+
+    it('brings the window back and says so when the download fails', async () => {
+      const { fixture, el, desktop } = await render(undefined, newer(() => Promise.reject(new Error('timed out'))));
+      await press(fixture, el, 'Install now');
+      const banner = el.querySelector('[data-update]')!;
+      expect(banner.getAttribute('role')).toBe('alert');
+      expect(banner.textContent).toContain('The new version could not be downloaded. Nothing was changed. Press Install now to try again, or leave it for another day.');
+      expect(el.querySelector('[data-update-wait]')).toBeNull();
+      expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(false);
+      expect(document.activeElement).toBe(button(el, 'Install now'));
+      expect(desktop.log).toHaveBeenCalledWith('error', expect.stringContaining('Could not get the update'));
+    });
+
+    it('says once that RailBoard was updated', async () => {
+      const { settingsRepo } = await render(undefined, ({ desktop, settingsRepo }) => {
+        desktop.appVersion.mockResolvedValue('0.1.1');
+        settingsRepo.all.mockResolvedValue({ lastVersion: '0.1.0' });
+      });
+      // Read the message the way this file's other message tests do.
+      expect(document.body.textContent).toContain('RailBoard was updated to version 0.1.1.');
+      expect(settingsRepo.set).toHaveBeenCalledWith('lastVersion', '0.1.1');
+    });
+
+    it('says nothing about an update on an ordinary start, or when the version cannot be read', async () => {
+      const { el, desktop } = await render([], ({ desktop }) => desktop.appVersion.mockRejectedValue('no such command'));
+      expect(document.body.textContent).not.toContain('was updated');
+      expect(el.querySelector('.empty')!.textContent).toContain('No jobs yet');
+      expect(desktop.log).toHaveBeenCalledWith('error', expect.stringContaining('version'));
+    });
+
+    it('asks about unsaved changes before installing', async () => {
+      const install = vi.fn(never);
+      const { fixture, el } = await render(undefined, newer(install));
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      const name = el.querySelector('#name') as HTMLInputElement;
+      name.value = 'Changed';
+      name.dispatchEvent(new Event('input'));
+      button(el, 'Install now')!.click();
+      await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-reject-button')).not.toBeNull());
+      expect(document.querySelector('.p-confirmdialog')!.textContent).toContain('Unsaved changes');
+      expect(install).not.toHaveBeenCalled();
+      (document.querySelector('.p-confirmdialog-reject-button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(install).not.toHaveBeenCalled();
+      expect(el.querySelector('[data-update]')).not.toBeNull();
     });
   });
 });
