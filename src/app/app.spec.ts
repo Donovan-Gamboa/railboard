@@ -1265,5 +1265,22 @@ describe('App', () => {
       expect(install).not.toHaveBeenCalled();
       expect(el.querySelector('[data-update]')).not.toBeNull();
     });
+
+    it('installs after Discard changes, and closes the panel with them', async () => {
+      const install = vi.fn(never);
+      const { fixture, el } = await render(undefined, newer(install));
+      (el.querySelector('tr.job-row') as HTMLElement).click();
+      await fixture.whenStable();
+      const name = el.querySelector('#name') as HTMLInputElement;
+      name.value = 'Changed';
+      name.dispatchEvent(new Event('input'));
+      button(el, 'Install now')!.click();
+      await vi.waitFor(() => expect(document.querySelector('.p-confirmdialog-accept-button')).not.toBeNull());
+      (document.querySelector('.p-confirmdialog-accept-button') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+      await fixture.whenStable();
+      expect(el.querySelector('app-job-panel')).toBeNull();
+      expect(el.querySelector('[data-update-wait]')).not.toBeNull();
+    });
   });
 });

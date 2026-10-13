@@ -214,6 +214,7 @@ export class App implements OnInit {
 
   protected async installUpdate(): Promise<void> {
     if (!(await this.canLeavePanel())) return;
+    this.editing.set(null);
     await this.update.install();
   }
 
