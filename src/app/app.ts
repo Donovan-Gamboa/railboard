@@ -180,8 +180,11 @@ export class App implements OnInit {
     });
   }
 
-  /** The backups first: the first thing that opens the database also updates it. Then settings and jobs. */
-  private async start(): Promise<void> {
+  /**
+   * The backups first: the first thing that opens the database also updates it. Then settings and jobs.
+   * announce false = after a restore: a backup holds the version that made it, which says nothing about an update.
+   */
+  private async start(announce = true): Promise<void> {
     const today = todayIso();
     let backedUp = false;
     await this.run('Could not back up the jobs', async () => {
@@ -202,7 +205,7 @@ export class App implements OnInit {
     for (const { summary, from } of this.startReads) await this.run(summary, () => from.load(), REOPEN);
     try {
       const version = await this.update.newVersionSinceLastRun();
-      if (version) this.messages.add({ severity: 'success', summary: `RailBoard was updated to version ${version}.` });
+      if (version && announce) this.messages.add({ severity: 'success', summary: `RailBoard was updated to version ${version}.` });
     } catch (e) {
       // Not worth a message: the worst case is that the update is not announced.
       this.desktop.log('error', `Could not tell whether this version is new: ${e}`);
@@ -220,7 +223,7 @@ export class App implements OnInit {
     try {
       const date = await this.desktop.restoreLatestBackup(fileStamp(new Date()));
       this.dbProblem.set(null);
-      await this.start();
+      await this.start(false);
       if (this.dbProblem()) return;
       await this.run('Could not save the restore note', () => this.settings.setRestoredFrom(date));
       // The Restore button left with its screen.

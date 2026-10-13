@@ -1234,6 +1234,20 @@ describe('App', () => {
       expect(desktop.log).toHaveBeenCalledWith('error', expect.stringContaining('version'));
     });
 
+    it('does not call a restored backup an update, and still notes the version', async () => {
+      const { fixture, el, settingsRepo } = await render(undefined, ({ desktop, settingsRepo }) => {
+        desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' });
+        desktop.appVersion.mockResolvedValue('0.1.1');
+        // The backup was made before this version wrote its own number.
+        settingsRepo.all.mockResolvedValue({ lastVersion: '0.1.0' });
+      });
+      [...el.querySelectorAll<HTMLButtonElement>('main.problem button')].find((b) => b.textContent!.includes('Restore'))!.click();
+      await vi.waitFor(() => expect(el.querySelector('.restored')).not.toBeNull());
+      await fixture.whenStable();
+      expect(settingsRepo.set).toHaveBeenCalledWith('lastVersion', '0.1.1');
+      expect(document.body.textContent).not.toContain('was updated');
+    });
+
     it('asks about unsaved changes before installing', async () => {
       const install = vi.fn(never);
       const { fixture, el } = await render(undefined, newer(install));
