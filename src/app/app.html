@@ -1,4 +1,4 @@
-<header class="topbar" [attr.inert]="floating() ? '' : null">
+<header class="topbar" [attr.inert]="floating() || update.state() === 'getting' ? '' : null">
   <h1 class="brand">RailBoard</h1>
   @if (!dbProblem()) {
     <div class="topbar-actions">
@@ -9,8 +9,30 @@
   }
 </header>
 
+@if (update.state() === 'ready' || update.state() === 'failed') {
+  <div class="restored update" data-update [attr.role]="update.state() === 'failed' ? 'alert' : 'status'" [attr.inert]="floating() ? '' : null">
+    <i class="pi" [class.pi-download]="update.state() === 'ready'" [class.pi-exclamation-triangle]="update.state() === 'failed'" aria-hidden="true"></i>
+    @if (update.state() === 'ready') {
+      <span><strong>A new version of RailBoard is ready.</strong> Installing takes about a minute. RailBoard closes and opens again by itself. Your jobs stay as they are.</span>
+    } @else {
+      <span><strong>The new version could not be installed.</strong> Your jobs stay as they are. Check that the laptop is online, then press Install now. If it keeps happening, press Later and call Donovan.</span>
+    }
+    <p-button #installButton label="Install now" icon="pi pi-download" size="small" (onClick)="installUpdate()" />
+    <p-button label="Later" icon="pi pi-clock" size="small" [outlined]="true" (onClick)="updateLater()" />
+  </div>
+}
+@if (update.state() === 'getting') {
+  <div class="update-wait" data-update-wait role="status" aria-labelledby="update-wait-title">
+    <h2 id="update-wait-title" tabindex="-1">Getting the new version…</h2>
+    <progress max="100" [attr.value]="update.percent()" aria-labelledby="update-wait-title"></progress>
+    <p>{{ update.percent() === null ? 'Downloading…' : update.percent() + '%' }}</p>
+    <p>RailBoard will close and open again by itself. Your jobs stay as they are.</p>
+    <p>On a slow connection this can take a few minutes. It stops by itself if it takes too long.</p>
+  </div>
+}
+
 @if (dbProblem(); as problem) {
-<main class="problem" aria-labelledby="problem-title">
+<main class="problem" [attr.inert]="update.state() === 'getting' ? '' : null" aria-labelledby="problem-title">
   <h2 id="problem-title" tabindex="-1">RailBoard can't open your jobs</h2>
   @if (problem.state === 'busy') {
     <p>The jobs file is there, but RailBoard can't read it right now. Another program may be using it. Nothing in it was changed.</p>
@@ -35,7 +57,7 @@
   }
 </main>
 } @else {
-<nav class="toolbar" [attr.inert]="floating() ? '' : null" aria-label="Job filters and search">
+<nav class="toolbar" [attr.inert]="floating() || update.state() === 'getting' ? '' : null" aria-label="Job filters and search">
   <div class="chips" role="group" aria-label="Show">
     @for (f of filters; track f) {
       <button
@@ -90,7 +112,7 @@
   }
 </nav>
 
-<main class="workspace" [class.panel-open]="editing()">
+<main class="workspace" [class.panel-open]="editing()" [attr.inert]="update.state() === 'getting' ? '' : null">
   <app-job-table
     [attr.inert]="floating() ? '' : null"
     [rows]="store.visible()"

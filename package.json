@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "tauri": "tauri",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "release": "node scripts/release.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
@@ -28,6 +29,7 @@
     "@tauri-apps/plugin-log": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2.6.0",
     "@tauri-apps/plugin-sql": "^2.5.0",
+    "@tauri-apps/plugin-updater": "^2.13.2",
     "pdfmake": "^0.3.11",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",

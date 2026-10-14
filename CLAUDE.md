@@ -5,7 +5,7 @@ RailBoard: a Windows desktop job tracker for Donovan's dad at F&C Professional (
 Spec: docs/plans/2026-09-26-railboard-design.md. Current plan: docs/plans/2026-10-08-railboard-m5-shipping.md (Donovan approved it; Native execution). Steps only Donovan can do: docs/plans/2026-10-08-railboard-m5-install-day-checklist.md.
 
 ## Commands
-- Build: npx ng build · npm run tauri build
+- Build: npx ng build · installer: npm run release -- --no-upload (needs the signing key; plain "tauri build" fails without it)
 - Test: npx ng test --no-watch · (cd src-tauri && cargo test)
 - Run: npm run tauri dev
 

@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { error as logError, info as logInfo } from '@tauri-apps/plugin-log';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
+import { check } from '@tauri-apps/plugin-updater';
 
 /** The only place that talks to Tauri window/OS APIs, so components stay testable without Tauri. */
 export interface DatabaseStatus {
@@ -20,6 +22,12 @@ export interface BackupResult {
   path: string;
   /** The copy for Excel beside the backup could not be written (it is open in Excel). The backup itself is good. */
   csvFailed: boolean;
+}
+
+export interface AppUpdate {
+  version: string;
+  /** Downloads the installer and starts it. Windows closes RailBoard when it starts, so this only comes back when it failed. */
+  install(onBytes: (chunk: number, total: number | null) => void): Promise<void>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -87,5 +95,29 @@ export class Desktop {
   /** Writes the report PDF to Documents\RailBoard Reports and gives its full path. */
   saveReport(fileName: string, pdf: Uint8Array): Promise<string> {
     return invoke<string>('save_report', { fileName, bytes: Array.from(pdf) });
+  }
+
+  /** Asks GitHub whether a newer RailBoard is out. null = this is the newest. Rejects when it could not ask. */
+  async findUpdate(): Promise<AppUpdate | null> {
+    const update = await check({ timeout: 30_000 });
+    if (!update) return null;
+    return {
+      version: update.version,
+      install: (onBytes) => {
+        let total: number | null = null;
+        // Five minutes: a download that hangs must give the window back.
+        return update.downloadAndInstall(
+          (event) => {
+            if (event.event === 'Started') total = event.data.contentLength ?? null;
+            else if (event.event === 'Progress') onBytes(event.data.chunkLength, total);
+          },
+          { timeout: 300_000 },
+        );
+      },
+    };
+  }
+
+  appVersion(): Promise<string> {
+    return getVersion();
   }
 }

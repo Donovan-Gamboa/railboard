@@ -25,6 +25,7 @@ import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
 import { NEXT_STEP, REOPEN, errorToast, excelCopyToast } from './toasts';
+import { UpdateStore } from './update/update.store';
 
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
@@ -51,6 +52,7 @@ export class App implements OnInit {
   private readonly openDb = inject(DB_LOADER);
   protected readonly settings = inject(SettingsStore);
   protected readonly fields = inject(FieldsStore);
+  protected readonly update = inject(UpdateStore);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly reportPdf = inject(ReportPdf);
   /** What is read at start, in order, with the message a failed read leaves up. */
@@ -124,6 +126,13 @@ export class App implements OnInit {
     effect(() => {
       if (this.dbProblem()) afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#problem-title')?.focus(), { injector: this.injector });
     });
+    // The wait covers everything, and the failed banner takes its place: the cursor goes to what is on screen now.
+    effect(() => {
+      const state = this.update.state();
+      if (state !== 'getting' && state !== 'failed') return;
+      const target = state === 'getting' ? '#update-wait-title' : '[data-update] button';
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus(), { injector: this.injector });
+    });
     // The panel floats below 77.5rem: 1240px at Normal, wider as the text grows. jsdom has no matchMedia.
     effect((onCleanup) => {
       const query = window.matchMedia?.(`(max-width: ${77.5 * this.settings.textPx()}px)`);
@@ -151,6 +160,8 @@ export class App implements OnInit {
   ngOnInit(): void {
     // Zoneless: tell Angular the app isn't stable until the first load has rendered.
     this.pendingTasks.run(async () => {
+      // Not awaited: the jobs must not wait for GitHub.
+      void this.update.check();
       await this.run('Could not start the close guard', () => this.desktop.onCloseRequested(() => this.canLeavePanel()));
       // Before anything opens the database: opening a missing one would quietly create an empty one.
       try {
@@ -169,8 +180,11 @@ export class App implements OnInit {
     });
   }
 
-  /** The backups first: the first thing that opens the database also updates it. Then settings and jobs. */
-  private async start(): Promise<void> {
+  /**
+   * The backups first: the first thing that opens the database also updates it. Then settings and jobs.
+   * announce false = after a restore: a backup holds the version that made it, which says nothing about an update.
+   */
+  private async start(announce = true): Promise<void> {
     const today = todayIso();
     let backedUp = false;
     await this.run('Could not back up the jobs', async () => {
@@ -189,6 +203,29 @@ export class App implements OnInit {
       return;
     }
     for (const { summary, from } of this.startReads) await this.run(summary, () => from.load(), REOPEN);
+    try {
+      const version = await this.update.newVersionSinceLastRun();
+      if (version && announce) this.messages.add({ severity: 'success', summary: `RailBoard was updated to version ${version}.` });
+    } catch (e) {
+      // Not worth a message: the worst case is that the update is not announced.
+      this.desktop.log('error', `Could not tell whether this version is new: ${e}`);
+    }
+  }
+
+  protected async installUpdate(): Promise<void> {
+    if (!(await this.canLeavePanel())) return;
+    this.editing.set(null);
+    await this.update.install();
+  }
+
+  protected updateLater(): void {
+    this.update.later();
+    // The button leaves with its line. The can't-open screen has no search box.
+    afterNextRender(() => {
+      if (!focusLost()) return;
+      if (this.dbProblem()) this.host.nativeElement.querySelector<HTMLElement>('#problem-title')?.focus();
+      else this.searchBox().nativeElement.focus();
+    }, { injector: this.injector });
   }
 
   protected async restore(): Promise<void> {
@@ -197,7 +234,7 @@ export class App implements OnInit {
     try {
       const date = await this.desktop.restoreLatestBackup(fileStamp(new Date()));
       this.dbProblem.set(null);
-      await this.start();
+      await this.start(false);
       if (this.dbProblem()) return;
       await this.run('Could not save the restore note', () => this.settings.setRestoredFrom(date));
       // The Restore button left with its screen.

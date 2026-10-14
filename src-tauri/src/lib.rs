@@ -166,6 +166,7 @@ pub fn run() {
     .plugin(log_plugin())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_dialog::init())
+    .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(
       tauri_plugin_sql::Builder::default()
         .add_migrations("sqlite:railboard.db", migrations())
@@ -331,5 +332,23 @@ mod tests {
     let err = sqlx::query(insert).bind("j0042").execute(&mut db).await.unwrap_err();
     // plugin-sql sends this Display text to JS, where isUniqueJobNumberError() matches it.
     assert!(err.to_string().contains("UNIQUE constraint failed: jobs.job_number"), "{err}");
+  }
+
+  /// Dad's installed copy trusts exactly this key and asks exactly this address. Changing either strands it:
+  /// the next version would have to be installed by hand.
+  #[test]
+  fn the_update_key_and_address_are_the_ones_installed_copies_trust() {
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    assert_eq!(conf["bundle"]["createUpdaterArtifacts"], true);
+    assert_eq!(conf["version"], "../package.json");
+    assert_eq!(conf["identifier"], "com.donovangamboa.railboard");
+    assert_eq!(
+      conf["plugins"]["updater"]["endpoints"],
+      serde_json::json!(["https://github.com/Donovan-Gamboa/railboard-releases/releases/latest/download/latest.json"])
+    );
+    assert_eq!(
+      conf["plugins"]["updater"]["pubkey"],
+      "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU2QjZGREQwMTA1QzhDRUEKUldUcWpGd1EwUDIyVnVUTGN4VFdSSHdVa01oUnBDbVFMd2RlamNKLzJ2RXVMTEFBVHBwN3pJLzUK"
+    );
   }
 }

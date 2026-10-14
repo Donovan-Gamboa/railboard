@@ -1,9 +1,11 @@
 :host {
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  /* Top bar, the update banner (no height when there is none), toolbar, workspace. */
+  grid-template-rows: auto auto auto 1fr;
   height: 100vh;
 }
 .topbar {
+  grid-row: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -13,6 +15,7 @@
 }
 .brand { margin: 0; font-size: 1.5rem; }
 .toolbar {
+  grid-row: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -43,7 +46,7 @@
 .search-more.searching { min-height: 2.25rem; }
 .search-more:not(:has(button)):not(.searching) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* minmax(0, ...) lets the table column shrink and scroll instead of widening the page. */
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.workspace { grid-row: 4; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 .workspace.panel-open { grid-template-columns: minmax(0, 1fr) 26rem; }
 
 /* Too narrow for the table beside the panel (App.narrow, which grows with the text size): the panel floats over it. */
@@ -87,5 +90,26 @@ p-toast.beside-panel { left: calc((100vw - 26rem) / 2) !important; width: min(30
 }
 .restored span { flex: 1 1 20rem; }
 /* The jobs file won't open: one column of plain words and one button. */
-.problem { grid-row: 2 / -1; max-width: 44rem; padding: 2rem 1.25rem; font-size: 1.15rem; }
+.problem { grid-row: 3 / -1; max-width: 44rem; padding: 2rem 1.25rem; font-size: 1.15rem; }
 .problem h2 { margin: 0 0 1rem; font-size: 1.75rem; }
+
+/* A newer version: a line under the top bar, on the table and on the can't-open screen alike. */
+.update { grid-row: 2; margin: 0.75rem 1.25rem 0; }
+/* Downloading it: nothing else can be used, so nothing else shows. Above the floating panel (10). */
+.update-wait {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  text-align: center;
+  font-size: 1.15rem;
+  background: var(--rb-bg);
+}
+.update-wait h2 { margin: 0; font-size: 1.75rem; }
+.update-wait h2:focus-visible { outline: 3px solid var(--rb-focus); outline-offset: 2px; }
+.update-wait p { margin: 0; }
+.update-wait progress { width: min(20rem, 100%); height: 1.25rem; }
