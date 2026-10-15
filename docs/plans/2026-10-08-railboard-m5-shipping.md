@@ -1010,7 +1010,7 @@ Filled in during Milestone C.
 | 2. A draft release is not offered | |
 | 3. An installer signed with a new key, run by hand, keeps the jobs | |
 | No admin password at install or update | Install: none asked (Task 8). Update: |
-| Prompts Windows showed at the first install (word for word) | SmartScreen: "Windows protected your PC. Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk. App: RailBoard_0.1.0_x64-setup.exe Publisher: Unknown publisher". Get past it with **More info**, then **Run anyway**. No antivirus prompt. Edge's download warning: |
+| Prompts Windows showed at the first install (word for word) | SmartScreen: "Windows protected your PC. Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk. App: RailBoard_0.1.0_x64-setup.exe Publisher: Unknown publisher". Get past it with **More info**, then **Run anyway**. No antivirus prompt. No download warning in Edge or Chrome. |
 | Prompts Windows showed at the update | |
 | Time from Install now to RailBoard open again | |
 
