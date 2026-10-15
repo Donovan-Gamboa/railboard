@@ -766,10 +766,10 @@ Results are written into this file under "Rehearsal results" as each task ends.
 
 ### Task 8: Install 0.1.0 the way Dad's laptop will
 
-- [ ] `npm run release -- "Rehearsal: first release" --publish` (after a yes).
-- [ ] In Edge, download the installer from `github.com/Donovan-Gamboa/railboard-releases/releases`. Write down every prompt, word for word: Edge's download warning, the "Windows protected your PC" box, antivirus.
-- [ ] Run it. Write down: did it ask for an admin password (expected: no); where it installed; whether it offered a desktop shortcut.
-- [ ] Start RailBoard. The demo jobs are there. Note how many (the count on the All chip).
+- [x] `npm run release -- "Rehearsal: first release" --publish` (after a yes).
+- [x] In Edge, download the installer from `github.com/Donovan-Gamboa/railboard-releases/releases`. Write down every prompt, word for word: Edge's download warning, the "Windows protected your PC" box, antivirus.
+- [x] Run it. Write down: did it ask for an admin password (expected: no); where it installed; whether it offered a desktop shortcut.
+- [x] Start RailBoard. The demo jobs are there. Note how many (the count on the All chip).
 
 **Check you can run:** RailBoard is in Start, opens, shows the jobs; `https://github.com/Donovan-Gamboa/railboard-releases/releases/latest/download/latest.json` opens in a browser and says `0.1.0`; the log (`%LOCALAPPDATA%\com.donovangamboa.railboard\logs`) has the line "No update: this is the newest version".
 
@@ -1009,10 +1009,12 @@ Filled in during Milestone C.
 | 1. RailBoard opens again by itself after an update | |
 | 2. A draft release is not offered | |
 | 3. An installer signed with a new key, run by hand, keeps the jobs | |
-| No admin password at install or update | |
-| Prompts Windows showed at the first install (word for word) | |
+| No admin password at install or update | Install: none asked (Task 8). Update: |
+| Prompts Windows showed at the first install (word for word) | SmartScreen: "Windows protected your PC. Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk. App: RailBoard_0.1.0_x64-setup.exe Publisher: Unknown publisher". Get past it with **More info**, then **Run anyway**. No antivirus prompt. Edge's download warning: |
 | Prompts Windows showed at the update | |
 | Time from Install now to RailBoard open again | |
+
+Task 8 (2026-10-14): 0.1.0 published (506 / 39 inside the release run). The installer's pages, in order: "Welcome to RailBoard Setup" (Next), "Choose Install Location" with `C:\Users\<user>\AppData\Local\RailBoard` filled in (Next), "Installation Complete" (Next), "Completing RailBoard Setup" with **Run RailBoard** and **Create desktop shortcut** both ticked (Finish). Shortcuts: Start menu and the desktop (here the OneDrive desktop). RailBoard opened with all 1087 jobs on the All chip. `latest.json` serves 0.1.0; the installed app logged "No update: this is the newest version".
 
 ## Not in M5
 
