@@ -775,11 +775,11 @@ Results are written into this file under "Rehearsal results" as each task ends.
 
 ### Task 9: A draft is not an update; Later; no internet
 
-- [ ] `npm version patch --no-git-tag-version`, commit `chore: 0.1.1`, `npm run release -- "Rehearsal: second release"` (a draft).
-- [ ] **Unproven claim 2: a draft is not served.** Restart RailBoard: no banner. The `latest.json` address still says 0.1.0.
+- [x] `npm version patch --no-git-tag-version`, commit `chore: 0.1.1`, `npm run release -- "Rehearsal: second release"` (a draft).
+- [x] **Unproven claim 2: a draft is not served.** Restart RailBoard: no banner. The `latest.json` address still says 0.1.0.
 - [ ] Publish the draft from your phone (this is the fallback of decision 7, so try it for real).
 - [ ] Restart: the banner is there. Press **Later**: it goes. Restart: it is back.
-- [ ] Wi-Fi off, restart: no banner, no message, the jobs load as fast as always, one log line "Could not check for an update". Wi-Fi on.
+- [x] Wi-Fi off, restart: no banner, no message, the jobs load as fast as always, one log line "Could not check for an update". Wi-Fi on.
 
 **Check you can run:** each bullet is something you see; the log holds the two lines.
 
@@ -1007,7 +1007,7 @@ Filled in during Milestone C.
 | Claim | Result |
 |---|---|
 | 1. RailBoard opens again by itself after an update | |
-| 2. A draft release is not offered | |
+| 2. A draft release is not offered | Proven (Task 9): with 0.1.1 a draft, the installed 0.1.0 showed no banner and logged "No update: this is the newest version"; `latest.json` still said 0.1.0. |
 | 3. An installer signed with a new key, run by hand, keeps the jobs | |
 | No admin password at install or update | Install: none asked (Task 8). Update: |
 | Prompts Windows showed at the first install (word for word) | SmartScreen: "Windows protected your PC. Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk. App: RailBoard_0.1.0_x64-setup.exe Publisher: Unknown publisher". Get past it with **More info**, then **Run anyway**. No antivirus prompt. No download warning in Edge or Chrome. |
@@ -1015,6 +1015,8 @@ Filled in during Milestone C.
 | Time from Install now to RailBoard open again | |
 
 Task 8 (2026-10-14): 0.1.0 published (506 / 39 inside the release run). The installer's pages, in order: "Welcome to RailBoard Setup" (Next), "Choose Install Location" with `C:\Users\<user>\AppData\Local\RailBoard` filled in (Next), "Installation Complete" (Next), "Completing RailBoard Setup" with **Run RailBoard** and **Create desktop shortcut** both ticked (Finish). Shortcuts: Start menu and the desktop (here the OneDrive desktop). RailBoard opened with all 1087 jobs on the All chip. `latest.json` serves 0.1.0; the installed app logged "No update: this is the newest version".
+
+Task 9 (2026-10-17): 0.1.1 uploaded as a draft. Draft: see claim 2; the jobs table showed after 1.1 s with all 1087 jobs. No internet was simulated for RailBoard alone (a proxy that answers nothing), not with Wi-Fi off: no banner, no message, the jobs table after 0.7 s with all 1087 jobs. The log got two lines, not one: the plugin's own `[ERROR][tauri_plugin_updater::updater] failed to check for updates: error sending request for url (…latest.json)`, then ours, "Could not check for an update: error sending request for url (…)". Found on the way: the dev build and the installed app share the jobs file and its settings, so after a `tauri dev` run at 0.1.1 the installed 0.1.0 said "RailBoard was updated to version 0.1.0." Any change of version shows it, going back too. A rehearsal effect only (Dad has no dev build), but no `tauri dev` before Task 11, or its "updated to 0.1.1" check proves nothing. Still to do: publish the draft, then the banner, Later and restart steps.
 
 ## Not in M5
 
