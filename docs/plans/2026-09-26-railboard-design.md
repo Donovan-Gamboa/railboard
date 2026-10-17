@@ -148,9 +148,9 @@ The email body is capped (about 1,500 characters; mailto URLs have length limits
 
 **PDF**: landscape Letter. It contains:
 - a header with the logo, title and date
-- summary boxes (Open / Very late / Late)
+- summary boxes (Open / Very late / Late / On track), spread evenly across the page
 - **Very late** and **Late** sections, each worst first
-- **On track**, as a compact table
+- **On track**, in the same table as the other two: the same columns (Notes too), widths and type size, so the lists line up (Donovan, 2026-10-17: the PDF must look uniform; this replaces the compact On track table)
 
 Custom fields are not in the report or the email (2026-10-02): they are Dad's own notes, and the boss's report keeps its fixed columns.
 

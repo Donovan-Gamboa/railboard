@@ -25,11 +25,16 @@ describe('reportDocument', () => {
     expect(texts(d['content'])).toEqual(expect.arrayContaining(['Job status', 'F&C Professional', 'October 1, 2026']));
   });
 
-  it('shows the three counts, then Very late, Late and On track in that order', () => {
+  it('shows the four counts, then Very late, Late and On track in that order', () => {
     const all = texts(doc()['content']);
-    expect(all).toEqual(expect.arrayContaining(['3', 'Open jobs', '1', 'Very late', 'Late']));
+    expect(all.filter(Boolean).slice(0, 11)).toEqual(['Job status', 'F&C Professional', 'October 1, 2026', '3', 'Open jobs', '1', 'Very late', '1', 'Late', '1', 'On track']);
     const bands = all.filter((t) => / · \d+ jobs?$/.test(t));
     expect(bands).toEqual(['VERY LATE · 90 days or more · 1 job', 'LATE · 21 to 89 days · 1 job', 'ON TRACK · under 21 days · 1 job']);
+  });
+
+  it('spreads the four count boxes evenly across the page', () => {
+    const boxes = (doc()['content'] as { table?: { widths: unknown[] } }[])[1];
+    expect(boxes.table!.widths).toEqual(['*', 8, '*', 8, '*', 8, '*']);
   });
 
   it('pairs every days cell with its level in words', () => {
@@ -42,10 +47,10 @@ describe('reportDocument', () => {
     expect(all).not.toContain('1 days · On track');
   });
 
-  it('gives late jobs their address and notes, and never a price', () => {
+  it('gives every job its address and notes, and never a price', () => {
     const all = texts(doc()['content']);
     expect(all).toEqual(expect.arrayContaining(['9 Oak Ave', 'waiting on glass', '09/01/2026']));
-    expect(all).not.toContain('paint'); // On track is the compact table: no Notes
+    expect(all).toContain('paint'); // On track too: one table shape for all three lists
     expect(all.join(' ')).not.toMatch(/\$|1,?250|price/i); // makeJob's price is 125000 cents
   });
 
@@ -53,16 +58,22 @@ describe('reportDocument', () => {
     const tables = doc()['content'] as { table?: { headerRows?: number; body: { text: string }[][] } }[];
     const titles = tables.filter((n) => n.table?.headerRows).map((n) => n.table!.body[0].map((cell) => cell.text));
     const full = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', 'Notes'];
-    expect(titles).toEqual([full, full, full.slice(0, 5)]);
+    expect(titles).toEqual([full, full, full]);
   });
 
-  it('counts an open job whose production date cannot be read, and names it under the three counts by number only', () => {
+  it('draws the three lists alike: the same column widths and type size', () => {
+    const lists = (doc()['content'] as { table?: { headerRows?: number; widths: unknown[] }; fontSize?: number }[]).filter((n) => n.table?.headerRows);
+    expect(lists).toHaveLength(3);
+    expect(new Set(lists.map((n) => JSON.stringify([n.table!.widths, n.fontSize ?? 10]))).size).toBe(1);
+  });
+
+  it('counts an open job whose production date cannot be read, and names it under the counts by number only', () => {
     const line = 'Days not counted, because the production date cannot be read: J4.';
     expect(texts(doc()['content'])).not.toContain(line);
     const all = texts(doc([...jobs, makeJob({ id: 4, jobNumber: 'J4', name: 'Dee Unread', productionDate: '202-09-20' })])['content']);
     expect(all.slice(all.indexOf('Open jobs') - 1, all.indexOf('Open jobs') + 1)).toEqual(['4', 'Open jobs']);
-    // Straight after the third box, before the first list.
-    expect(all.slice(all.indexOf(line) - 1, all.indexOf(line) + 2)).toEqual(['Late', line, 'VERY LATE · 90 days or more · 1 job']);
+    // Straight after the last box, before the first list.
+    expect(all.slice(all.indexOf(line) - 1, all.indexOf(line) + 2)).toEqual(['On track', line, 'VERY LATE · 90 days or more · 1 job']);
     expect(all.join(' ')).not.toContain('Dee Unread');
   });
 

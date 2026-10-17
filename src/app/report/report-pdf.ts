@@ -20,30 +20,29 @@ function box(count: number, label: string, fill: string, color: string): object 
   return { fillColor: fill, color, alignment: 'center', margin: [0, 6, 0, 6], stack: [{ text: String(count), fontSize: 26, bold: true }, { text: label, fontSize: 11 }] };
 }
 
-/** A coloured band that names the level in words, then its jobs. compact = On track: no Notes, smaller type. */
-function section(level: Level, jobs: JobRow[], compact: boolean): object[] {
+/** A coloured band that names the level in words, then its jobs. All three lists have the same columns, so they line up down the page. */
+function section(level: Level, jobs: JobRow[]): object[] {
   const band = {
     table: { widths: ['*'], body: [[{ text: `${LEVEL_LABEL[level].toUpperCase()} · ${RANGE[level]} · ${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'}`, bold: true, fontSize: 12, color: INK[level], fillColor: FILL[level], margin: [4, 3, 4, 3] }]] },
     layout: 'noBorders',
     margin: [0, 10, 0, 6],
   };
   if (!jobs.length) return [band, { text: 'None.', color: MUTED }];
-  const titles = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', ...(compact ? [] : ['Notes'])];
+  const titles = ['Job #', 'Name', 'Address', 'Production date', 'Days in shop', 'Notes'];
   const rows = jobs.map((j) => [
     j.jobNumber,
     j.name,
     j.address,
     formatDate(j.productionDate),
     { text: `${j.days} ${j.days === 1 ? 'day' : 'days'} · ${LEVEL_LABEL[level]}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
-    ...(compact ? [] : [j.notes]),
+    j.notes,
   ]);
   return [
     band,
     {
-      // The header row repeats on every page, and a job is never split across two pages.
-      table: { headerRows: 1, dontBreakRows: true, widths: compact ? [60, 170, '*', 80, 120] : [60, 120, '*', 75, 120, '*'], body: [titles.map((text) => ({ text, bold: true, fillColor: HEAD })), ...rows] },
+      // The header row repeats on every page, and a job is never split across two pages. Job # fits three numbers on one line.
+      table: { headerRows: 1, dontBreakRows: true, widths: [100, 120, '*', 75, 120, '*'], body: [titles.map((text) => ({ text, bold: true, fillColor: HEAD })), ...rows] },
       layout: GRID,
-      fontSize: compact ? 8 : 10,
     },
   ];
 }
@@ -71,16 +70,26 @@ export function reportDocument(r: Report): PdfDocument {
       },
       {
         table: {
-          widths: [130, 8, 130, 8, 130],
-          body: [[box(r.open, 'Open jobs', HEAD, '#1f2937'), '', box(r.veryLate.length, 'Very late', FILL['very-late'], INK['very-late']), '', box(r.late.length, 'Late', FILL.late, INK.late)]],
+          widths: ['*', 8, '*', 8, '*', 8, '*'],
+          body: [
+            [
+              box(r.open, 'Open jobs', HEAD, '#1f2937'),
+              '',
+              box(r.veryLate.length, 'Very late', FILL['very-late'], INK['very-late']),
+              '',
+              box(r.late.length, 'Late', FILL.late, INK.late),
+              '',
+              box(r.onTrack.length, LEVEL_LABEL['on-track'], FILL['on-track'], INK['on-track']),
+            ],
+          ],
         },
         layout: 'noBorders',
         margin: [0, 12, 0, 4],
       },
       ...(r.dateUnread.length ? [{ text: dateUnreadLine(r), margin: [0, 4, 0, 0] }] : []),
-      ...section('very-late', r.veryLate, false),
-      ...section('late', r.late, false),
-      ...section('on-track', r.onTrack, true),
+      ...section('very-late', r.veryLate),
+      ...section('late', r.late),
+      ...section('on-track', r.onTrack),
     ],
   };
 }
