@@ -777,8 +777,8 @@ Results are written into this file under "Rehearsal results" as each task ends.
 
 - [x] `npm version patch --no-git-tag-version`, commit `chore: 0.1.1`, `npm run release -- "Rehearsal: second release"` (a draft).
 - [x] **Unproven claim 2: a draft is not served.** Restart RailBoard: no banner. The `latest.json` address still says 0.1.0.
-- [ ] Publish the draft from your phone (this is the fallback of decision 7, so try it for real).
-- [ ] Restart: the banner is there. Press **Later**: it goes. Restart: it is back.
+- [x] Publish the draft from your phone (this is the fallback of decision 7, so try it for real).
+- [x] Restart: the banner is there. Press **Later**: it goes. Restart: it is back.
 - [x] Wi-Fi off, restart: no banner, no message, the jobs load as fast as always, one log line "Could not check for an update". Wi-Fi on.
 
 **Check you can run:** each bullet is something you see; the log holds the two lines.
@@ -1016,7 +1016,7 @@ Filled in during Milestone C.
 
 Task 8 (2026-10-14): 0.1.0 published (506 / 39 inside the release run). The installer's pages, in order: "Welcome to RailBoard Setup" (Next), "Choose Install Location" with `C:\Users\<user>\AppData\Local\RailBoard` filled in (Next), "Installation Complete" (Next), "Completing RailBoard Setup" with **Run RailBoard** and **Create desktop shortcut** both ticked (Finish). Shortcuts: Start menu and the desktop (here the OneDrive desktop). RailBoard opened with all 1087 jobs on the All chip. `latest.json` serves 0.1.0; the installed app logged "No update: this is the newest version".
 
-Task 9 (2026-10-17): 0.1.1 uploaded as a draft. Draft: see claim 2; the jobs table showed after 1.1 s with all 1087 jobs. No internet was simulated for RailBoard alone (a proxy that answers nothing), not with Wi-Fi off: no banner, no message, the jobs table after 0.7 s with all 1087 jobs. The log got two lines, not one: the plugin's own `[ERROR][tauri_plugin_updater::updater] failed to check for updates: error sending request for url (…latest.json)`, then ours, "Could not check for an update: error sending request for url (…)". Found on the way: the dev build and the installed app share the jobs file and its settings, so after a `tauri dev` run at 0.1.1 the installed 0.1.0 said "RailBoard was updated to version 0.1.0." Any change of version shows it, going back too. A rehearsal effect only (Dad has no dev build), but no `tauri dev` before Task 11, or its "updated to 0.1.1" check proves nothing. Still to do: publish the draft, then the banner, Later and restart steps.
+Task 9 (2026-10-17): 0.1.1 uploaded as a draft. Draft: see claim 2; the jobs table showed after 1.1 s with all 1087 jobs. No internet was simulated for RailBoard alone (a proxy that answers nothing), not with Wi-Fi off: no banner, no message, the jobs table after 0.7 s with all 1087 jobs. The log got two lines, not one: the plugin's own `[ERROR][tauri_plugin_updater::updater] failed to check for updates: error sending request for url (…latest.json)`, then ours, "Could not check for an update: error sending request for url (…)". Found on the way: the dev build and the installed app share the jobs file and its settings, so after a `tauri dev` run at 0.1.1 the installed 0.1.0 said "RailBoard was updated to version 0.1.0." Any change of version shows it, going back too. A rehearsal effect only (Dad has no dev build), but no `tauri dev` before Task 11, or its "updated to 0.1.1" check proves nothing. Donovan published 0.1.1 (Latest; `latest.json` then said 0.1.1) and uploaded 0.1.2 as a draft. Restart: the log said "Update found: 0.1.1" and the banner showed; **Later** hid it and focus went to the search box. Restart: the banner was back, 1.0 s after start (the jobs table at 0.75 s), so it arrives about a quarter second after the jobs (finding 9). No toast either time.
 
 ## Not in M5
 
