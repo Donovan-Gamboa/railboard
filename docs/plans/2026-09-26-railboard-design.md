@@ -90,7 +90,7 @@ large, bold number in a pill of the level's colour, because dad asked for it big
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ [F&C logo] RailBoard           [+ Add Job] [✉ Email Report] [⚙] │
+│ [F&C logo] RailBoard [+ Add Job] [✉ Email Report] [Save PDF] [⚙]│
 │ [Open 23] [Late 6] [Very late 3] [Done] [All]                  🔍 │
 ├───────────────────────────────────────────────┬──────────────────┤
 │ Job #  Name   Phone  Address  Prod.  Days  ✓  │  Job J0042       │
@@ -143,6 +143,8 @@ The report shows the open jobs, with the late ones highlighted first. He sends i
 1. Builds the summary, e.g. "23 open jobs · 3 very late · 6 late", then lists the Very late and Late jobs, each worst first.
 2. Opens a new email in his Outlook app (`mailto:`), addressed to the boss, with subject `Job status – <date>` and the summary as the body.
 3. Saves the PDF to `Documents\RailBoard Reports\` and opens that folder with the file selected, so he drags it into the email. `mailto:` can't attach files, and new Outlook doesn't accept attachments from another app.
+
+**Save PDF** (Donovan, 2026-10-17) saves the same PDF to the same folder and opens it in his PDF program. No email opens: for when he only wants the PDF.
 
 The email body is capped (about 1,500 characters; mailto URLs have length limits). If the list is longer, it ends with "…see attached PDF for the full list."
 

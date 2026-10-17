@@ -3,7 +3,8 @@
   @if (!dbProblem()) {
     <div class="topbar-actions">
       <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
-      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting()" [disabled]="store.loadFailed()" (onClick)="emailReport()" />
+      <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting() === 'email'" [disabled]="store.loadFailed()" (onClick)="emailReport()" />
+      <p-button label="Save PDF" icon="pi pi-file-pdf" [outlined]="true" [loading]="reporting() === 'pdf'" [disabled]="store.loadFailed()" (onClick)="savePdf()" />
       <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
     </div>
   }
@@ -100,7 +101,7 @@
   @if (store.loadFailed() && store.jobs().length) {
     <div class="restored stale" role="alert">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-      <span>This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report and Import are off until then.</span>
+      <span>This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report, Save PDF and Import are off until then.</span>
     </div>
   }
   @if (settings.restoredFrom(); as date) {

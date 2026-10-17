@@ -20,7 +20,7 @@ import { formatDate } from './jobs/format';
 import { Job } from './jobs/job';
 import { DB_LOADER } from './jobs/jobs.repository';
 import { JobsStore } from './jobs/jobs.store';
-import { buildReport, reportFileName, reportMailto } from './report/report';
+import { Report, buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
@@ -30,6 +30,11 @@ import { UpdateStore } from './update/update.store';
 /** Local date and time for a file name: 20260930-214502. */
 function fileStamp(d: Date): string {
   return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+}
+
+/** A report for the log: counts only, never a name. */
+function counts(r: Report): string {
+  return `${r.open} open, ${r.veryLate.length} very late, ${r.late.length} late, ${r.dateUnread.length} date unread`;
 }
 
 @Component({
@@ -66,7 +71,7 @@ export class App implements OnInit {
   protected readonly filterLabel = FILTER_LABEL;
   protected readonly emptyText = computed(() => {
     if (this.store.jobs().length === 0) {
-      if (this.store.loadFailed()) return 'Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.';
+      if (this.store.loadFailed()) return 'Your jobs could not be loaded, so Email Report, Save PDF and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.';
       return this.store.loaded() ? 'No jobs yet. Click Add Job to add your first one.' : 'Loading your jobs…';
     }
     if (this.store.hiddenMatches()) return 'No jobs in this list match your search, but other lists do. Click Show all jobs above.';
@@ -374,16 +379,22 @@ export class App implements OnInit {
     afterNextRender(() => focusAfterDialog(() => button?.focus(), '.p-dialog-mask'), { injector: this.injector });
   }
 
-  protected readonly reporting = signal(false);
+  /** Which report is being made; one at a time. */
+  protected readonly reporting = signal<'email' | 'pdf' | null>(null);
+
+  /** Builds today's report and saves its PDF to Documents\RailBoard Reports. Gives the report and the file's full path. */
+  private async saveReport(): Promise<{ report: Report; path: string }> {
+    this.store.refreshToday(); // the window may have kept focus overnight
+    const report = buildReport(this.store.rows(), this.store.today());
+    return { report, path: await this.desktop.saveReport(reportFileName(new Date()), await this.reportPdf.render(reportDocument(report))) };
+  }
 
   /** Spec §6: the PDF first (no email without its attachment), then the email, then the folder with the PDF selected. */
   protected async emailReport(): Promise<void> {
     if (this.reporting() || this.store.loadFailed()) return; // a report from a list that did not load would be wrong
-    this.reporting.set(true);
+    this.reporting.set('email');
     try {
-      this.store.refreshToday(); // the window may have kept focus overnight
-      const report = buildReport(this.store.rows(), this.store.today());
-      const path = await this.desktop.saveReport(reportFileName(new Date()), await this.reportPdf.render(reportDocument(report)));
+      const { report, path } = await this.saveReport();
       try {
         await this.desktop.openUrl(reportMailto(this.settings.bossEmail(), report));
         await this.desktop.showInFolder(path);
@@ -395,7 +406,7 @@ export class App implements OnInit {
         });
         return;
       }
-      this.desktop.log('info', `report: ${report.open} open, ${report.veryLate.length} very late, ${report.late.length} late, ${report.dateUnread.length} date unread`);
+      this.desktop.log('info', `report: ${counts(report)}`);
       this.messages.add({
         severity: 'success',
         summary: 'Report ready',
@@ -406,7 +417,28 @@ export class App implements OnInit {
       // false: the error can carry the email link, which holds customer names.
       this.messages.add(errorToast('Could not make the report', e, false));
     } finally {
-      this.reporting.set(false);
+      this.reporting.set(null);
+    }
+  }
+
+  /** The same PDF as Email Report, opened in Dad's PDF program, with no email. */
+  protected async savePdf(): Promise<void> {
+    if (this.reporting() || this.store.loadFailed()) return; // as above
+    this.reporting.set('pdf');
+    try {
+      const { report, path } = await this.saveReport();
+      try {
+        await this.desktop.openFile(path);
+      } catch (e) {
+        this.messages.add({ ...errorToast('The PDF was saved, but it did not open', e), detail: `It is in Documents, in the RailBoard Reports folder. ${NEXT_STEP}` });
+        return;
+      }
+      this.desktop.log('info', `pdf: ${counts(report)}`);
+      this.messages.add({ severity: 'success', summary: 'PDF saved', detail: 'It is also in Documents, in the RailBoard Reports folder.' });
+    } catch (e) {
+      this.messages.add(errorToast('Could not make the PDF', e, false)); // false: as Email Report's
+    } finally {
+      this.reporting.set(null);
     }
   }
 

@@ -46,6 +46,7 @@ describe('App', () => {
       pathsExist: vi.fn(async (_paths: string[]): Promise<boolean[]> => []),
       saveReport: vi.fn(async (fileName: string, _pdf: Uint8Array) => `C:\\Users\\Dad\\Documents\\RailBoard Reports\\${fileName}`),
       showInFolder: vi.fn(async (_path: string) => {}),
+      openFile: vi.fn(async (_path: string) => {}),
       findUpdate: vi.fn(async (): Promise<AppUpdate | null> => null),
       appVersion: vi.fn(async () => '0.1.0'),
     };
@@ -140,7 +141,7 @@ describe('App', () => {
 
   it('does not call the table empty when the jobs could not be loaded', async () => {
     const { el } = await render(undefined, ({ repo }) => repo.list.mockRejectedValue('database is locked'));
-    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded, so Email Report and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.');
+    expect(el.querySelector('.empty')!.textContent).toContain('Your jobs could not be loaded, so Email Report, Save PDF and Import are off. Close RailBoard and open it again. If it happens again, call Donovan.');
     expect(el.querySelector('.empty')!.textContent).not.toContain('No jobs yet');
     expect(el.querySelector('.stale')).toBeNull(); // the table already says it
   });
@@ -153,7 +154,7 @@ describe('App', () => {
     const summaries = [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
     expect(summaries).toEqual([expect.stringMatching(/^Job J\d marked done$/)]);
     expect(el.querySelector('.stale')!.textContent).toContain(
-      'This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report and Import are off until then.',
+      'This list may be out of date: RailBoard could not read the jobs again after your last change. Close RailBoard and open it again. Email Report, Save PDF and Import are off until then.',
     );
     expect(el.querySelector('.stale')!.getAttribute('role')).toBe('alert');
   });
@@ -161,16 +162,18 @@ describe('App', () => {
   it.each([
     ['at the start', () => {}],
     ['after a change', (el: HTMLElement) => (el.querySelector('input.done-box') as HTMLInputElement).click()],
-  ])('turns Email Report off while the jobs failed to load %s', async (_when, act) => {
+  ])('turns Email Report and Save PDF off while the jobs failed to load %s', async (_when, act) => {
     const { fixture, el, repo, desktop } = await render(undefined, ({ repo }) => {
       if (_when === 'at the start') repo.list.mockRejectedValue('database is locked');
     });
     repo.list.mockRejectedValue('database is locked');
     act(el);
     await fixture.whenStable();
-    const button = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Email Report'))!;
-    expect(button.disabled).toBe(true);
-    button.click();
+    for (const label of ['Email Report', 'Save PDF']) {
+      const button = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes(label))!;
+      expect(button.disabled).toBe(true);
+      button.click();
+    }
     await fixture.whenStable();
     expect(desktop.saveReport).not.toHaveBeenCalled();
   });
@@ -1049,9 +1052,9 @@ describe('App', () => {
     const summaries = (el: HTMLElement) => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
     const SAVED_NOT_OPENED = 'The report was saved, but the email or its folder did not open';
 
-    it('sits between Add Job and Settings', async () => {
+    it('sits between Add Job and Save PDF', async () => {
       const { el } = await render();
-      expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Add Job', 'Email Report', 'Settings']);
+      expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Add Job', 'Email Report', 'Save PDF', 'Settings']);
     });
 
     it('saves the PDF, opens an email to the boss, shows the file, and says what to do next', async () => {
@@ -1139,6 +1142,59 @@ describe('App', () => {
     it('is not offered while the jobs cannot be opened', async () => {
       const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: null }));
       expect(el.querySelector('.topbar')!.textContent).not.toContain('Email Report');
+    });
+  });
+
+  describe('Save PDF', () => {
+    const clickSave = async (fixture: Mocks['fixture'], el: HTMLElement) => {
+      [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Save PDF'))!.click();
+      await fixture.whenStable();
+    };
+    const summaries = (el: HTMLElement) => [...el.querySelectorAll('.p-toast-summary')].map((s) => s.textContent!.trim());
+    const PATH = 'C:\\Users\\Dad\\Documents\\RailBoard Reports\\Job status 2026-09-30 0900.pdf';
+
+    it('saves the same PDF as Email Report and opens it, with no email and no folder', async () => {
+      const { fixture, el, desktop, pdf } = await render(undefined, ({ settingsRepo }) => settingsRepo.all.mockResolvedValue({ bossEmail: 'boss@example.com' }));
+      await clickSave(fixture, el);
+      expect(pdf.render).toHaveBeenCalledWith(expect.objectContaining({ pageOrientation: 'landscape' }));
+      expect(desktop.saveReport).toHaveBeenCalledWith('Job status 2026-09-30 0900.pdf', expect.any(Uint8Array));
+      expect(desktop.openFile).toHaveBeenCalledWith(PATH);
+      expect(desktop.openUrl).not.toHaveBeenCalled();
+      expect(desktop.showInFolder).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(summaries(el)).toEqual(['PDF saved']));
+      expect(el.querySelector('.p-toast-detail')!.textContent).toContain('It is also in Documents, in the RailBoard Reports folder.');
+      expect(desktop.log).toHaveBeenCalledWith('info', 'pdf: 2 open, 0 very late, 1 late, 0 date unread');
+    });
+
+    it('opens nothing when the PDF cannot be saved, and says so', async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) => desktop.saveReport.mockRejectedValue('Access is denied.'));
+      await clickSave(fixture, el);
+      expect(desktop.openFile).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(summaries(el)).toEqual(['Could not make the PDF']));
+    });
+
+    it('says the PDF is saved, and where, when it cannot be opened', async () => {
+      const { fixture, el, desktop } = await render(undefined, ({ desktop }) => desktop.openFile.mockRejectedValue('no program for .pdf'));
+      await clickSave(fixture, el);
+      await vi.waitFor(() => expect(summaries(el)).toEqual(['The PDF was saved, but it did not open']));
+      expect(el.querySelector('.p-toast-detail')!.textContent).toContain('It is in Documents, in the RailBoard Reports folder.');
+      expect(desktop.saveReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes one PDF when it and Email Report are clicked together', async () => {
+      const { fixture, el, desktop } = await render();
+      const buttons = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')];
+      const save = buttons.find((b) => b.textContent!.includes('Save PDF'))!;
+      save.click();
+      save.click();
+      buttons.find((b) => b.textContent!.includes('Email Report'))!.click();
+      await fixture.whenStable();
+      expect(desktop.saveReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not offered while the jobs cannot be opened', async () => {
+      const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: null }));
+      expect(el.querySelector('.topbar')!.textContent).not.toContain('Save PDF');
     });
   });
 
