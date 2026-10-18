@@ -9,6 +9,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Extra large text at the narrowest window: the buttons drop below the name rather than squeeze their labels. */
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   padding: 0.75rem 1.25rem;
   background: var(--rb-surface);
   border-bottom: 1px solid var(--rb-border);
@@ -72,7 +75,7 @@ p-toast.beside-panel { left: calc((100vw - 26rem) / 2) !important; width: min(30
 /* No :host: the question is attached to the body, outside this component. */
 ::ng-deep .p-confirmdialog .p-dialog-close-button { display: none; }
 
-.topbar-actions { display: flex; gap: 0.75rem; }
+.topbar-actions { display: flex; gap: 0.75rem; margin-left: auto; }
 
 /* Restored from a backup: a full-width line under the chips, in words, until dismissed. */
 .restored {

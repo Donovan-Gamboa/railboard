@@ -1,13 +1,15 @@
 <header class="topbar" [attr.inert]="floating() || update.state() === 'getting' ? '' : null">
   <h1 class="brand">RailBoard</h1>
-  @if (!dbProblem()) {
-    <div class="topbar-actions">
+  <div class="topbar-actions">
+    @if (!dbProblem()) {
       <p-button label="Add Job" icon="pi pi-plus" (onClick)="open(null)" />
       <p-button label="Email Report" icon="pi pi-envelope" [outlined]="true" [loading]="reporting() === 'email'" [disabled]="store.loadFailed()" (onClick)="emailReport()" />
       <p-button label="Save PDF" icon="pi pi-file-pdf" [outlined]="true" [loading]="reporting() === 'pdf'" [disabled]="store.loadFailed()" (onClick)="savePdf()" />
       <p-button #settingsButton label="Settings" icon="pi pi-cog" [outlined]="true" (onClick)="openSettings()" />
-    </div>
-  }
+    }
+    <!-- Kept on the can't-open screen too: that is when a report helps most. -->
+    <p-button label="Help" icon="pi pi-question-circle" [outlined]="true" (onClick)="openHelp()" />
+  </div>
 </header>
 
 @if (update.state() === 'ready' || update.state() === 'failed') {
@@ -155,3 +157,4 @@
 </p-toast>
 <p-confirmdialog (onHide)="questionClosed()" />
 <app-settings-dialog [(visible)]="settingsOpen" (closed)="onSettingsClosed()" />
+<app-help-dialog [(visible)]="helpOpen" (closed)="onHelpClosed()" />

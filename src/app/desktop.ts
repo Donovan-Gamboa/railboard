@@ -97,6 +97,11 @@ export class Desktop {
     return invoke<string>('save_report', { fileName, bytes: Array.from(pdf) });
   }
 
+  /** Writes the header and the app's logs to one text file on the Desktop and gives its full path. */
+  saveProblemReport(fileName: string, header: string): Promise<string> {
+    return invoke<string>('save_problem_report', { fileName, header });
+  }
+
   /** Asks GitHub whether a newer RailBoard is out. null = this is the newest. Rejects when it could not ask. */
   async findUpdate(): Promise<AppUpdate | null> {
     const update = await check({ timeout: 30_000 });
