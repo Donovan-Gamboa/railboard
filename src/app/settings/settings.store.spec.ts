@@ -9,7 +9,10 @@ describe('SettingsStore', () => {
     TestBed.configureTestingModule({ providers: [{ provide: SettingsRepository, useValue: repo }] });
     return { store: TestBed.inject(SettingsStore), repo };
   }
-  afterEach(() => document.documentElement.style.removeProperty('font-size'));
+  afterEach(() => {
+    document.documentElement.style.removeProperty('font-size');
+    localStorage.clear();
+  });
 
   it('applies the saved text size to the whole page on load', async () => {
     const { store } = setup({ textSize: 'extra-large', bossEmail: 'boss@example.com' });
@@ -17,6 +20,21 @@ describe('SettingsStore', () => {
     expect(store.textSize()).toBe('extra-large');
     expect(document.documentElement.style.fontSize).toBe('20px');
     expect(store.bossEmail()).toBe('boss@example.com');
+  });
+
+  it('shows the last size at the next start before the jobs file opens, and even when it never does', async () => {
+    await setup({ textSize: 'extra-large' }).store.load();
+    document.documentElement.style.removeProperty('font-size');
+    TestBed.resetTestingModule();
+    const { store } = setup(); // the next start: load() never runs when the jobs file cannot open
+    expect(store.textSize()).toBe('extra-large');
+    expect(document.documentElement.style.fontSize).toBe('20px');
+  });
+
+  it('starts at Normal when no size was shown before', () => {
+    const { store } = setup();
+    expect(store.textSize()).toBe('normal');
+    expect(document.documentElement.style.fontSize).toBe('');
   });
 
   it.each<Record<string, string>>([{}, { textSize: 'huge' }, { textSize: 'toString' }])('falls back to Normal for %j', async (saved) => {

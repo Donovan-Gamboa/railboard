@@ -412,6 +412,9 @@ try {
     await page.screenshot({ path: `${OUT}/m5-help-failed-${size}.png` });
 
     await open({ cantOpen: true }, 'main.problem');
+    // That screen never reads the settings: its size comes from the copy kept when the jobs last opened.
+    const rootPx = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    say(`${size}: the can't-open screen is at this text size (${rootPx})`, rootPx === (size === 'normal' ? '16px' : '20px'));
     await verdicts(`${size} @ 900, Help over the can't-open screen`, '.p-dialog', words);
     await page.screenshot({ path: `${OUT}/m5-help-cant-open-${size}.png` });
 

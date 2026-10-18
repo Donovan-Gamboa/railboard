@@ -82,6 +82,7 @@ describe('SettingsDialog', () => {
     vi.useRealTimers();
     document.querySelectorAll('.p-dialog-mask').forEach((n) => n.remove());
     document.documentElement.style.removeProperty('font-size');
+    localStorage.clear();
   });
 
   it('offers three labelled text sizes and applies one the moment it is picked', async () => {

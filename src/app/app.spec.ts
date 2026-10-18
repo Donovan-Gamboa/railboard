@@ -81,6 +81,7 @@ describe('App', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.documentElement.style.removeProperty('font-size');
+    localStorage.clear();
   });
 
   it('loads the saved text size at start-up', async () => {
