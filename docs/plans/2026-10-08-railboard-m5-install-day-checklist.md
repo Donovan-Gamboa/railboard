@@ -71,11 +71,11 @@ Write the answer after each line.
 ### Install
 
 - [ ] On Dad's laptop, in Edge, open `github.com/Donovan-Gamboa/railboard-releases/releases` and download the installer. (This is the real road, and it shows you every warning he would ever see. The USB stick is the fallback.)
-- [ ] Edge may say the file "isn't commonly downloaded": ⋯ → Keep → Keep anyway.
-- [ ] Run it. "Windows protected your PC": More info → Run anyway.
-  (After the rehearsal, the exact prompts from your own machine are listed here: ______)
+- [ ] Edge may say the file "isn't commonly downloaded": ⋯ → Keep → Keep anyway. (At the rehearsal neither Edge nor Chrome said anything.)
+- [ ] Run it. A blue box: "Windows protected your PC. Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk." Press **More info**: it adds "App: RailBoard_x.y.z_x64-setup.exe Publisher: Unknown publisher" and a **Run anyway** button. Press it. No antivirus prompt came at the rehearsal.
+- [ ] The installer's pages, in order: "Welcome to RailBoard Setup" (Next), "Choose Install Location" with `C:\Users\<his user>\AppData\Local\RailBoard` filled in (Next), "Installation Complete" (Next), "Completing RailBoard Setup" (Finish).
 - [ ] It must **not** ask for an admin password. If it does, stop and tell me.
-- [ ] Tick "Create desktop shortcut". Finish, let it start RailBoard.
+- [ ] On the last page **Run RailBoard** and **Create desktop shortcut** are already ticked: leave them. Finish, let it start RailBoard.
 - [ ] RailBoard opens with "No jobs yet. Click Add Job to add your first one."
 
 ### Dad's jobs
@@ -126,6 +126,7 @@ Write the answer after each line.
 - [ ] Close RailBoard, open it again. The banner: "A new version of RailBoard is ready."
 - [ ] He presses **Later**. The banner goes. Close, open: it is back.
 - [ ] He presses **Install now**. Write down everything that appears, word for word, and how long it takes: ______
+  (At the rehearsal: "Getting the new version…" with the percent, then RailBoard closed, the small "RailBoard Setup" window ("Please wait while RailBoard is being installed.") for about 2 s, no Windows prompt at all, and RailBoard back by itself after about 11 s.)
 - [ ] RailBoard is open again by itself: yes / no
 - [ ] The message "RailBoard was updated to version x.y.z."
 - [ ] The "All" number is the same.

@@ -39,7 +39,7 @@ UI/UX quality is the top priority: big clear labels, visible buttons, nothing hi
 | UI framework | Angular, standalone components + signals |
 | UI components | Optimus UI `@openng/optimus-ui` (table with sort, reorder and show/hide columns; date picker; dialogs; side drawer) |
 | Database | `@tauri-apps/plugin-sql` (SQLite) |
-| Updates | `@tauri-apps/plugin-updater`. `plugin-process` (relaunch) only if the M5 rehearsal shows the installer does not reopen RailBoard by itself |
+| Updates | `@tauri-apps/plugin-updater`. `plugin-process` (relaunch) not needed: the M5 rehearsal showed the installer reopens RailBoard by itself |
 | Logs | `@tauri-apps/plugin-log` |
 | File picker, folders, mailto | `plugin-dialog`, `plugin-fs`, `plugin-opener` |
 | PDF | pdfmake (declarative tables, runs in the UI) |

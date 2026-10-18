@@ -49,7 +49,7 @@ A, B and C must be done before Friday. If D is not ready, Dad gets it as the Sun
 | 8 | Installer settings? | Tauri's defaults: installed for the current Windows user (no admin password, at install or at an update) and the small WebView2 downloader (Windows 11 already has WebView2). | Installed `config.schema.json`; Dad has Windows 11 (Donovan) |
 | 9 | What does an update look like? | A banner at the top, never a pop-up: "**A new version of RailBoard is ready.** Installing takes about a minute. RailBoard closes and opens again by itself. Your jobs stay as they are." with **Install now** and **Later**. No internet, or nothing new: nothing on screen, one line in the log. Later hides it until the next start. | fortify: a background check must not interrupt. articulate: a button names what it does; say what will happen before it happens |
 | 10 | What if he has unsaved changes and presses Install now? | The same "Unsaved changes" question the job panel already asks, first. | fortify: never lose work |
-| 11 | What does he see while it downloads, and when it fails? | The whole window shows "Getting the new version…" with a bar and the percent in words. If it fails the window comes back and the banner reads "The new version could not be downloaded. Nothing was changed. Press Install now to try again, or leave it for another day." The words sit in the banner, beside the button they name, not in a separate message. A download that hangs gives up after 5 minutes. | fortify: a wait says it is working and never lasts forever. articulate: what happened, what it means, a next step that is on screen |
+| 11 | What does he see while it downloads, and when it fails? | The whole window shows "Getting the new version…" with a bar and the percent in words. If it fails the window comes back and the banner reads "The new version could not be installed. Your jobs stay as they are. Check that the laptop is online, then press Install now. If it keeps happening, press Later and call Donovan." The words sit in the banner, beside the button they name, not in a separate message. A download that hangs gives up after 5 minutes. | fortify: a wait says it is working and never lasts forever. articulate: what happened, what it means, a next step that is on screen |
 | 12 | And after it worked? | Once, at the first start of the new version: "RailBoard was updated to version 0.1.1." Not on a first install. | fortify: success says what happened |
 | 13 | The jobs file cannot be opened. Is the update still offered? | Yes. The check starts before the jobs file is looked at and the banner is drawn on the "can't open your jobs" screen too: the update may be the fix. | fortify |
 | 14 | Is there a "Check for updates" button? | No. The check runs at every start; "close RailBoard and open it again" is the instruction over the phone. Add one if Dad turns out to leave RailBoard open for days (asked on Saturday). | YAGNI |
@@ -572,7 +572,7 @@ Every start now also saves `lastVersion` once through `settingsRepo.set`. If an 
       await press(fixture, el, 'Install now');
       const banner = el.querySelector('[data-update]')!;
       expect(banner.getAttribute('role')).toBe('alert');
-      expect(banner.textContent).toContain('The new version could not be downloaded. Nothing was changed. Press Install now to try again, or leave it for another day.');
+      expect(banner.textContent).toContain('The new version could not be installed. Your jobs stay as they are. Check that the laptop is online, then press Install now. If it keeps happening, press Later and call Donovan.');
       expect(el.querySelector('[data-update-wait]')).toBeNull();
       expect(el.querySelector('.topbar')!.hasAttribute('inert')).toBe(false);
       expect(document.activeElement).toBe(button(el, 'Install now'));
@@ -620,7 +620,7 @@ In `start()`, after the three start reads: `newVersionSinceLastRun()` in a try/c
     @if (update.state() === 'ready') {
       <span><strong>A new version of RailBoard is ready.</strong> Installing takes about a minute. RailBoard closes and opens again by itself. Your jobs stay as they are.</span>
     } @else {
-      <span><strong>The new version could not be downloaded.</strong> Nothing was changed. Press Install now to try again, or leave it for another day.</span>
+      <span><strong>The new version could not be installed.</strong> Your jobs stay as they are. Check that the laptop is online, then press Install now. If it keeps happening, press Later and call Donovan.</span>
     }
     <p-button #installButton label="Install now" icon="pi pi-download" size="small" (onClick)="installUpdate()" />
     <p-button label="Later" icon="pi pi-clock" size="small" [outlined]="true" (onClick)="update.later()" />
@@ -785,7 +785,7 @@ Results are written into this file under "Rehearsal results" as each task ends.
 
 ### Task 10: A download that fails changes nothing
 
-- [x] Banner showing, then Wi-Fi off, press **Install now**: the wait screen, then the window back with the "could not be downloaded" words, Install now focused. Jobs untouched. Wi-Fi on.
+- [x] Banner showing, then Wi-Fi off, press **Install now**: the wait screen, then the window back with the "could not be installed" words, Install now focused. Jobs untouched. Wi-Fi on.
 - [x] **A release that was tampered with is refused.** Download `latest.json` from the 0.1.1 release, change one character in the middle of `signature`, upload it over the real one (`gh release upload v0.1.1 latest.json -R Donovan-Gamboa/railboard-releases --clobber`, after a yes). Restart, Install now: the same failure words, and RailBoard is still 0.1.0 (Windows Settings → Apps → Installed apps shows 0.1.0). Then upload the good `latest.json` back the same way.
 
 **Check you can run:** both failures end at the banner with RailBoard still 0.1.0 and the same job count; the log has "Could not get the update" twice.
@@ -801,11 +801,11 @@ Results are written into this file under "Rehearsal results" as each task ends.
 
 ### Task 12: Write down what was learned
 
-- [ ] Fill "Rehearsal results" below: each of the three claims as proven or not, every Windows prompt word for word, how long the update took.
-- [ ] Correct the spec where a result differs (§2 Libraries, the Updates row: the `plugin-process` part becomes "not needed" or "needed").
-- [ ] Copy the prompts into the checklist's Part 3 so Saturday holds no surprise.
-- [ ] Anything that failed: listed with a proposed fix; you pick; each fix has a failing test first.
-- [ ] Commit `docs: what the update rehearsal showed`.
+- [x] Fill "Rehearsal results" below: each of the three claims as proven or not, every Windows prompt word for word, how long the update took.
+- [x] Correct the spec where a result differs (§2 Libraries, the Updates row: the `plugin-process` part becomes "not needed" or "needed").
+- [x] Copy the prompts into the checklist's Part 3 so Saturday holds no surprise.
+- [x] Anything that failed: listed with a proposed fix; you pick; each fix has a failing test first.
+- [x] Commit `docs: what the update rehearsal showed`.
 
 **Check you can run:** the "Rehearsal results" section has no empty line; the gate passes.
 
@@ -1022,9 +1022,18 @@ Task 10 (2026-10-17): Wi-Fi off was again simulated for RailBoard alone: its int
 
 Task 11 (2026-10-17), steps 1 to 3, with a watcher noting every new process and window title and a screenshot a second (the screenshots stay in the scratchpad). The unsaved question: a job open with one letter added to its name, Install now gave "Unsaved changes. You changed this job but did not save. Discard your changes?", with **Keep editing** focused and **Discard changes**. Keep editing: no wait screen, the banner unchanged, the job still open with the letter, focus back on Install now (the button that asked). The letter was taken off again and the job saved, so it ends as it was. Install now: the old RailBoard closed at 7.9 s; the installer `RailBoard-0.1.1-installer` was the only new window ("RailBoard Setup", see the prompts row), for about 2 s; a new RailBoard started by itself at 10.1 s. In it: "RailBoard was updated to version 0.1.1.", all 1087 jobs (the Task 8 count), no banner, and the log line "No update: this is the newest version". Settings → Apps (its registry entry) says 0.1.1. `Documents\RailBoard Backups` still holds the same 28 files, with today's launch backup written again; no before-update copy, as none was due (0.1.1 adds no migration). The percent was not caught this time (the probe read the wrong element), but the same 0.1.1 download in Task 10 went from 0% to 100% in about 2 s. The banner says "Installing takes about a minute": on this machine it took 11 s. Step 3 was not needed.
 
-Task 11, step 4 (2026-10-17). The permission check refused to let Claude make the throwaway key, so Donovan ran the key, the scratch config and the build himself. The build went to its own target folder, `private\throwaway-target`, so the real 0.1.2 files in `src-tauri\target\release\bundle\nsis` were not overwritten (8 min, a build from nothing). With RailBoard closed, its installer ran over 0.1.1 in passive mode (`/P`, no clicks; the same files as clicking through) and took 4 s. Settings → Apps: 0.1.2. Opened: all 1087 jobs, no banner (0.1.2 is newer than the 0.1.1 that `latest.json` offers), "No update: this is the newest version". The "updated to 0.1.2" message was not caught (the probe reads after its 35 s wait for a banner). The real 0.1.1 installer (byte for byte the published one) then ran over it the same way in 5 s: Settings → Apps 0.1.1, all 1087 jobs, no banner. The backups folder still holds 28 files. Donovan deleted the throwaway key, its .pub, the scratch config and `private	hrowaway-target`.
+Task 11, step 4 (2026-10-17). The permission check refused to let Claude make the throwaway key, so Donovan ran the key, the scratch config and the build himself. The build went to its own target folder, `private\throwaway-target`, so the real 0.1.2 files in `src-tauri\target\release\bundle\nsis` were not overwritten (8 min, a build from nothing). With RailBoard closed, its installer ran over 0.1.1 in passive mode (`/P`, no clicks; the same files as clicking through) and took 4 s. Settings → Apps: 0.1.2. Opened: all 1087 jobs, no banner (0.1.2 is newer than the 0.1.1 that `latest.json` offers), "No update: this is the newest version". The "updated to 0.1.2" message was not caught (the probe reads after its 35 s wait for a banner). The real 0.1.1 installer (byte for byte the published one) then ran over it the same way in 5 s: Settings → Apps 0.1.1, all 1087 jobs, no banner. The backups folder still holds 28 files. Donovan deleted the throwaway key, its .pub, the scratch config and `private\throwaway-target`.
 
-Found on the way: the Windows version label inside `app.exe` (Properties → Details, FileVersion and ProductVersion) says 0.1.0 in the published 0.1.1 and in the 0.1.2 draft. The throwaway build, made from nothing, says 0.1.2. tauri-build 2.7.0 writes that label from the config version (`lib.rs` 827-830), but its build script runs again only when `tauri.conf.json` changes (`lib.rs` 680). Our version is in `package.json`, so a build that reuses `target` keeps the old label. What RailBoard itself reports is right (the "updated to version 0.1.1." message, the update check, and the version in Settings → Apps, which comes from the installer). Only the label in the file's Properties is wrong. For Task 12.
+Found on the way: the Windows version label inside `app.exe` (Properties → Details, FileVersion and ProductVersion) says 0.1.0 in the published 0.1.1 and in the 0.1.2 draft. The throwaway build, made from nothing, says 0.1.2. tauri-build 2.7.0 writes that label from the config version (`lib.rs` 827-830), but its build script runs again only when `tauri.conf.json` changes (`lib.rs` 680). Our version is in `package.json`, so a build that reuses `target` keeps the old label. What RailBoard itself reports is right (the "updated to version 0.1.1." message, the update check, and the version in Settings → Apps, which comes from the installer). Only the label in the file's Properties is wrong. Fixed in Task 12, see below.
+
+Task 12 (2026-10-18): what failed, and what was done about it.
+
+| What failed | Fix | Status |
+|---|---|---|
+| The version label inside `app.exe` stays at 0.1.0 (Task 11) | Donovan picked a: `scripts/release.mjs` touches `src-tauri/tauri.conf.json` just before `tauri build`, so tauri-build writes the label every time. The failing check was the built file itself, not a unit test: before the fix `app.exe` said 0.1.0 with `package.json` at 0.1.2. After it, `npm run release -- --no-upload` (513 / 39) built an `app.exe` that says FileVersion and ProductVersion 0.1.2. | Fixed (145b800). The published 0.1.1 keeps its 0.1.0 label (only Properties shows it). The 0.1.2 draft on GitHub still holds the old build, and the local 0.1.2 files are now the new one: the draft wants the new files uploaded, after a yes. |
+| The plan's failure words ("could not be downloaded. Nothing was changed. …") are not the ones on screen | The plan now quotes the shipped words, "The new version could not be installed. Your jobs stay as they are. …" (decision 11, Task 5's test and template, Task 10). | Fixed in the plan; the app was right. |
+
+Seen, and left as they are: the banner's "Installing takes about a minute" against 11 s here (a slower laptop takes longer; saying less would be the surprise); "Check that the laptop is online" is the wrong hint for a refused signature, but "call Donovan" covers it; the dev build and the installed app share one settings file (a rehearsal effect, Dad has no dev build).
 
 ## Not in M5
 
