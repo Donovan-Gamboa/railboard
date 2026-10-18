@@ -22,6 +22,7 @@ import { DB_LOADER } from './jobs/jobs.repository';
 import { JobsStore } from './jobs/jobs.store';
 import { Report, buildReport, reportFileName, reportMailto } from './report/report';
 import { ReportPdf, reportDocument } from './report/report-pdf';
+import { HelpDialog } from './help/help-dialog';
 import { SettingsDialog } from './settings/settings-dialog';
 import { SettingsStore } from './settings/settings.store';
 import { NEXT_STEP, REOPEN, errorToast, excelCopyToast } from './toasts';
@@ -39,7 +40,7 @@ function counts(r: Report): string {
 
 @Component({
   selector: 'app-root',
-  imports: [BusyFocus, ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog],
+  imports: [BusyFocus, ButtonModule, ConfirmDialogModule, IconFieldModule, InputIconModule, InputTextModule, ToastModule, JobTable, JobPanel, SettingsDialog, HelpDialog],
   providers: [ConfirmationService, MessageService],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -374,8 +375,23 @@ export class App implements OnInit {
   }
 
   protected onSettingsClosed(): void {
-    const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.topbar button')].at(-1);
-    // Settings itself is the one leaving, with any question that was over it.
+    this.focusTopbarButton('Settings');
+  }
+
+  protected readonly helpOpen = signal(false);
+
+  /** Help changes no jobs, so a half-edited form can stay open under it. */
+  protected openHelp(): void {
+    this.helpOpen.set(true);
+  }
+
+  protected onHelpClosed(): void {
+    this.focusTopbarButton('Help');
+  }
+
+  private focusTopbarButton(label: string): void {
+    const button = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.topbar button')].find((b) => b.textContent?.includes(label));
+    // The dialog itself is the one leaving, with any question that was over it.
     afterNextRender(() => focusAfterDialog(() => button?.focus(), '.p-dialog-mask'), { injector: this.injector });
   }
 

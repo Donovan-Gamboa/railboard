@@ -1,0 +1,6 @@
+section + section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rb-border); }
+h3 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+p { margin: 0 0 0.75rem; }
+.outcome { margin: 0.75rem 0 0; }
+.outcome .pi { margin-right: 0.35rem; }
+.failed { color: var(--rb-error); font-weight: 600; }

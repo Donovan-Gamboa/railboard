@@ -81,6 +81,7 @@ describe('App', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.documentElement.style.removeProperty('font-size');
+    localStorage.clear();
   });
 
   it('loads the saved text size at start-up', async () => {
@@ -723,6 +724,24 @@ describe('App', () => {
     expect(document.activeElement).toBe(settings);
   });
 
+  it('opens Help from the top bar and puts focus back on the button afterwards', async () => {
+    const { fixture, el } = await render();
+    const help = [...el.querySelectorAll<HTMLButtonElement>('.topbar button')].find((b) => b.textContent!.includes('Help'))!;
+    help.click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('.p-dialog')!.textContent).toContain('Report a problem'));
+    (document.querySelector('.p-dialog-close-button') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.p-dialog-mask')).toBeNull(), { timeout: 2000 });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(help);
+  });
+
+  it("keeps Help in the top bar on the can't-open screen, where the other buttons are gone", async () => {
+    const { el } = await render(undefined, ({ desktop }) => desktop.databaseStatus.mockResolvedValue({ state: 'damaged', latestBackup: '2026-09-28' }));
+    expect(el.querySelector('#problem-title')).not.toBeNull();
+    expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Help']);
+  });
+
   it('asks about unsaved changes before Settings replaces the job panel', async () => {
     const { fixture, el } = await render();
     (el.querySelector('tr.job-row') as HTMLElement).click();
@@ -930,7 +949,7 @@ describe('App', () => {
       expect(text(el)).toContain('The jobs file on this laptop is damaged.');
       expect(text(el)).toContain('Your latest backup is from 09/28/2026. Restoring it brings back everything up to that day. Anything entered after it needs to be entered again.');
       expect(restoreButton(el)!.textContent).toContain('Restore the backup from 09/28/2026');
-      expect(el.querySelector('.topbar button')).toBeNull();
+      expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Help']); // decision 19
       expect(el.querySelector('app-job-table')).toBeNull();
       // Nothing may open the database: that would create an empty one, or lock the damaged one.
       expect(repo.list).not.toHaveBeenCalled();
@@ -1054,7 +1073,7 @@ describe('App', () => {
 
     it('sits between Add Job and Save PDF', async () => {
       const { el } = await render();
-      expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Add Job', 'Email Report', 'Save PDF', 'Settings']);
+      expect([...el.querySelectorAll('.topbar button')].map((b) => b.textContent!.trim())).toEqual(['Add Job', 'Email Report', 'Save PDF', 'Settings', 'Help']);
     });
 
     it('saves the PDF, opens an email to the boss, shows the file, and says what to do next', async () => {

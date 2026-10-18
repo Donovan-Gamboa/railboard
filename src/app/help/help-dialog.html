@@ -1,0 +1,28 @@
+<p-dialog header="Help" [(visible)]="visible" [modal]="true" [draggable]="false" [closeButtonProps]="{ label: 'Close', text: true, severity: 'secondary' }" [style]="{ width: 'min(44rem, calc(100vw - 2rem))' }" (onHide)="closed.emit()">
+  <section aria-labelledby="report-title">
+    <h3 id="report-title">Report a problem</h3>
+    <p>If RailBoard does something wrong, send Donovan a report. It holds what RailBoard was doing, not your jobs or your customers.</p>
+    <p-button label="Report a problem" icon="pi pi-send" [loading]="reporting()" (onClick)="report()" />
+    <!-- Always on the page, only its words change: a screen reader reads out a region that changes, not one that appears. -->
+    <p data-report-message class="outcome" [class.failed]="outcome() === 'not-saved' || outcome() === 'no-email'" role="status">
+      @switch (outcome()) {
+        @case ('worked') {
+          <i class="pi pi-check-circle" aria-hidden="true"></i>
+          A report file is on your Desktop, and an email to Donovan is open. Drag the selected file into the email, write what happened, then press Send.
+        }
+        @case ('not-saved') {
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          The report could not be saved. Your jobs stay as they are. Call Donovan.
+        }
+        @case ('no-email') {
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          A report file is on your Desktop, but the email could not be opened. Call Donovan to ask where to send it.
+        }
+      }
+    </p>
+  </section>
+  <section aria-labelledby="about-title">
+    <h3 id="about-title">About</h3>
+    <p>RailBoard version {{ version() }}</p>
+  </section>
+</p-dialog>

@@ -57,6 +57,17 @@ describe('Desktop', () => {
     expect(asked).toEqual([['database_status', {}], ['restore_latest_backup', { stamp: '20260930-214502' }]]);
   });
 
+  it('asks for a problem report by file name and header, and returns where it went', async () => {
+    const asked: unknown[] = [];
+    mockIPC((cmd, args) => {
+      if (cmd !== 'save_problem_report') return null;
+      asked.push(args);
+      return 'C:\\Users\\x\\Desktop\\RailBoard problem report 2026-10-17.txt';
+    });
+    await expect(new Desktop().saveProblemReport('RailBoard problem report 2026-10-17.txt', 'RailBoard 0.1.2')).resolves.toContain('Desktop');
+    expect(asked).toEqual([{ fileName: 'RailBoard problem report 2026-10-17.txt', header: 'RailBoard 0.1.2' }]);
+  });
+
   it('picks, opens, shows and checks files through Tauri', async () => {
     const calls: [string, string][] = [];
     mockIPC((cmd, args) => {

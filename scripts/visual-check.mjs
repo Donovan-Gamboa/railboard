@@ -83,6 +83,9 @@ await page.addInitScript(() => {
     const command = decodeURIComponent(String(url).split('ipc.localhost/')[1] ?? '');
     if (command === 'plugin:updater|check') return answer({ rid: 1, currentVersion: '0.1.0', version: '9.9.9', rawJson: {} });
     if (command === 'database_status' && fake.cantOpen) return answer({ state: 'damaged', latestBackup: null });
+    // Report a problem: no file written, no email or Explorer opened.
+    if (command === 'save_problem_report' && fake.report) return fake.report === 'fail' ? answer('access denied', 'error') : answer('C:\\Users\\Dad\\Desktop\\report.txt');
+    if ((command === 'plugin:opener|open_url' || command === 'plugin:opener|reveal_item_in_dir') && fake.report) return answer(null);
     if (command === 'plugin:updater|download_and_install') {
       if (fake.fail) return answer('timed out', 'error');
       // 40 of 100 bytes, then nothing more: the wait stays up.
@@ -236,6 +239,7 @@ try {
     await page.screenshot({ path: `${OUT}/m4-many-columns-${size}.png` });
     await sql("DELETE FROM settings WHERE key = 'columns'");
     await updateViews(size);
+    await helpViews(size);
   }
   await restoreSettings();
   await page.reload();
@@ -359,6 +363,65 @@ try {
     say(`${size}: the cursor is on the can't-open heading after Later`, (await later()) === 'problem-title');
 
     await fake(null, 'tr.job-row');
+  }
+  // M5: the Help button at the narrowest window, the page, its two messages, and the page over the can't-open screen.
+  async function helpViews(size) {
+    const open = async (answers, shows) => {
+      await page.evaluate((a) => (a ? sessionStorage.setItem('rbFake', JSON.stringify(a)) : sessionStorage.removeItem('rbFake')), answers);
+      await page.reload();
+      await page.waitForSelector(shows);
+      await page.click('.topbar button:has-text("Help")');
+      await page.waitForSelector('.p-dialog');
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(400); // the dialog fades in
+    };
+    const words = '.p-dialog h3, .p-dialog p, .p-dialog-title';
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.evaluate(() => sessionStorage.removeItem('rbFake'));
+    await page.reload();
+    await page.waitForSelector('tr.job-row');
+    await verdicts(`${size} @ 900, the top bar with Help`, '.topbar', '.topbar .brand');
+    // Help made the buttons crowd the name at Extra large: each label must stay on one line, apart from the name.
+    const bar = await page.evaluate(() => {
+      const brand = document.querySelector('.brand').getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.topbar button')].map((b) => b.getBoundingClientRect());
+      const sameRow = buttons[0].top < brand.bottom && buttons[0].bottom > brand.top;
+      return { apart: !sameRow || buttons[0].left - brand.right >= 12, oneLine: buttons.every((b) => b.height === buttons[0].height) };
+    });
+    say(`${size} @ 900: the top bar's labels stay on one line, apart from the name`, bar.apart && bar.oneLine);
+    await page.screenshot({ path: `${OUT}/m5-help-topbar-${size}.png`, clip: { x: 0, y: 0, width: 900, height: 80 } });
+    say(`${size}: focus ring on Help`, await ring('.topbar-actions p-button:last-child button', 'Help'));
+
+    await open({ report: 'ok' }, 'tr.job-row');
+    await verdicts(`${size} @ 900, the Help page`, '.p-dialog', words);
+    say(`${size}: focus ring on Report a problem`, await ring('.p-dialog section:first-of-type button', 'Report a problem'));
+    await page.screenshot({ path: `${OUT}/m5-help-${size}.png` });
+    await page.click('.p-dialog button:has-text("Report a problem")');
+    // The message area is always there; wait for its words.
+    await page.waitForSelector('[data-report-message]:has-text("an email to Donovan is open")');
+    await verdicts(`${size} @ 900, the report worked`, '.p-dialog', words);
+    await page.screenshot({ path: `${OUT}/m5-help-worked-${size}.png` });
+    await page.click('.p-dialog-close-button');
+    await page.waitForSelector('.p-dialog', { state: 'detached' });
+    await page.waitForTimeout(200);
+    say(`${size}: the cursor is on Help after closing`, await page.evaluate(() => document.activeElement?.textContent.trim() === 'Help'));
+
+    await open({ report: 'fail' }, 'tr.job-row');
+    await page.click('.p-dialog button:has-text("Report a problem")');
+    await page.waitForSelector('[data-report-message]:has-text("could not be saved")');
+    await verdicts(`${size} @ 900, the report failed`, '.p-dialog', words);
+    await page.screenshot({ path: `${OUT}/m5-help-failed-${size}.png` });
+
+    await open({ cantOpen: true }, 'main.problem');
+    // That screen never reads the settings: its size comes from the copy kept when the jobs last opened.
+    const rootPx = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    say(`${size}: the can't-open screen is at this text size (${rootPx})`, rootPx === (size === 'normal' ? '16px' : '20px'));
+    await verdicts(`${size} @ 900, Help over the can't-open screen`, '.p-dialog', words);
+    await page.screenshot({ path: `${OUT}/m5-help-cant-open-${size}.png` });
+
+    await page.evaluate(() => sessionStorage.removeItem('rbFake'));
+    await page.reload();
+    await page.waitForSelector('tr.job-row');
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForSelector('tr.job-row');

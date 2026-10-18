@@ -60,6 +60,7 @@ A, B and C must be done before Friday. If D is not ready, Dad gets it as the Sun
 | 19 | Where do About and Report a problem live? | On the Help page only, not also in Settings. The Help button ships before the visit with these two; the how-to sections join the same page later. Help stays visible on the "can't open your jobs" screen. | One home for each thing; fortify: help must be reachable when things are broken. Spec §5 amended |
 | 20 | Branding. | Nothing is designed until Donovan has the F&C material in hand (asked for on Saturday). Then a proposal with screenshots, his OK, then code. Until then RailBoard keeps its current icon. | Donovan: "ask me what exists before designing anything" |
 | 21 | Going back to an older version. | Not supported after an update that changed the database. A bad release is fixed by the next release; the `-before-update` backup is the way back for the data. A copy of the installer stays in Dad's Documents for the case where the updater itself is broken. | Spec §7; fortify: one fallback that needs no code |
+| 22 | The Help page's words (Task 14) | Button and title **Help**. Section "Report a problem": "If RailBoard does something wrong, send Donovan a report. It holds what RailBoard was doing, not your jobs or your customers." Button **Report a problem**. Then, on the page under the button until Help is closed: worked, "A report file is on your Desktop, and an email to Donovan is open. Drag the selected file into the email, write what happened, then press Send."; not saved, "The report could not be saved. Your jobs stay as they are. Call Donovan."; saved but no email, "A report file is on your Desktop, but the email could not be opened. Call Donovan to ask where to send it." If only File Explorer fails to open, the first message still shows (the file is on the Desktop, as it says) and the error goes to the log. The email: subject "RailBoard problem", body `Drag the file "<name>" from your Desktop into this email.`, a blank line, "What happened:". Section "About": "RailBoard version 0.1.2" ("version unknown" if it cannot be read). | articulate: say what happened, then the next step, beside the button it is about; the same words as Email Report for the same act ("Drag the selected …, then press Send"); where something failed, "Your jobs stay as they are", as the update banner says it |
 
 ## What I need from you
 
@@ -823,8 +824,8 @@ Branch `feat/m5-help` from main.
 
 **Produces:** command `save_problem_report(file_name: String, header: String) -> Result<String, String>` (the file's full path).
 
-- [ ] **Step 1:** Look in `%LOCALAPPDATA%\com.donovangamboa.railboard\logs` and confirm every log file, rotated ones too, ends in `.log`. If not, the filter below uses what is really there.
-- [ ] **Step 2: Failing tests** in the tests module (`tmp(name)` = a fresh folder under `std::env::temp_dir()`, made the way `reports_dir` is):
+- [x] **Step 1:** Look in `%LOCALAPPDATA%\com.donovangamboa.railboard\logs` and confirm every log file, rotated ones too, ends in `.log`. If not, the filter below uses what is really there.
+- [x] **Step 2: Failing tests** in the tests module (`tmp(name)` = a fresh folder under `std::env::temp_dir()`, made the way `reports_dir` is):
 
 ```rust
   #[test]
@@ -857,7 +858,7 @@ Branch `feat/m5-help` from main.
   }
 ```
 
-- [ ] **Step 3: Code:**
+- [x] **Step 3: Code:**
 
 ```rust
 fn is_problem_report_name(name: &str) -> bool {
@@ -892,7 +893,7 @@ async fn save_problem_report(app: tauri::AppHandle, file_name: String, header: S
 ```
 
 Add `save_problem_report` to `generate_handler!`. Confirm `app_log_dir` and `desktop_dir` against the installed tauri 2.12 `path` module before writing.
-- [ ] **Step 4:** `cargo test`, gate, commit `feat: a problem report file with the versions and the logs`.
+- [x] **Step 4:** `cargo test`, gate, commit `feat: a problem report file with the versions and the logs`.
 
 **Check you can run:** `cd src-tauri && cargo test problem` shows 3 passing.
 
@@ -902,7 +903,7 @@ Add `save_problem_report` to `generate_handler!`. Confirm `app_log_dir` and `des
 
 **Produces:** `Desktop.saveProblemReport(fileName: string, header: string): Promise<string>`; `problemReportName(today: string): string`; `problemReportHeader(version: string, userAgent: string, now: Date): string`; `problemReportMailto(address: string, fileName: string): string`; `<app-help-dialog [(visible)]>`.
 
-- [ ] **Step 1: The words go through the articulate skill first**, and its principle is added to the Decisions table before any code. The draft it starts from:
+- [x] **Step 1: The words go through the articulate skill first**, and its principle is added to the Decisions table before any code. The draft it starts from:
   - Button in the top bar, after Settings, outside the `@if (!dbProblem())`: **Help**, icon `pi pi-question-circle`.
   - Page title "Help"; the same labelled "✕ Close" as Settings.
   - Section "Report a problem": "If RailBoard does something wrong, send Donovan a report. It holds what RailBoard was doing, not your jobs or your customers." Button **Report a problem**.
@@ -910,10 +911,10 @@ Add `save_problem_report` to `generate_handler!`. Confirm `app_log_dir` and `des
   - When the file cannot be written: "The report could not be saved. Call Donovan." (nothing else on screen can help).
   - When the file is saved but no email program opens: "A report file is on your Desktop, but the email could not be opened. Call Donovan and he will tell you where to send it."
   - Section "About": "RailBoard version 0.1.2".
-- [ ] **Step 2: Failing tests.** `problem-report.spec.ts`: the name is `RailBoard problem report 2026-10-17.txt` for the **local** date (use `todayIso`, never `toISOString`); the header has the version, the user agent and a local date and time on three lines; the mailto holds the address, the subject "RailBoard problem" and the file's name in the body, encoded. `help-dialog.spec.ts`: shows the version from `Desktop.appVersion()`; Report a problem calls `saveProblemReport`, then `openUrl` with the mailto, then `showInFolder` with the path, in that order; each of the three messages above for its case; the button is busy while it works and a second press does nothing. `app.spec.ts`: Help is in the top bar; it is still there when `databaseStatus` answers `damaged`. `desktop.spec.ts`: `saveProblemReport` sends `{ fileName, header }` to `save_problem_report`.
-- [ ] **Step 3: Code.** `help-dialog.ts` is built like `settings/settings-dialog.ts` (same dialog component, same close and focus handling: read it first and reuse `dialog-focus.ts`). The address is one constant in `problem-report.ts`, named `REPORT_ADDRESS` (input 2 of "What I need from you").
-- [ ] **Step 4: Real window** at Normal and Extra large via `visual-check.mjs`: the Help button fits the top bar beside Settings on the narrowest window the app supports; the page; the page over the can't-open screen. Press Report a problem once for real: the file is on the Desktop, the mail program opens, Explorer shows the file selected. Open the file and confirm no job data is in it.
-- [ ] **Step 5:** Gate, commit `feat: a Help button with Report a problem and About`.
+- [x] **Step 2: Failing tests.** `problem-report.spec.ts`: the name is `RailBoard problem report 2026-10-17.txt` for the **local** date (use `todayIso`, never `toISOString`); the header has the version, the user agent and a local date and time on three lines; the mailto holds the address, the subject "RailBoard problem" and the file's name in the body, encoded. `help-dialog.spec.ts`: shows the version from `Desktop.appVersion()`; Report a problem calls `saveProblemReport`, then `openUrl` with the mailto, then `showInFolder` with the path, in that order; each of the three messages above for its case; the button is busy while it works and a second press does nothing. `app.spec.ts`: Help is in the top bar; it is still there when `databaseStatus` answers `damaged`. `desktop.spec.ts`: `saveProblemReport` sends `{ fileName, header }` to `save_problem_report`.
+- [x] **Step 3: Code.** `help-dialog.ts` is built like `settings/settings-dialog.ts` (same dialog component, same close and focus handling: read it first and reuse `dialog-focus.ts`). The address is one constant in `problem-report.ts`, named `REPORT_ADDRESS` (input 2 of "What I need from you").
+- [x] **Step 4: Real window** at Normal and Extra large via `visual-check.mjs`: the Help button fits the top bar beside Settings on the narrowest window the app supports; the page; the page over the can't-open screen. Press Report a problem once for real: the file is on the Desktop, the mail program opens, Explorer shows the file selected. Open the file and confirm no job data is in it.
+- [x] **Step 5:** Gate, commit `feat: a Help button with Report a problem and About`.
 
 **Check you can run:** `npx ng test --no-watch`; in `npm run tauri dev` press Help → Report a problem and read the file that lands on your Desktop.
 

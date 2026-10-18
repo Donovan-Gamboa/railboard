@@ -13,6 +13,8 @@ export const TEXT_SIZES: Record<TextSize, { label: string; px: number }> = {
   'extra-large': { label: 'Extra large', px: 20 },
 };
 
+const SHOWN_SIZE = 'textSize';
+
 @Injectable({ providedIn: 'root' })
 export class SettingsStore {
   private readonly repo = inject(SettingsRepository);
@@ -28,6 +30,16 @@ export class SettingsStore {
   readonly columns = signal<ColumnChoice[]>([]);
   /** False until the settings were read once: the usual layout then means "not known", not "nothing saved". */
   readonly loaded = signal(false);
+
+  /** The last size shown, kept outside the jobs file: when that file cannot open, load() never runs, and that screen still needs Dad's size. */
+  constructor() {
+    try {
+      const shown = localStorage.getItem(SHOWN_SIZE);
+      if (shown !== null && Object.hasOwn(TEXT_SIZES, shown)) this.apply(shown as TextSize);
+    } catch (e) {
+      this.desktop.log('error', `Could not read the last text size: ${e}`);
+    }
+  }
 
   /** Shown first, then saved: the banner must appear (and go away) even if saving fails. */
   async setRestoredFrom(date: string): Promise<void> {
@@ -72,5 +84,10 @@ export class SettingsStore {
   private apply(size: TextSize): void {
     this.textSize.set(size);
     this.root.style.fontSize = `${TEXT_SIZES[size].px}px`;
+    try {
+      localStorage.setItem(SHOWN_SIZE, size);
+    } catch (e) {
+      this.desktop.log('error', `Could not keep the text size for the next start: ${e}`);
+    }
   }
 }
