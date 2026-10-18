@@ -4,7 +4,7 @@ import { DialogModule } from '@openng/optimus-ui/dialog';
 import { BusyFocus } from '../busy-focus';
 import { Desktop } from '../desktop';
 import { todayIso } from '../jobs/dates';
-import { REPORT_ADDRESS, problemReportHeader, problemReportMailto, problemReportName } from './problem-report';
+import { REPORT_ADDRESS, problemReportHeader, problemReportMailto, problemReportName, systemVersions } from './problem-report';
 
 /** What the last press of Report a problem came to. */
 type Outcome = 'worked' | 'not-saved' | 'no-email';
@@ -45,7 +45,7 @@ export class HelpDialog {
       const name = problemReportName(todayIso(now));
       let path: string;
       try {
-        path = await this.desktop.saveProblemReport(name, problemReportHeader(this.version() || 'unknown', navigator.userAgent, now));
+        path = await this.desktop.saveProblemReport(name, problemReportHeader(this.version() || 'unknown', await systemVersions(), navigator.userAgent, now));
       } catch (e) {
         this.desktop.log('error', `Could not save the problem report: ${e}`);
         return this.outcome.set('not-saved');

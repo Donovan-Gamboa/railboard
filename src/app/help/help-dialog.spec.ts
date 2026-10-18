@@ -39,7 +39,15 @@ describe('HelpDialog', () => {
   }
   type Mocks = Awaited<ReturnType<typeof render>>;
 
-  afterEach(() => vi.useRealTimers());
+  /** What WebView2 answers about itself; the test DOM has no navigator.userAgentData. */
+  function answerVersions(getHighEntropyValues: () => Promise<object>) {
+    Object.defineProperty(navigator, 'userAgentData', { configurable: true, value: { getHighEntropyValues } });
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (navigator as { userAgentData?: unknown }).userAgentData;
+  });
 
   it('is titled Help, says what a report holds, and shows the version', async () => {
     const { body } = await render();
@@ -54,16 +62,31 @@ describe('HelpDialog', () => {
   });
 
   it('saves the report, then opens the email, then shows the file, and says what to do next', async () => {
+    answerVersions(async () => ({ platformVersion: '19.0.0', fullVersionList: [{ brand: 'Microsoft Edge WebView2', version: '155.0.4283.62' }] }));
     const { desktop, calls, body, report } = await render();
     await report();
     expect(calls).toEqual(['save', 'email', 'folder']);
     const [name, header] = desktop.saveProblemReport.mock.calls[0];
     expect(name).toBe(NAME); // the local date, not the UTC one
-    expect(header.split('\n')).toEqual(['RailBoard 0.1.2', `Windows and WebView2: ${navigator.userAgent}`, 'Saved 2026-10-17 23:30']);
+    expect(header.split('\n')).toEqual([
+      'RailBoard 0.1.2',
+      'Windows 11 (platform version 19.0.0)',
+      'WebView2 155.0.4283.62',
+      `User agent: ${navigator.userAgent}`,
+      'Saved 2026-10-17 23:30',
+    ]);
     expect(desktop.openUrl).toHaveBeenCalledWith(problemReportMailto(REPORT_ADDRESS, NAME));
     expect(desktop.showInFolder).toHaveBeenCalledWith(PATH);
     expect(body()).toContain(WORKED);
     expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('status');
+  });
+
+  it('still saves the report when WebView2 will not say the versions, and says they are unknown', async () => {
+    answerVersions(() => Promise.reject(new Error('not allowed')));
+    const { desktop, body, report } = await render();
+    await report();
+    expect(desktop.saveProblemReport.mock.calls[0][1].split('\n').slice(1, 3)).toEqual(['Windows version unknown', 'WebView2 version unknown']);
+    expect(body()).toContain(WORKED);
   });
 
   it('says to call Donovan when the file cannot be saved, opens no email, and can be pressed again', async () => {
