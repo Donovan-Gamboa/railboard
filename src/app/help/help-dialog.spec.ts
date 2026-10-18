@@ -66,13 +66,16 @@ describe('HelpDialog', () => {
     expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('status');
   });
 
-  it('says to call Donovan when the file cannot be saved, and opens no email', async () => {
-    const { desktop, body, report } = await render((d) => d.saveProblemReport.mockRejectedValue('access denied'));
+  it('says to call Donovan when the file cannot be saved, opens no email, and can be pressed again', async () => {
+    const { desktop, body, report, reportButton } = await render((d) => d.saveProblemReport.mockRejectedValue('access denied'));
     await report();
     expect(body()).toContain(NOT_SAVED);
     expect(body()).not.toContain(WORKED);
     expect(desktop.openUrl).not.toHaveBeenCalled();
     expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('alert');
+    await vi.waitFor(() => expect(reportButton().disabled).toBe(false));
+    await report();
+    expect(desktop.saveProblemReport).toHaveBeenCalledTimes(2);
   });
 
   it('says where the file is when no email program opens, and still shows the file', async () => {
