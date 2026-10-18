@@ -397,7 +397,8 @@ try {
     say(`${size}: focus ring on Report a problem`, await ring('.p-dialog section:first-of-type button', 'Report a problem'));
     await page.screenshot({ path: `${OUT}/m5-help-${size}.png` });
     await page.click('.p-dialog button:has-text("Report a problem")');
-    await page.waitForSelector('[data-report-message][role="status"]');
+    // The message area is always there; wait for its words.
+    await page.waitForSelector('[data-report-message]:has-text("an email to Donovan is open")');
     await verdicts(`${size} @ 900, the report worked`, '.p-dialog', words);
     await page.screenshot({ path: `${OUT}/m5-help-worked-${size}.png` });
     await page.click('.p-dialog-close-button');
@@ -407,7 +408,7 @@ try {
 
     await open({ report: 'fail' }, 'tr.job-row');
     await page.click('.p-dialog button:has-text("Report a problem")');
-    await page.waitForSelector('[data-report-message][role="alert"]');
+    await page.waitForSelector('[data-report-message]:has-text("could not be saved")');
     await verdicts(`${size} @ 900, the report failed`, '.p-dialog', words);
     await page.screenshot({ path: `${OUT}/m5-help-failed-${size}.png` });
 

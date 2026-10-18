@@ -95,7 +95,7 @@ describe('HelpDialog', () => {
     expect(body()).toContain(NOT_SAVED);
     expect(body()).not.toContain(WORKED);
     expect(desktop.openUrl).not.toHaveBeenCalled();
-    expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('alert');
+    expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('status'); // the same region for every result
     await vi.waitFor(() => expect(reportButton().disabled).toBe(false));
     await report();
     expect(desktop.saveProblemReport).toHaveBeenCalledTimes(2);
@@ -107,7 +107,31 @@ describe('HelpDialog', () => {
     expect(body()).toContain(NO_EMAIL);
     expect(body()).not.toContain(WORKED);
     expect(desktop.showInFolder).toHaveBeenCalledWith(PATH);
-    expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('alert');
+    expect(document.querySelector('[data-report-message]')!.getAttribute('role')).toBe('status'); // the same region for every result
+  });
+
+  it('has its message area on the page from the start, so a screen reader reads out the result when it arrives', async () => {
+    const { report } = await render();
+    const region = document.querySelector('[data-report-message]');
+    expect(region?.getAttribute('role')).toBe('status');
+    expect(region!.textContent!.trim()).toBe('');
+    await report();
+    expect(document.querySelector('[data-report-message]')).toBe(region);
+    expect(region!.textContent!.replace(/\s+/g, ' ')).toContain(WORKED);
+  });
+
+  it('takes the last message away while it tries again, so a second press visibly does something', async () => {
+    const { fixture, desktop, body, report, reportButton } = await render((d) => d.saveProblemReport.mockRejectedValueOnce('access denied'));
+    await report();
+    expect(body()).toContain(NOT_SAVED);
+    await vi.waitFor(() => expect(reportButton().disabled).toBe(false));
+    let finish!: (path: string) => void;
+    desktop.saveProblemReport.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    reportButton().click();
+    await fixture.whenStable();
+    expect(body()).not.toContain(NOT_SAVED);
+    finish(PATH);
+    await vi.waitFor(() => expect(body()).toContain(WORKED));
   });
 
   it('still gives the next step when only File Explorer fails to open, and logs why', async () => {

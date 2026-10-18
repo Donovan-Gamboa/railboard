@@ -39,6 +39,8 @@ export class HelpDialog {
   /** Spec §9: the file first (the email needs it), then the email, then the Desktop with the file selected. */
   protected async report(): Promise<void> {
     if (this.reporting()) return;
+    // The same failure twice must still show that the second press did something.
+    this.outcome.set(null);
     this.reporting.set(true);
     try {
       const now = new Date();
