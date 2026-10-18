@@ -161,14 +161,24 @@ fn write_problem_report(log_dir: &std::path::Path, out_dir: &std::path::Path, fi
   if !is_problem_report_name(file_name) {
     return Err("not a problem report name".into());
   }
-  let mut logs: Vec<std::path::PathBuf> = std::fs::read_dir(log_dir)
-    .map(|dir| dir.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|ext| ext == "log")).collect())
-    .unwrap_or_default();
-  logs.sort_by_key(|path| std::fs::metadata(path).and_then(|meta| meta.modified()).ok());
   let mut text = String::from(header);
+  // An io::Error's text holds no path, so it is safe in the report.
+  let mut logs: Vec<std::path::PathBuf> = match std::fs::read_dir(log_dir) {
+    Ok(dir) => dir.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|ext| ext == "log")).collect(),
+    // No folder yet: nothing was logged.
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+    Err(e) => {
+      text.push_str(&format!("\n\n(The logs could not be listed: {e})"));
+      Vec::new()
+    }
+  };
+  logs.sort_by_key(|path| std::fs::metadata(path).and_then(|meta| meta.modified()).ok());
   for log in logs {
     text.push_str(&format!("\n\n===== {} =====\n", log.file_name().unwrap_or_default().to_string_lossy()));
-    text.push_str(&String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()));
+    match std::fs::read(&log) {
+      Ok(bytes) => text.push_str(&String::from_utf8_lossy(&bytes)),
+      Err(e) => text.push_str(&format!("(This log could not be read: {e})")),
+    }
   }
   let path = out_dir.join(file_name);
   std::fs::write(&path, text).map_err(|e| e.to_string())?;
@@ -335,6 +345,27 @@ mod tests {
     let out = tmp("pr-out-empty");
     let path = write_problem_report(&out.join("no-such-folder"), &out, "RailBoard problem report 2026-10-17.txt", "RailBoard 0.1.2").unwrap();
     assert_eq!(std::fs::read_to_string(path).unwrap(), "RailBoard 0.1.2");
+  }
+
+  #[test]
+  fn says_so_when_a_log_cannot_be_read() {
+    let (logs, out) = (tmp("pr-logs-unreadable"), tmp("pr-out-unreadable"));
+    std::fs::write(logs.join("railboard.log"), "readable").unwrap();
+    std::fs::create_dir_all(logs.join("broken.log")).unwrap(); // listed as a log, but reading it fails
+    let path = write_problem_report(&logs, &out, "RailBoard problem report 2026-10-17.txt", "RailBoard 0.1.2").unwrap();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.contains("readable"));
+    assert!(text.contains("===== broken.log =====\n(This log could not be read: "), "{text}");
+  }
+
+  #[test]
+  fn says_so_when_the_logs_cannot_be_listed() {
+    let out = tmp("pr-out-unlisted");
+    let not_a_folder = out.join("logs.txt");
+    std::fs::write(&not_a_folder, "").unwrap();
+    let path = write_problem_report(&not_a_folder, &out, "RailBoard problem report 2026-10-17.txt", "RailBoard 0.1.2").unwrap();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.starts_with("RailBoard 0.1.2\n\n(The logs could not be listed: "), "{text}");
   }
 
   #[test]
