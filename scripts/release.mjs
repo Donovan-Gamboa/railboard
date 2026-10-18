@@ -3,7 +3,7 @@
 //   npm run release -- "What changed" --publish   live: Dad's RailBoard offers it at its next start
 //   npm run release -- --no-upload                build and latest.json only, nothing leaves this machine
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -45,6 +45,8 @@ run('npx ng test --no-watch');
 process.chdir('src-tauri');
 run('cargo test');
 process.chdir('..');
+// tauri-build writes the exe's version label only when tauri.conf.json changes; its version comes from package.json, so touch it.
+utimesSync('src-tauri/tauri.conf.json', new Date(), new Date());
 // The key is passed as a path and has no password (plan decision 5). It is never printed.
 run('npx tauri build', { TAURI_SIGNING_PRIVATE_KEY: KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '' });
 
