@@ -152,6 +152,42 @@ async fn save_report(app: tauri::AppHandle, file_name: String, bytes: Vec<u8>) -
   result.map(|path| path.display().to_string())
 }
 
+fn is_problem_report_name(name: &str) -> bool {
+  name.starts_with("RailBoard problem report ") && name.ends_with(".txt") && !name.contains(['/', '\\', ':'])
+}
+
+/// One text file: the header, then every log, oldest first. The logs never hold customer data (spec §9), and the jobs file is not touched.
+fn write_problem_report(log_dir: &std::path::Path, out_dir: &std::path::Path, file_name: &str, header: &str) -> Result<std::path::PathBuf, String> {
+  if !is_problem_report_name(file_name) {
+    return Err("not a problem report name".into());
+  }
+  let mut logs: Vec<std::path::PathBuf> = std::fs::read_dir(log_dir)
+    .map(|dir| dir.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|ext| ext == "log")).collect())
+    .unwrap_or_default();
+  logs.sort_by_key(|path| std::fs::metadata(path).and_then(|meta| meta.modified()).ok());
+  let mut text = String::from(header);
+  for log in logs {
+    text.push_str(&format!("\n\n===== {} =====\n", log.file_name().unwrap_or_default().to_string_lossy()));
+    text.push_str(&String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()));
+  }
+  let path = out_dir.join(file_name);
+  std::fs::write(&path, text).map_err(|e| e.to_string())?;
+  Ok(path)
+}
+
+/// Writes the problem report to the Desktop and gives its full path (spec §9).
+#[tauri::command]
+async fn save_problem_report(app: tauri::AppHandle, file_name: String, header: String) -> Result<String, String> {
+  let logs = app.path().app_log_dir().map_err(|e| e.to_string())?;
+  let desktop = app.path().desktop_dir().map_err(|e| e.to_string())?;
+  let result = write_problem_report(&logs, &desktop, &file_name, &header);
+  match &result {
+    Ok(_) => log::info!("problem report saved: {file_name}"),
+    Err(e) => log::error!("problem report not saved: {e}"),
+  }
+  result.map(|path| path.display().to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   say_when_the_start_panics();
@@ -172,7 +208,7 @@ pub fn run() {
         .add_migrations("sqlite:railboard.db", migrations())
         .build(),
     )
-    .invoke_handler(tauri::generate_handler![backup_database, backup_before_update, database_status, restore_latest_backup, paths_exist, save_report])
+    .invoke_handler(tauri::generate_handler![backup_database, backup_before_update, database_status, restore_latest_backup, paths_exist, save_report, save_problem_report])
     .setup(|app| {
       STARTED.store(true, Ordering::Relaxed);
       log::info!("RailBoard {} started", app.package_info().version);
@@ -218,7 +254,7 @@ fn start_failed_text(error: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-  use super::{migrations, paths_exist, start_failed_text, write_report};
+  use super::{migrations, paths_exist, start_failed_text, write_problem_report, write_report};
   use sqlx::{Connection, SqliteConnection};
 
   fn reports_dir(name: &str) -> std::path::PathBuf {
@@ -272,6 +308,41 @@ mod tests {
     let dir = reports_dir("report-locked");
     std::fs::create_dir_all(dir.join("Job status 2026-10-01 1432.pdf")).unwrap(); // stands in for a file another program holds
     assert!(write_report(&dir, "Job status 2026-10-01 1432.pdf", b"%PDF-1.3").is_err());
+  }
+
+  fn tmp(name: &str) -> std::path::PathBuf {
+    let dir = reports_dir(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+  }
+
+  #[test]
+  fn a_problem_report_holds_the_header_and_every_log_oldest_first() {
+    let (logs, out) = (tmp("pr-logs"), tmp("pr-out"));
+    std::fs::write(logs.join("railboard_old.log"), "first").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(logs.join("railboard.log"), "second").unwrap();
+    std::fs::write(logs.join("notes.txt"), "not a log").unwrap();
+    let path = write_problem_report(&logs, &out, "RailBoard problem report 2026-10-17.txt", "RailBoard 0.1.2").unwrap();
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.starts_with("RailBoard 0.1.2"));
+    assert!(text.find("first").unwrap() < text.find("second").unwrap());
+    assert!(!text.contains("not a log"));
+  }
+
+  #[test]
+  fn writes_the_header_even_when_there_are_no_logs() {
+    let out = tmp("pr-out-empty");
+    let path = write_problem_report(&out.join("no-such-folder"), &out, "RailBoard problem report 2026-10-17.txt", "RailBoard 0.1.2").unwrap();
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "RailBoard 0.1.2");
+  }
+
+  #[test]
+  fn refuses_a_report_name_that_points_somewhere_else() {
+    let out = tmp("pr-out-name");
+    for name in ["..\\RailBoard problem report x.txt", "RailBoard problem report ..\\x.txt", "C:RailBoard problem report.txt", "evil.txt", "RailBoard problem report x.exe"] {
+      assert!(write_problem_report(&out, &out, name, "h").is_err(), "{name}");
+    }
   }
 
   #[test]
