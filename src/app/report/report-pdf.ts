@@ -34,7 +34,8 @@ function section(level: Level, jobs: JobRow[]): object[] {
     j.name,
     j.address,
     formatDate(j.productionDate),
-    { text: `${j.days} ${j.days === 1 ? 'day' : 'days'} · ${LEVEL_LABEL[level]}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
+    // Only the days: the band above names the level, and the word on every row was repetition (Dad, 2026-10-21).
+    { text: `${j.days} ${j.days === 1 ? 'day' : 'days'}`, bold: true, color: INK[level], fillColor: FILL[level], alignment: 'center' },
     j.notes,
   ]);
   return [
