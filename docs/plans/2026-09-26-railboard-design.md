@@ -153,6 +153,7 @@ The email body is capped (about 1,500 characters; mailto URLs have length limits
 - summary boxes (Open / Very late / Late / On track), spread evenly across the page
 - **Very late** and **Late** sections, each worst first
 - **On track**, in the same table as the other two: the same columns (Notes too), widths and type size, so the lists line up (Donovan, 2026-10-17: the PDF must look uniform; this replaces the compact On track table)
+- each row's Days in shop cell holds only the days, in the level's colour; the band above each list names the level in words (Dad, 2026-10-21: the level word on every row repeated the band and the summary boxes)
 
 Custom fields are not in the report or the email (2026-10-02): they are Dad's own notes, and the boss's report keeps its fixed columns.
 

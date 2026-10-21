@@ -37,14 +37,16 @@ describe('reportDocument', () => {
     expect(boxes.table!.widths).toEqual(['*', 8, '*', 8, '*', 8, '*']);
   });
 
-  it('pairs every days cell with its level in words', () => {
-    expect(texts(doc()['content'])).toEqual(expect.arrayContaining(['122 days · Very late', '30 days · Late', '5 days · On track']));
+  it('shows only the days in each row, because the band above already names the level (Dad, 2026-10-21)', () => {
+    const all = texts(doc()['content']);
+    expect(all).toEqual(expect.arrayContaining(['122 days', '30 days', '5 days']));
+    expect(all.filter((t) => / · (Very late|Late|On track)$/.test(t))).toEqual([]);
   });
 
   it('says "1 day" for a job one day in the shop', () => {
     const all = texts(doc([makeJob({ id: 4, jobNumber: 'J4', name: 'Dan Brown', productionDate: '2026-09-30' })])['content']);
-    expect(all).toContain('1 day · On track');
-    expect(all).not.toContain('1 days · On track');
+    expect(all).toContain('1 day');
+    expect(all).not.toContain('1 days');
   });
 
   it('gives every job its address and notes, and never a price', () => {
